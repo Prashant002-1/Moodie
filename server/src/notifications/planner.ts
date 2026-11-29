@@ -14,6 +14,7 @@ import { filmsFor } from '../discovery/service';
 import { visiblePerson, visibleResponse } from '../services/communitySafety';
 import { memoryFor } from '../services/daily';
 import { localDay, localHour, notify } from './center';
+import { inHoldout } from './holdout';
 import { Category, Kind, Sent, Situation, decide, returnDue, stageOf, targetHour } from './policy';
 
 const DAY = 86_400_000;
@@ -93,6 +94,7 @@ export async function planFor(person: Person, now: Date, force = false): Promise
   // Without knowing where someone is, Moodie cannot tell day from night, so it plans nothing for them.
   if (hour === null) return null;
   if (!force && hour !== targetHour(person.usual_hour)) return null;
+  if (inHoldout(person.id)) return null;
   const situation = await situationFor(person.id, now);
   const lastActive = person.last_active_at ? new Date(person.last_active_at).getTime() : null;
   const joined = new Date(person.created_at).getTime();

@@ -2,6 +2,8 @@ import { Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
 import pool from '../config/database';
 import { AuthRequest } from '../middleware/auth';
+import { choose } from '../analytics/events';
+import { exportAccount } from '../services/accountExport';
 import { clearSessionCookie, hashPassword, hashToken, makeRecoveryCode, newSession, readSessionToken, setSessionCookie, verifyPassword } from '../services/sessionService';
 
 const password = z.string().min(10, 'Use at least 10 characters.').max(128);
@@ -10,7 +12,7 @@ const username = z.string().trim().toLowerCase().min(3).max(30).regex(/^[a-z0-9_
 const registerSchema = z.object({ email, username, password });
 const loginSchema = z.object({ identifier: z.string().trim().toLowerCase().min(1).max(255), password: z.string().min(1).max(128) });
 // ai_mode is null until the person makes the choice during onboarding.
-const publicUser = (row: Record<string, unknown>) => ({ id: row.id, email: row.email, username: row.username, bio: row.bio || '', ai_mode: row.ai_mode ?? null, email_notifications: row.email_notifications ?? true, push_notifications: row.push_notifications ?? true });
+const publicUser = (row: Record<string, unknown>) => ({ id: row.id, email: row.email, username: row.username, bio: row.bio || '', ai_mode: row.ai_mode ?? null, email_notifications: row.email_notifications ?? true, push_notifications: row.push_notifications ?? true, usage_analytics: row.usage_analytics ?? 'unset' });
 
 const failure = (error: unknown, res: Response, next: NextFunction) => {
   if (error instanceof z.ZodError) return res.status(400).json({ error: error.errors[0].message, details: error.errors });
@@ -45,7 +47,7 @@ export const register = async (req: Request, res: Response, next: NextFunction) 
       await client.query('SELECT pg_advisory_xact_lock(7812401)');
       const existing = await client.query('SELECT 1 FROM users WHERE LOWER(email) = $1 OR LOWER(username) = $2', [data.email, data.username]);
       if (existing.rowCount) throw Object.assign(new Error('Account exists'), { code: '23505' });
-      const inserted = await client.query('INSERT INTO users (email, username, password_hash, recovery_hash) VALUES ($1, $2, $3, $4) RETURNING id, email, username, bio, ai_mode, email_notifications, push_notifications', [data.email, data.username, passwordHash, recoveryHash]);
+      const inserted = await client.query('INSERT INTO users (email, username, password_hash, recovery_hash) VALUES ($1, $2, $3, $4) RETURNING id, email, username, bio, ai_mode, email_notifications, push_notifications, usage_analytics', [data.email, data.username, passwordHash, recoveryHash]);
       return { user: publicUser(inserted.rows[0]), token: await newSession(inserted.rows[0].id, client) };
     });
     setSessionCookie(res, result.token);
@@ -81,7 +83,7 @@ export const me = (req: AuthRequest, res: Response) => res.json({ user: req.user
 export const updateProfile = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
     const { bio } = z.object({ bio: z.string().trim().max(240) }).parse(req.body);
-    const result = await pool.query('UPDATE users SET bio = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2 RETURNING id, email, username, bio, ai_mode, email_notifications, push_notifications', [bio, req.user!.id]);
+    const result = await pool.query('UPDATE users SET bio = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2 RETURNING id, email, username, bio, ai_mode, email_notifications, push_notifications, usage_analytics', [bio, req.user!.id]);
     res.json({ user: publicUser(result.rows[0]) });
   } catch (error) { failure(error, res, next); }
 };
@@ -90,16 +92,28 @@ export const updateProfile = async (req: AuthRequest, res: Response, next: NextF
 // language-model feature or external assistant connection may act for this person.
 // The email choice decides whether anything is queued for their inbox. Each is
 // optional so one can be changed without restating the other.
-const preferencesSchema = z.object({ aiMode: z.enum(['on', 'off']).optional(), emailNotifications: z.boolean().optional(), pushNotifications: z.boolean().optional() }).strict()
-  .refine(data => data.aiMode !== undefined || data.emailNotifications !== undefined || data.pushNotifications !== undefined, 'Choose a preference to change.');
+// Whether Moodie may measure how this person uses it is theirs to say, and saying no deletes what was held.
+const preferencesSchema = z.object({ aiMode: z.enum(['on', 'off']).optional(), emailNotifications: z.boolean().optional(), pushNotifications: z.boolean().optional(), usageAnalytics: z.enum(['on', 'off']).optional() }).strict()
+  .refine(data => Object.values(data).some(value => value !== undefined), 'Choose a preference to change.');
 export const updatePreferences = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
-    const { aiMode, emailNotifications, pushNotifications } = preferencesSchema.parse(req.body);
+    const { aiMode, emailNotifications, pushNotifications, usageAnalytics } = preferencesSchema.parse(req.body);
+    if (usageAnalytics) await choose(req.user!.id, usageAnalytics);
     const result = await pool.query(`UPDATE users SET ai_mode = COALESCE($1, ai_mode), email_notifications = COALESCE($2::boolean, email_notifications),
       push_notifications = COALESCE($4::boolean, push_notifications),
-      updated_at = CURRENT_TIMESTAMP WHERE id = $3 RETURNING id, email, username, bio, ai_mode, email_notifications, push_notifications`, [aiMode ?? null, emailNotifications ?? null, req.user!.id, pushNotifications ?? null]);
+      updated_at = CURRENT_TIMESTAMP WHERE id = $3 RETURNING id, email, username, bio, ai_mode, email_notifications, push_notifications, usage_analytics`, [aiMode ?? null, emailNotifications ?? null, req.user!.id, pushNotifications ?? null]);
     res.json({ user: publicUser(result.rows[0]) });
   } catch (error) { failure(error, res, next); }
+};
+
+// A copy of everything held about the account, for the person it is about.
+export const exportData = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    const data = await exportAccount(req.user!.id);
+    res.setHeader('Content-Disposition', `attachment; filename="moodie-${req.user!.username}.json"`);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(data);
+  } catch (error) { next(error); }
 };
 
 export const changePassword = async (req: AuthRequest, res: Response, next: NextFunction) => {

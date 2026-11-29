@@ -4,7 +4,7 @@ export const apiClient = axios.create({
   baseURL: import.meta.env.VITE_API_URL || '/api',
   timeout: 20000,
   withCredentials: true,
-  headers: { 'Content-Type': 'application/json', 'X-Moodie-Request': '1' },
+  headers: { 'Content-Type': 'application/json', 'X-Moodie-Request': '1', 'X-Moodie-Client': 'web' },
 });
 
 apiClient.interceptors.response.use(response => response, error => {

@@ -1,0 +1,862 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Moodie account and privacy",
+    "version": "1.0.0",
+    "description": "The choices a person makes about their account, the copy of their data, and what the app may report about how it is used. Nothing here is used for advertising, and nothing is shared with another company."
+  },
+  "paths": {
+    "/api/auth/me": {
+      "get": {
+        "operationId": "getAccount",
+        "summary": "The signed-in account",
+        "responses": {
+          "200": {
+            "description": "Account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "user"
+                  ],
+                  "properties": {
+                    "user": {
+                      "$ref": "#/components/schemas/Account"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required"
+          }
+        }
+      }
+    },
+    "/api/auth/preferences": {
+      "patch": {
+        "operationId": "setAccountPreferences",
+        "summary": "Change one or more account choices",
+        "description": "`usageAnalytics: \"off\"` also deletes the days and events held for measuring.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "minProperties": 1,
+                "properties": {
+                  "aiMode": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off"
+                    ]
+                  },
+                  "emailNotifications": {
+                    "type": "boolean"
+                  },
+                  "pushNotifications": {
+                    "type": "boolean"
+                  },
+                  "usageAnalytics": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "user"
+                  ],
+                  "properties": {
+                    "user": {
+                      "$ref": "#/components/schemas/Account"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Authentication required"
+          }
+        }
+      }
+    },
+    "/api/auth/export": {
+      "get": {
+        "operationId": "exportAccount",
+        "summary": "A copy of everything held about the account",
+        "description": "Every table that names the person, read for their rows. Password and sign-in hashes are left out. Other people appear by number, with the names of those the person can see under `people`.",
+        "responses": {
+          "200": {
+            "description": "The copy, as a JSON download",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "about",
+                    "exported_at",
+                    "account",
+                    "people",
+                    "films"
+                  ],
+                  "additionalProperties": true,
+                  "properties": {
+                    "about": {
+                      "type": "string"
+                    },
+                    "exported_at": {
+                      "type": "string"
+                    },
+                    "account": {
+                      "type": "object",
+                      "additionalProperties": true
+                    },
+                    "people": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "films": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests"
+          },
+          "401": {
+            "description": "Authentication required"
+          }
+        }
+      }
+    },
+    "/api/events": {
+      "post": {
+        "operationId": "reportEvents",
+        "summary": "What the app observed, for a person who agreed",
+        "description": "Kept only when the account's `usage_analytics` is `on`. Otherwise nothing is stored and `recording` is false, which tells the app to stop sending. An event that is not on the list, has a property that is not on the list, is from the future or is more than a week old is dropped.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "events"
+                ],
+                "properties": {
+                  "session": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{8,40}$",
+                    "description": "Made up each time the app starts and kept only in memory."
+                  },
+                  "events": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 50,
+                    "items": {
+                      "$ref": "#/components/schemas/UsageEvent"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "How many were kept",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "recording",
+                    "accepted"
+                  ],
+                  "properties": {
+                    "recording": {
+                      "type": "boolean"
+                    },
+                    "accepted": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Authentication required"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Account": {
+        "type": "object",
+        "required": [
+          "id",
+          "email",
+          "username",
+          "bio",
+          "ai_mode",
+          "email_notifications",
+          "push_notifications",
+          "usage_analytics"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "email": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          },
+          "bio": {
+            "type": "string"
+          },
+          "ai_mode": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "on",
+              "off",
+              null
+            ]
+          },
+          "email_notifications": {
+            "type": "boolean"
+          },
+          "push_notifications": {
+            "type": "boolean"
+          },
+          "usage_analytics": {
+            "type": "string",
+            "enum": [
+              "unset",
+              "on",
+              "off"
+            ],
+            "description": "unset: not asked yet; the days they use Moodie are counted and nothing the app observes is kept. on: the app may also send the events below. off: nothing is counted or kept, and what was held has been deleted."
+          }
+        }
+      },
+      "UsageEvent": {
+        "description": "The whole list. Names are never reused with a new meaning.",
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "id",
+              "name",
+              "at",
+              "properties"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "description": "Made by the app. Sending the same id again stores nothing new."
+              },
+              "name": {
+                "type": "string",
+                "enum": [
+                  "app_opened"
+                ]
+              },
+              "at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "properties": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "source"
+                ],
+                "properties": {
+                  "source": {
+                    "type": "string",
+                    "enum": [
+                      "icon",
+                      "notification",
+                      "link"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "id",
+              "name",
+              "at",
+              "properties"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "description": "Made by the app. Sending the same id again stores nothing new."
+              },
+              "name": {
+                "type": "string",
+                "enum": [
+                  "screen_viewed"
+                ]
+              },
+              "at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "properties": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "screen"
+                ],
+                "properties": {
+                  "screen": {
+                    "type": "string",
+                    "enum": [
+                      "home",
+                      "diary",
+                      "people",
+                      "activity",
+                      "notifications",
+                      "film",
+                      "member",
+                      "search",
+                      "recommendations",
+                      "suggestions",
+                      "daily",
+                      "start",
+                      "send",
+                      "respond",
+                      "account"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "id",
+              "name",
+              "at",
+              "properties"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "description": "Made by the app. Sending the same id again stores nothing new."
+              },
+              "name": {
+                "type": "string",
+                "enum": [
+                  "path_shown"
+                ]
+              },
+              "at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "properties": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "surface",
+                  "reason",
+                  "position"
+                ],
+                "properties": {
+                  "surface": {
+                    "type": "string",
+                    "enum": [
+                      "home",
+                      "list",
+                      "film",
+                      "member",
+                      "notification",
+                      "search",
+                      "after_response"
+                    ]
+                  },
+                  "reason": {
+                    "type": "string",
+                    "enum": [
+                      "shared",
+                      "landed",
+                      "following",
+                      "friend",
+                      "returned",
+                      "none"
+                    ]
+                  },
+                  "position": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 50
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "id",
+              "name",
+              "at",
+              "properties"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "description": "Made by the app. Sending the same id again stores nothing new."
+              },
+              "name": {
+                "type": "string",
+                "enum": [
+                  "path_acted"
+                ]
+              },
+              "at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "properties": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "action",
+                  "surface",
+                  "reason"
+                ],
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "opened",
+                      "saved",
+                      "seen",
+                      "set_aside",
+                      "offered_again"
+                    ]
+                  },
+                  "surface": {
+                    "type": "string",
+                    "enum": [
+                      "home",
+                      "list",
+                      "film",
+                      "member",
+                      "notification",
+                      "search",
+                      "after_response"
+                    ]
+                  },
+                  "reason": {
+                    "type": "string",
+                    "enum": [
+                      "shared",
+                      "landed",
+                      "following",
+                      "friend",
+                      "returned",
+                      "none"
+                    ]
+                  },
+                  "position": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 50
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "id",
+              "name",
+              "at",
+              "properties"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "description": "Made by the app. Sending the same id again stores nothing new."
+              },
+              "name": {
+                "type": "string",
+                "enum": [
+                  "introduction_acted"
+                ]
+              },
+              "at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "properties": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "action",
+                  "reason"
+                ],
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "opened",
+                      "followed"
+                    ]
+                  },
+                  "reason": {
+                    "type": "string",
+                    "enum": [
+                      "shared",
+                      "mutual",
+                      "follows_you",
+                      "none"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "id",
+              "name",
+              "at",
+              "properties"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "description": "Made by the app. Sending the same id again stores nothing new."
+              },
+              "name": {
+                "type": "string",
+                "enum": [
+                  "recipient_chosen"
+                ]
+              },
+              "at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "properties": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "suggested"
+                ],
+                "properties": {
+                  "suggested": {
+                    "type": "boolean"
+                  },
+                  "position": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 50
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "id",
+              "name",
+              "at",
+              "properties"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "description": "Made by the app. Sending the same id again stores nothing new."
+              },
+              "name": {
+                "type": "string",
+                "enum": [
+                  "daily_opened"
+                ]
+              },
+              "at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "properties": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "source",
+                  "answered"
+                ],
+                "properties": {
+                  "source": {
+                    "type": "string",
+                    "enum": [
+                      "home",
+                      "notification",
+                      "reminder"
+                    ]
+                  },
+                  "answered": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "id",
+              "name",
+              "at",
+              "properties"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "description": "Made by the app. Sending the same id again stores nothing new."
+              },
+              "name": {
+                "type": "string",
+                "enum": [
+                  "notification_permission_answered"
+                ]
+              },
+              "at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "properties": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "asked_after",
+                  "result"
+                ],
+                "properties": {
+                  "asked_after": {
+                    "type": "string",
+                    "enum": [
+                      "recommendation",
+                      "daily",
+                      "settings"
+                    ]
+                  },
+                  "result": {
+                    "type": "string",
+                    "enum": [
+                      "granted",
+                      "provisional",
+                      "denied"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "id",
+              "name",
+              "at",
+              "properties"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "description": "Made by the app. Sending the same id again stores nothing new."
+              },
+              "name": {
+                "type": "string",
+                "enum": [
+                  "notification_list_opened"
+                ]
+              },
+              "at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "properties": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "unread"
+                ],
+                "properties": {
+                  "unread": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 999
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "id",
+              "name",
+              "at",
+              "properties"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "description": "Made by the app. Sending the same id again stores nothing new."
+              },
+              "name": {
+                "type": "string",
+                "enum": [
+                  "composer_left"
+                ]
+              },
+              "at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "properties": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind",
+                  "step"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "response",
+                      "recommendation"
+                    ]
+                  },
+                  "step": {
+                    "type": "string",
+                    "enum": [
+                      "film",
+                      "feelings",
+                      "words",
+                      "recipient",
+                      "reason"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "id",
+              "name",
+              "at",
+              "properties"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "description": "Made by the app. Sending the same id again stores nothing new."
+              },
+              "name": {
+                "type": "string",
+                "enum": [
+                  "search_done"
+                ]
+              },
+              "at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "properties": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind",
+                  "found"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "films",
+                      "people",
+                      "feelings"
+                    ]
+                  },
+                  "found": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}
