@@ -5,15 +5,12 @@
  * Moodie every day. A question does, and every answer is a film two people may
  * turn out to share. There are no streaks and no count of days answered.
  */
-import { readFileSync } from 'fs';
-import path from 'path';
 import pool from '../config/database';
-import { projectRoot } from '../config/env';
 import { visiblePerson } from './communitySafety';
+import { Question, questions as bank } from './dailyQuestions';
 import { ensureMovie } from './movieCacheService';
 
-export interface Question { id: string; prompt: string; lean: 'loved' | 'liked' | 'not_for_me' | null }
-const bank = (JSON.parse(readFileSync(path.join(projectRoot, 'database/daily-questions.json'), 'utf8')) as { questions: Question[] }).questions;
+export type { Question } from './dailyQuestions';
 const EPOCH = Date.UTC(2026, 0, 1), DAY = 86_400_000;
 const dayNumber = (day: string) => Math.round((Date.parse(`${day}T00:00:00Z`) - EPOCH) / DAY);
 const utcDay = (offset = 0) => new Date(Date.now() + offset * DAY).toISOString().slice(0, 10);

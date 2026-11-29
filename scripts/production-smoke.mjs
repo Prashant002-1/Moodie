@@ -65,6 +65,18 @@ try {
   await stop();
   await start();
   assert.equal((await api('/diary', { cookie })).data.entries[0].note, 'Kept after restart');
+  // What a phone reads on opening: the day's question (kept in source, so the built server carries it),
+  // an answer that survives, discovery, and a device that can be registered and forgotten.
+  const day = new Date().toISOString().slice(0, 10);
+  const today = await api(`/today?day=${day}`, { cookie });
+  assert.equal(today.status, 200); assert.ok(today.data.question.prompt.length > 5);
+  const answered = await api('/daily/answer', { method: 'PUT', cookie, body: { day, movieId: 501 } });
+  assert.equal(answered.status, 200); assert.equal(answered.data.mine.film.id, 501);
+  assert.equal((await api(`/today?day=${day}`, { cookie })).data.question.answered, true);
+  assert.equal((await api('/discovery/for-you', { cookie })).data.connected, false);
+  const device = 'ab'.repeat(32);
+  assert.equal((await api('/devices', { method: 'PUT', cookie, body: { token: device, environment: 'production' } })).status, 204);
+  assert.equal((await api(`/devices/${device}`, { method: 'DELETE', cookie })).status, 204);
   assert.equal((await api('/library/saved', { cookie })).data.films[0].movie_id, 501);
   const removed = await api(`/diary/${entry.data.entry.id}`, { method: 'DELETE', cookie });
   assert.equal(removed.status, 204);
@@ -84,7 +96,7 @@ try {
   await api('/auth/logout', { method: 'POST', cookie });
   await stop(); await start(restoredPath);
   assert.equal((await api('/auth/me', { cookie })).status, 401);
-  console.log('PASS: production routes, account/session persistence, diary/saved persistence, exclusive database access, backup restore, durable deletion, and logout revocation.');
+  console.log('PASS: production routes, account/session persistence, diary/saved persistence, today and the daily question, discovery, devices, exclusive database access, backup restore, durable deletion, and logout revocation.');
 } finally {
   await stop();
   await rm(directory, { recursive: true, force: true });

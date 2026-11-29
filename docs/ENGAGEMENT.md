@@ -39,7 +39,7 @@ People watch a film or two a week. A film diary on its own gives no reason to op
 
 All of it is on the server and in the iPhone app's core; the web does not use it yet.
 
-1. **The daily question.** One question a day, the same for everyone, answered with one film: "An ending you still think about", "A film you saw too young". Sixty questions to start, in `database/daily-questions.json`.
+1. **The daily question.** One question a day, the same for everyone, answered with one film: "An ending you still think about", "A film you saw too young". Sixty questions to start, in `server/src/services/dailyQuestions.ts`.
    - Before you answer you can see who has answered, not what they chose. Answering shows everyone's films, grouped so that people who chose the same film stand together.
    - Yesterday's answers are open to read without answering.
    - An answer is a film and nothing else. There are no words, so there is nothing new to moderate and nobody has to be clever.

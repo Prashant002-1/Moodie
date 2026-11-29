@@ -133,6 +133,20 @@ describe('phones', () => {
     expect((await send('/devices', a, { token: 'not-a-token', environment: 'sandbox' }, 'put')).status).toBe(400);
   });
 
+  it('takes a person’s answers, devices and set-aside films with them when they delete their account', async () => {
+    const leaving = await register('leaving'), staying = await register('staying');
+    await send('/daily/answer', leaving, { day: today, movieId: 10 }, 'put');
+    await send('/daily/answer', staying, { day: today, movieId: 10 }, 'put');
+    await send('/devices', leaving, { token: token('e5'), environment: 'production' }, 'put');
+    await send('/discovery/for-you/11/hidden', leaving, {}, 'put');
+    expect((await send('/auth/account', leaving, { password: 'daily-test-password' }, 'delete')).status).toBe(204);
+    for (const table of ['daily_answers', 'push_devices', 'discovery_hidden']) {
+      expect((await pool.query(`SELECT COUNT(*)::int AS n FROM ${table} WHERE user_id = $1`, [leaving.id])).rows[0].n).toBe(0);
+    }
+    const remaining = await get(`/daily?day=${today}`, staying);
+    expect(remaining.body.answers).toEqual([expect.objectContaining({ you: true, people: [] })]);
+  });
+
   it('pushes a recommendation to the recipient with the person and the film, once, and sends nothing with no provider', async () => {
     const sender = await register('ananya'), recipient = await register('reader');
     await follow(recipient, sender);
