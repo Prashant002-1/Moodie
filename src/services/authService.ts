@@ -3,7 +3,9 @@ import apiClient from './apiClient';
 export type AiMode = 'on' | 'off';
 // ai_mode is null until the person chooses during onboarding. It is absent only on older servers.
 // email_notifications is on unless the person turned it off; an older server omits it.
-export interface AuthUser { id: number; email: string; username: string; bio: string; ai_mode?: AiMode | null; email_notifications?: boolean }
+// usage_analytics is 'unset' until the person says yes or no to Moodie measuring how they use it.
+export type UsageChoice = 'unset' | 'on' | 'off';
+export interface AuthUser { id: number; email: string; username: string; bio: string; ai_mode?: AiMode | null; email_notifications?: boolean; usage_analytics?: UsageChoice }
 export interface AuthResponse { user: AuthUser; recoveryCode?: string }
 export const authService = {
   async me(): Promise<AuthUser> { return (await apiClient.get('/auth/me')).data.user; },
@@ -14,6 +16,9 @@ export const authService = {
   async profile(bio: string): Promise<AuthUser> { return (await apiClient.patch('/auth/profile', { bio })).data.user; },
   async preferences(aiMode: AiMode): Promise<AuthUser> { return (await apiClient.patch('/auth/preferences', { aiMode })).data.user; },
   async emailNotifications(enabled: boolean): Promise<AuthUser> { return (await apiClient.patch('/auth/preferences', { emailNotifications: enabled })).data.user; },
+  async usageAnalytics(choice: 'on' | 'off'): Promise<AuthUser> { return (await apiClient.patch('/auth/preferences', { usageAnalytics: choice })).data.user; },
+  /** Everything held about the account, as a file. */
+  async exportData(): Promise<Blob> { return new Blob([JSON.stringify((await apiClient.get('/auth/export')).data, null, 2)], { type: 'application/json' }); },
   async password(currentPassword: string, password: string) { await apiClient.post('/auth/password', { currentPassword, password }); },
   async deleteAccount(password: string) { await apiClient.delete('/auth/account', { data: { password } }); },
   clear() {

@@ -17,6 +17,8 @@ export default function About() {
         <p>New responses default to private. Private notes and photos are not shown to other people. Your selected feelings can help find connections with public responses to films you’ve both seen.</p>
         <p>Photos are optional and are not used for recommendations. A recommendation reply is separate from your diary: you choose the words and whether to share your feelings.</p>
         <p>Your browser session uses an HTTP-only cookie. Unsaved drafts stay in this browser, scoped to your account, until you save or discard them. Signing out leaves your draft available when you return to the same account. Clearing site data removes local drafts. Deleting your account also attempts to remove its draft from this browser.</p>
+        <p>Moodie counts the days you use it, to know how many people do. If you agree in Account, Privacy, it also records which screens are opened and what gets used, never your words, films or the people you know. Say no there and nothing is counted, and what was held is deleted. Counted days and usage records are deleted after 13 months. None of it is used for advertising or shared with another company.</p>
+        <p>You can download a file of everything Moodie holds about your account in Account, Privacy.</p>
         <p>You can edit or delete a response in Diary. Delete your account in Account to remove your account and associated content.</p>
       </> : topic === 'community' ? <>
         <p>Speak from your own experience. A film can mean something different to someone else.</p>

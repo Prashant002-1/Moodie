@@ -11,15 +11,16 @@ import { Avatar } from '../components/common/Avatar';
 import { personHue } from '../utils/person';
 import { usePageTitle } from '../hooks/usePageTitle';
 
-type AccountView = 'profile' | 'appearance' | 'notifications' | 'ai' | 'account' | 'password';
-const views: [AccountView, string][] = [['profile', 'Profile'], ['appearance', 'Appearance'], ['notifications', 'Notifications'], ['ai', 'AI'], ['account', 'Account'], ['password', 'Password']];
+type AccountView = 'profile' | 'appearance' | 'notifications' | 'ai' | 'privacy' | 'account' | 'password';
+const views: [AccountView, string][] = [['profile', 'Profile'], ['appearance', 'Appearance'], ['notifications', 'Notifications'], ['ai', 'AI'], ['privacy', 'Privacy'], ['account', 'Account'], ['password', 'Password']];
 // Dark is Moodie's identity and the default, so it comes first.
 const themes: [ThemeChoice, string][] = [['dark', 'Dark'], ['light', 'Light'], ['system', 'System']];
+const usageChoices: ['on' | 'off', string][] = [['on', 'Yes'], ['off', 'No']];
 const count = (value: number, one: string, many: string) => `${value} ${value === 1 ? one : many}`;
 
 export default function Account() {
   const confirm = useConfirm();
-  const { user, updateProfile, setAiMode, setEmailNotifications, signOut, deleteAccount } = useUser();
+  const { user, updateProfile, setAiMode, setEmailNotifications, setUsageAnalytics, signOut, deleteAccount } = useUser();
   const { summary } = useDiary();
   usePageTitle('Account');
   const navigate = useNavigate();
@@ -48,6 +49,12 @@ export default function Account() {
     event.preventDefault();
     if (password !== confirmation) { setError('Passwords do not match.'); return; }
     void run(async () => { await authService.password(currentPassword, password); setPassword(''); setConfirmation(''); setCurrentPassword(''); }, 'Password changed. Other sessions have been signed out.');
+  };
+  const downloadData = async () => {
+    const url = URL.createObjectURL(await authService.exportData());
+    const link = Object.assign(document.createElement('a'), { href: url, download: `moodie-${user?.username ?? 'account'}.json` });
+    document.body.append(link); link.click(); link.remove();
+    URL.revokeObjectURL(url);
   };
   const chooseTheme = (choice: ThemeChoice) => { saveTheme(choice); setTheme(choice); };
   return <section className="page page--narrow stack">
@@ -81,6 +88,22 @@ export default function Account() {
     </div>}
     {view === 'ai' && <AiModeChoice disabled={busy} legend="Choose how Moodie works" value={user?.ai_mode ?? null}
       onChange={mode => { if (mode !== user?.ai_mode) void run(() => setAiMode(mode), mode === 'on' ? 'AI is on for your account.' : 'AI is off for your account.'); }} />}
+    {view === 'privacy' && <div className="stack">
+      <fieldset disabled={busy}>
+        <legend className="t-headline">May Moodie measure how you use it?</legend>
+        <p className="secondary t-callout">Which screens are opened and what gets used, so we can see what works. Never your words, the films you choose, or anyone you know. It is not used for advertising and not shared with anyone.</p>
+        <div className="options options--inline" style={{ marginTop: 'var(--m-space-3)' }}>{usageChoices.map(([choice, label]) => <label className="option option--compact" key={choice}>
+          <input checked={user?.usage_analytics === choice} name="usage" type="radio" value={choice}
+            onChange={() => void run(() => setUsageAnalytics(choice), choice === 'on' ? 'Thank you. Measuring is on.' : 'Measuring is off, and what was held has been deleted.')} /><span className="option__title">{label}</span>
+        </label>)}</div>
+        <p className="hint" style={{ marginTop: 'var(--m-space-3)' }}>{user?.usage_analytics === 'off' ? 'Nothing is counted for your account.' : 'Until you say no, Moodie counts the days you use it, and nothing else unless you say yes.'}</p>
+      </fieldset>
+      <div className="section stack stack--tight">
+        <header className="section__head"><h2>Your data</h2></header>
+        <p className="secondary t-callout">A file with everything Moodie holds about your account.</p>
+        <div className="actions"><button className="btn btn--secondary" disabled={busy} type="button" onClick={() => void run(downloadData, 'Your file has been downloaded.')}>Download my data</button><Link className="link" to="/about/privacy">How Moodie handles your data</Link></div>
+      </div>
+    </div>}
     {view === 'password' && <form className="stack" onSubmit={savePassword}>
       <div className="field"><label htmlFor="account-current-password">Current password</label><input className="input" id="account-current-password" required type="password" autoComplete="current-password" maxLength={128} value={currentPassword} onChange={event => setCurrentPassword(event.target.value)} /></div>
       <div className="field"><label htmlFor="account-new-password">New password</label><input aria-describedby="account-new-password-hint" className="input" id="account-new-password" required type="password" autoComplete="new-password" minLength={10} maxLength={128} value={password} onChange={event => setPassword(event.target.value)} /><span className="field__hint" id="account-new-password-hint">At least 10 characters.</span></div>
