@@ -48,14 +48,15 @@ All of it is on the server and in the iPhone app's core; the web does not use it
 2. **Today.** One read for the opening screen: the question, what is waiting for you (films to watch, reminders due, replies owed), how much is new since you last looked, a memory if there is one, and one film through people.
 3. **New since you last looked.** The server now stores when a person last opened their activity, so a badge can be honest. Things addressed to you are counted apart from new responses by people you follow.
 4. **Memories.** "A year ago today" from your own diary. Private viewings count, because only you see it.
-5. **Notifications on the phone.** Only the three moments that already had an email: someone sent you a film, a reminder you set came due, someone told you how your pick landed. Moodie sends nothing of its own. Sent through Apple's service when its four settings are present; otherwise nothing is sent and every row says why.
+5. **Notifications.** A list in the app and, for what is worth it, the phone: what people send you, reactions, what your circle did, a film through a person with the reason, and after days away what is actually waiting. How much is sent follows where the person is and whether they open what they get. See [NOTIFICATIONS.md](NOTIFICATIONS.md).
 
 The reminder for the daily question is a local notification the phone schedules for itself at a time the person picks. The server is not involved and it is off until they turn it on.
 
 ## Rules this sets
 
-- A notification names a person, or is something you asked for. Never "You haven't logged in a while".
-- At most one prompt a day, and it can be ignored for ever without the app saying anything about it.
+- A notification is about something real: a person, a film, or something you asked for. Never "You haven't logged in a while".
+- Someone who is away is asked back at most four times, each time with something that is actually waiting, and then left alone ([NOTIFICATIONS.md](NOTIFICATIONS.md)).
+- At most one thing a day that Moodie thought of itself, and it can be ignored for ever without the app saying anything about it.
 - Nothing counts days. No streak, no "3 days in a row", no recovery mechanic.
 - Ask for notification permission in context (after the first recommendation is sent or received), never at first launch. Apple advises the same ([Apple](https://developer.apple.com/documentation/usernotifications/asking-permission-to-use-notifications)), and guideline 4.5.4 forbids requiring push or using it for promotion without opt-in ([App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/)).
 
@@ -74,3 +75,4 @@ In order of how well the evidence supports each:
 - Whether the daily question holds up after the novelty. BeReal says it might not. Watch whether people still answer in week four, and be ready to make it weekly.
 - Whether any of this matters without friends on the app. Every mechanic above is weaker alone.
 - Real open rates for Letterboxd and Beli. Nobody publishes them.
+- Moodie's own numbers. What is counted, and what to hold it against, is in [ANALYTICS.md](ANALYTICS.md).
