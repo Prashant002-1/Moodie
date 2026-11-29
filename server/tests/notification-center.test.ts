@@ -220,7 +220,7 @@ describe('what reaches a phone', () => {
     expect(await deliverNotifications(pusher)).toEqual({ sent: 0, held: 0, skipped: 0, failed: 0 });
     const row = (await pool.query('SELECT id FROM notifications WHERE user_id = $1', [reader.id])).rows[0];
     expect(handed).toEqual([{ token: token(String(reader.id).padStart(2, 'a')), environment: 'sandbox', title: 'ananya thought of you', body: 'First. This one.',
-      thread: `moodie-${row.id}`, badge: 1, interruption: 'active', relevance: 1, data: { id: Number(row.id), kind: 'recommendation', link: { kind: 'suggestion', id } } }]);
+      thread: `moodie-${row.id}`, badge: 1, interruption: 'active', relevance: 1, data: { id: Number(row.id), kind: 'recommendation', link: { kind: 'suggestion', id }, film: { id: 10, title: 'First', poster_path: '/a.jpg' } } }]);
     expect(await states(reader)).toEqual([{ kind: 'recommendation', category: 'direct', push_state: 'sent', push_reason: null }]);
   });
 

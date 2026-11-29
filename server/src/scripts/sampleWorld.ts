@@ -57,4 +57,27 @@ export async function addSampleWorld(passwordHash: string) {
   for (const [person, key] of world.likes) {
     await pool.query('INSERT INTO entry_reactions(entry_id,user_id) VALUES ($1,$2) ON CONFLICT DO NOTHING', [keyed.get(key), ids.get(person)]);
   }
+  await sampleNotifications();
+}
+
+/**
+ * The sample world is written straight into the tables, so nothing told anyone about it. This gives each
+ * person the list they would have had. None of it is sent to a phone, and anything older than two days is read.
+ */
+async function sampleNotifications() {
+  const columns = `(user_id, kind, category, actor_id, entry_id, suggestion_id, movie_id, count, dedupe_key, created_at, updated_at, read_at, push_state, push_reason)`;
+  const tail = (at: string) => `${at}, ${at}, CASE WHEN ${at} < CURRENT_TIMESTAMP - INTERVAL '2 days' THEN ${at} + INTERVAL '3 hours' END, 'skipped', 'sample data'`;
+  await pool.query(`INSERT INTO notifications ${columns}
+    SELECT s.recipient_id, 'recommendation', 'direct', s.sender_id, NULL, s.id, s.movie_id, 1, 'recommendation:' || s.id, ${tail('s.created_at')}
+    FROM film_suggestions s WHERE s.origin = 'sent' ON CONFLICT DO NOTHING`);
+  await pool.query(`INSERT INTO notifications ${columns}
+    SELECT s.sender_id, 'reply', 'direct', s.recipient_id, NULL, s.id, s.movie_id, 1, 'reply:' || s.id, ${tail('r.created_at')}
+    FROM suggestion_replies r JOIN film_suggestions s ON s.id = r.suggestion_id ON CONFLICT DO NOTHING`);
+  await pool.query(`INSERT INTO notifications ${columns}
+    SELECT f.followed_id, 'follow', 'reactions', f.follower_id, NULL, NULL, NULL, 1, 'follow:' || f.follower_id, ${tail('f.created_at')}
+    FROM follows f ON CONFLICT DO NOTHING`);
+  await pool.query(`INSERT INTO notifications ${columns}
+    SELECT de.user_id, 'like', 'reactions', (ARRAY_AGG(er.user_id ORDER BY er.created_at DESC))[1], de.id, NULL, de.movie_id, COUNT(*)::int, 'like:' || de.id, ${tail('MAX(er.created_at)')}
+    FROM entry_reactions er JOIN diary_entries de ON de.id = er.entry_id WHERE er.user_id <> de.user_id AND de.visibility = 'public'
+    GROUP BY de.id, de.user_id, de.movie_id ON CONFLICT DO NOTHING`);
 }

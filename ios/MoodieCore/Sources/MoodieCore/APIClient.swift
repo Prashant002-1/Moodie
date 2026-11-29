@@ -43,11 +43,13 @@ public actor APIClient {
     public let baseURL: URL
     private let credentials: any CredentialStore
     private let session: URLSession
+    /// Which app is calling, for example "ios/1.0". Says nothing about the phone.
+    private let client: String
     private var generation = 0
     private var expiryHandler: (@Sendable () async -> Void)?
 
     public init(baseURL: URL, credentials: any CredentialStore, session: URLSession? = nil,
-                allowLocalHTTP: Bool = false) throws {
+                allowLocalHTTP: Bool = false, client: String = "ios") throws {
         guard let components = URLComponents(url: baseURL, resolvingAgainstBaseURL: false),
               let host = components.host, components.user == nil, components.password == nil,
               components.query == nil, components.fragment == nil else { throw APIError.invalidConfiguration }
@@ -55,7 +57,7 @@ public actor APIClient {
         guard components.scheme == "https" || (allowLocalHTTP && isLoopback && components.scheme == "http") else {
             throw APIError.insecureURL
         }
-        self.baseURL = baseURL; self.credentials = credentials
+        self.baseURL = baseURL; self.credentials = credentials; self.client = client
         if let session { self.session = session } else {
             let configuration = URLSessionConfiguration.ephemeral
             configuration.httpShouldSetCookies = false
@@ -111,6 +113,7 @@ public actor APIClient {
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("1", forHTTPHeaderField: "X-Moodie-Request")
+        request.setValue(client, forHTTPHeaderField: "X-Moodie-Client")
         if let credential = try credentials.read(), credential.expiresAt > Date() {
             request.setValue("moodie_session=\(credential.token)", forHTTPHeaderField: "Cookie")
         }

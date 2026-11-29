@@ -115,13 +115,17 @@ public struct Today: Decodable, Sendable {
     public let film: FilmForYou?
     public let diary: Int
     public let connected: Bool
+    /// How many notifications are unread. Absent on a server from before the list existed.
+    public let notifications: Unread?
 }
 public struct ActivitySeen: Decodable, Sendable { public let seenAt: String?; public let unseen: Int; public let unseenResponses: Int }
 
 public struct DeviceInput: Encodable, Sendable {
     public let token: String
     public let environment: String
-    public init(token: String, environment: String) { self.token = token; self.environment = environment }
+    /// Where the phone is, so nothing arrives in the person's night.
+    public let timezone: String?
+    public init(token: String, environment: String, timezone: String? = nil) { self.token = token; self.environment = environment; self.timezone = timezone }
     /// A device token as Apple hands it over, written the way the server stores it.
     public static func hex(_ token: Data) -> String { token.map { String(format: "%02x", $0) }.joined() }
 }

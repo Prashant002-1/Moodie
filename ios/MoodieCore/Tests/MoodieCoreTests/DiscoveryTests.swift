@@ -171,4 +171,51 @@ struct LiveDiscoveryTests {
         try await api.mutate("devices", method: "PUT", body: DeviceInput(token: token, environment: "sandbox"))
         try await api.mutate("devices/\(token)", method: "DELETE", body: EmptyBody())
     }
+
+    @Test func theSampleAccountReadsItsNotificationsSetsWhatArrivesAndChoosesWhatIsMeasured() async throws {
+        let base = try #require(ProcessInfo.processInfo.environment["MOODIE_PREVIEW_API"])
+        let api = try APIClient(baseURL: URL(string: base)!, credentials: TestVault(), allowLocalHTTP: true, client: "ios/0.0.0-test")
+        let _: AuthResult = try await api.send("auth/login", body: SignInInput(identifier: "ios_viewer", password: "native-test-password"))
+
+        let list: NotificationList = try await api.get("notifications", query: ["limit": "50"])
+        #expect(!list.notifications.isEmpty && list.notifications.allSatisfy { !$0.title.isEmpty })
+        let sent = try #require(list.notifications.first { $0.kind == "recommendation" })
+        if case .suggestion = sent.link {} else { Issue.record("A recommendation should lead to its conversation.") }
+        #expect(sent.actor != nil && sent.film != nil && sent.category == "direct")
+        #expect(list.notifications.contains { $0.kind == "follow" })
+        let opened: Unread = try await api.send("notifications/\(sent.id)/opened", body: EmptyBody())
+        #expect(opened.unread == list.unread - (sent.read ? 0 : 1))
+        let none: Unread = try await api.send("notifications/read", body: ReadInput())
+        #expect(none.unread == 0)
+        let today: Today = try await api.get("today", query: ["day": Day.local()])
+        #expect(today.notifications?.unread == 0)
+
+        let before: NotificationPreferences = try await api.get("notifications/preferences")
+        #expect(before.push && NotificationCategory.allCases.allSatisfy { before.allows($0) })
+        let off: NotificationPreferences = try await api.send("notifications/preferences", method: "PATCH", body: NotificationPreferencesChange(category: .comeBack, on: false))
+        #expect(!off.allows(.comeBack) && off.allows(.direct))
+        let quiet: NotificationPreferences = try await api.send("notifications/preferences", method: "PATCH", body: NotificationPreferencesChange(quiet: QuietHours(start: 23, end: 7)))
+        #expect(quiet.quiet == QuietHours(start: 23, end: 7))
+        try await api.mutate("devices", method: "PUT", body: DeviceInput(token: String(repeating: "ab", count: 32), environment: "sandbox", timezone: "Europe/London"))
+        let placed: NotificationPreferences = try await api.get("notifications/preferences")
+        #expect(placed.timezone == "Europe/London")
+        let _: NotificationPreferences = try await api.send("notifications/preferences", method: "PATCH", body: NotificationPreferencesChange(category: .comeBack, on: true))
+        let _: NotificationPreferences = try await api.send("notifications/preferences", method: "PATCH", body: NotificationPreferencesChange(quiet: before.quiet))
+        try await api.mutate("devices/\(String(repeating: "ab", count: 32))", method: "DELETE", body: EmptyBody())
+
+        // Measuring: refused until the person agrees, kept once they do, and stopped when they say no.
+        let log = UsageLog(api: api)
+        await log.follow(.on); await log.record(.screenViewed(.notifications)); await log.send()
+        #expect(await log.count == 0)
+        await log.record(.screenViewed(.home))
+        #expect(await log.count == 0, "The server said this account has not agreed, so the app stops holding events.")
+        let yes: AuthResult = try await api.send("auth/preferences", method: "PATCH", body: ["usageAnalytics": "on"])
+        #expect(UsageChoice(yes.user.usageAnalytics) == .on)
+        await log.follow(.on)
+        for event in [UsageEvent.appOpened(.icon), .notificationListOpened(unread: 2), .pathActed(.saved, on: .home, reason: .shared, position: 0)] { await log.record(event) }
+        await log.send()
+        #expect(await log.count == 0)
+        let no: AuthResult = try await api.send("auth/preferences", method: "PATCH", body: ["usageAnalytics": "off"])
+        #expect(UsageChoice(no.user.usageAnalytics) == .off)
+    }
 }

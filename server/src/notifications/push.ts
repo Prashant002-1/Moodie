@@ -127,7 +127,9 @@ export async function deliverNotifications(pusher: Pusher = unconnectedPusher, n
           const badge = await unread(userId);
           for (const device of devices.rows) {
             const result = await pusher.send({ ...device, title: said.title, body: said.body, thread: `moodie-${row.id}`, badge,
-              interruption: decision.interruption, relevance: decision.relevance, data: { id: Number(row.id), kind: row.kind, link: said.link } });
+              interruption: decision.interruption, relevance: decision.relevance, data: { id: Number(row.id), kind: row.kind, link: said.link,
+                // Enough to open the film's page without asking the server first.
+                ...(said.row.film_id ? { film: { id: Number(said.row.film_id), title: said.row.film, poster_path: said.row.poster_path } } : {}) } });
             if (result.status === 'sent') state = 'sent';
             else if (result.status === 'gone') { await pool.query('DELETE FROM push_devices WHERE token = $1', [device.token]); reason ??= NO_DEVICE; }
             else reason ??= result.reason;
