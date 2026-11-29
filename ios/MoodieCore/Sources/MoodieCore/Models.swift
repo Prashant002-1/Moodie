@@ -67,6 +67,8 @@ public struct Member: Codable, Identifiable, Hashable, Sendable {
     public let latestNote: String?
     /// "on", "off", or nil until the person chooses during onboarding. Only present on the signed-in account.
     public let aiMode: String?
+    /// Whether this account wants notifications on its phones. Only present on the signed-in account.
+    public let pushNotifications: Bool?
 }
 
 public struct RecommendationSource: Codable, Hashable, Sendable, Identifiable {
@@ -251,7 +253,8 @@ public struct ResponseDraft: Codable, Equatable, Sendable {
     public var validationMessage: String? {
         if film == nil { return "Choose a film first." }
         if note.count > 2000 { return "Keep your response under 2,000 characters." }
-        if !feelings.hasSelection { return "Choose at least one feeling." }
+        // A verdict alone is a complete short answer. With neither there is nothing to keep.
+        if !feelings.hasSelection && enjoyment == nil { return "Choose at least one feeling." }
         if Day.date(from: watchedOn) == nil || watchedOn > Day.string(from: Date()) { return "Choose today or an earlier viewing date." }
         if !["private", "public"].contains(visibility) { return "Choose who can see this response." }
         return nil

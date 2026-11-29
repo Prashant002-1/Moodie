@@ -44,6 +44,7 @@
     "discovery:lab": "npm --workspace server run discovery:lab",
     "recommendations:evaluate": "npm run build --workspace server && node server/dist/scripts/evaluateRecommendations.js",
     "contracts:social": "openapi-typescript docs/api/social.openapi.json -o src/types/generated/social.d.ts",
+    "test:native": "node scripts/verify-native.mjs",
     "test:platform": "npm run build && node scripts/verify-platform-continuity.mjs",
     "tokens": "node scripts/build-tokens.mjs",
     "tokens:check": "node scripts/build-tokens.mjs --check",
