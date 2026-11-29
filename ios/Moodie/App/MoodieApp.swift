@@ -3,6 +3,7 @@ import MoodieCore
 
 @main
 struct MoodieApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     private let state: AppState?
     private let configurationError: String?
     init() {
@@ -50,6 +51,9 @@ struct RootView: View {
         .sheet(isPresented: Binding(get: { state.recoveryCode != nil }, set: { if !$0 { state.recoveryCode = nil } })) {
             RecoveryCodeView(code: state.recoveryCode ?? "")
         }
+        .onReceive(NotificationCenter.default.publisher(for: .moodieDeviceToken)) { note in
+            if let token = note.object as? String { Task { await state.registerDevice(token) } }
+        }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active && state.session == .signedIn { state.revision += 1 }
         }
@@ -85,6 +89,7 @@ struct ActivityResponseRoute: Hashable { let id: Int }
 struct FilmHistoryRoute: Hashable { let film: Film }
 struct SuggestionRoute: Hashable { let id: Int }
 struct SuggestionsRoute: Hashable { var personId: Int?; var personName: String? }
+// PathsRoute and DailyRoute are declared beside their screens.
 extension View {
     func appDestinations() -> some View {
         self.navigationDestination(for: Film.self) { FilmDetailView(film: $0) }
@@ -95,5 +100,7 @@ extension View {
             .navigationDestination(for: FilmHistoryRoute.self) { FilmHistoryView(film: $0.film) }
             .navigationDestination(for: SuggestionRoute.self) { SuggestionDetailView(id: $0.id) }
             .navigationDestination(for: SuggestionsRoute.self) { SuggestionsView(personId: $0.personId, personName: $0.personName) }
+            .navigationDestination(for: PathsRoute.self) { _ in PathsView() }
+            .navigationDestination(for: DailyRoute.self) { DailyView(day: $0.day) }
     }
 }

@@ -10,7 +10,8 @@ struct SavedResponseView: View {
     @State private var suggestion: FilmSuggestion?
     @State private var replyPresented = false
     @State private var suggestionError: String?
-    @State private var nextFilm: Film?
+    @State private var nextFilm: FilmForYou?
+    @State private var passing: SuggestionComposerRequest?
     @State private var loading = true
     @State private var error: String?
     var body: some View {
@@ -63,10 +64,15 @@ struct SavedResponseView: View {
                     }
                 }
                 SavedStatusRecovery(ids: [response.movieId])
+                // Someone who enjoyed a film is asked who else might; someone who did not is not.
+                if response.enjoyment != .notForMe && response.enjoyment != .mixed {
+                    PassItOnSection(film: response.film, sourceEntryId: response.visibility == "public" ? response.id : nil) { passing = $0 }
+                }
                 if suggestionId == nil {
                     if let nextFilm {
                         Divider()
-                        RecommendationCard(film: nextFilm)
+                        Text("Through this film").font(.headline)
+                        PathCard(item: nextFilm)
                     } else if loading { ProgressView().frame(maxWidth: .infinity) }
                     else if let error {
                         InlineError(message: "Your response is saved. \(error)") { Task { await load() } }
@@ -81,6 +87,7 @@ struct SavedResponseView: View {
             .task { await load() }
             .task(id: state.revision) { await loadSuggestion(); await state.loadSavedStatus([response.movieId]) }
             .sheet(isPresented: $replyPresented) { if let suggestion { SuggestionReplyView(suggestion: suggestion, response: response) } }
+            .sheet(item: $passing) { SendSuggestionView(request: $0) }
     }
     private func loadSuggestion() async {
         guard let suggestionId else { return }
@@ -93,8 +100,10 @@ struct SavedResponseView: View {
         guard suggestionId == nil else { loading = false; return }
         loading = true; error = nil; defer { loading = false }
         do {
-            let result: Recommendations = try await state.api.send("recommendations", body: EmptyBody())
-            try Task.checkCancellation(); nextFilm = result.forYou.first
+            // A film that reaches the person through the one they just wrote about, when there is one.
+            let result: FilmsForYou = try await state.api.get("discovery/for-you", query: ["limit": "12"])
+            try Task.checkCancellation()
+            nextFilm = result.films.first { item in item.paths.contains { $0.reason.film?.id == response.movieId } }
         } catch { if !Task.isCancelled { self.error = error.localizedDescription } }
     }
 }

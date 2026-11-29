@@ -84,6 +84,10 @@ public actor APIClient {
     ) async throws -> T {
         try await decode(path, method: method, query: [:], body: JSONEncoder().encode(body))
     }
+    /// A change that carries its details in the address and no body, and answers with the new state.
+    public func request<T: Decodable & Sendable>(_ path: String, method: String, query: [String: String] = [:]) async throws -> T {
+        try await decode(path, method: method, query: query, body: nil)
+    }
     public func mutate<Body: Encodable & Sendable>(_ path: String, method: String = "POST", body: Body) async throws {
         _ = try await perform(path, method: method, query: [:], body: JSONEncoder().encode(body))
     }

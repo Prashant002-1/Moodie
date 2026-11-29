@@ -43,34 +43,25 @@ struct ChoiceButton: View {
     }
 }
 
+/// Up to three words, in the order they are chosen: the first is the strongest. No slider and no amount.
 struct FeelingPicker: View {
     @Binding var feelings: Feelings
-    @State private var fineTuning = false
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        let chosen = feelings.ordered
+        VStack(alignment: .leading, spacing: 10) {
             WrappingLayout {
                 ForEach(Feeling.allCases) { feeling in
-                    ChoiceButton(title: feeling.title, selected: feelings[feeling] > 0, color: MoodieTheme.color(feeling)) {
-                        feelings[feeling] = feelings[feeling] > 0 ? 0 : 0.5
-                    }.accessibilityIdentifier("feeling-\(feeling.rawValue)")
+                    let position = chosen.firstIndex(of: feeling)
+                    ChoiceButton(title: position.map { "\($0 + 1)  \(feeling.title)" } ?? feeling.title, selected: position != nil) {
+                        feelings = feelings.toggling(feeling)
+                    }
+                    .disabled(position == nil && chosen.count >= Feelings.orderWeights.count)
+                    .accessibilityIdentifier("feeling-\(feeling.rawValue)")
+                    .accessibilityLabel(position.map { "\(feeling.title), \(["strongest", "second", "third"][min($0, 2)])" } ?? feeling.title)
                 }
             }
-            if feelings.hasSelection {
-                DisclosureGroup("Adjust intensity", isExpanded: $fineTuning) {
-                    ForEach(Feeling.allCases.filter { feelings[$0] > 0 }) { feeling in
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(feeling.title).font(.subheadline)
-                            Slider(value: Binding(get: { feelings[feeling] }, set: { feelings[feeling] = $0 }), in: 0.05...1, step: 0.05) {
-                                Text("\(feeling.title) intensity")
-                            } minimumValueLabel: { Text("A little").font(.caption2) }
-                              maximumValueLabel: { Text("A lot").font(.caption2) }
-                            .tint(MoodieTheme.color(feeling))
-                            .accessibilityValue("\(Int(feelings[feeling] * 100)) percent")
-                        }.padding(.top, 10)
-                    }
-                }.font(.subheadline)
-            }
-        }.sensoryFeedback(.selection, trigger: feelings.hasSelection)
+            Text("Up to three. The first is the strongest.").font(.caption).foregroundStyle(MoodieTheme.secondary)
+        }.sensoryFeedback(.selection, trigger: feelings)
     }
 }
 

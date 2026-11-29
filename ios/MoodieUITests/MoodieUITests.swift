@@ -13,9 +13,11 @@ final class MoodieUITests: XCTestCase {
             app.buttons["auth-submit"].tap()
         }
         XCTAssertTrue(app.tabBars.buttons["Home"].waitForExistence(timeout: 15))
-        let throughPerson = app.staticTexts["Through ananya"]
-        for _ in 0..<8 { if throughPerson.exists { break }; app.swipeUp() }
-        XCTAssertTrue(throughPerson.waitForExistence(timeout: 15))
+        // Home opens on today: the day's question first, then what people sent.
+        XCTAssertTrue(app.buttons["answer-question"].waitForExistence(timeout: 15))
+        let fromPerson = app.staticTexts["From ananya"]
+        for _ in 0..<8 { if fromPerson.exists { break }; app.swipeUp() }
+        XCTAssertTrue(fromPerson.waitForExistence(timeout: 15))
         let home = XCTAttachment(screenshot: app.screenshot()); home.name = "Home"; home.lifetime = .keepAlways; add(home)
         app.buttons["Following"].tap()
         let publicNote = "I walked home without headphones after this. For once, the ordinary things felt like enough."

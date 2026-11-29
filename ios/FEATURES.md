@@ -30,6 +30,21 @@ Implemented the missing save continuation, diary reading/history/search, recomme
 
 The expanded native test covers a saved draft, confirmed save, reading the saved response, opening viewing history, entering Diary, and restoring the session after relaunch. API tests cover complete-history search before pagination, literal query characters, owner-only rewatch history, the 30-day summary, actual follow state in connection lists, and private/blocked activity boundaries. This does not establish native acceptance for every row in the table.
 
+## November 29: today, discovery through people, ordered feelings
+
+Written without a Mac. The core is compiled and tested (`npm run test:native`); the screens pass a syntax check only and have not been built. See [AppStore/TESTFLIGHT.md](AppStore/TESTFLIGHT.md).
+
+| Area | Interface and behavior |
+| --- | --- |
+| Home, For you | Opens on today: the day's question, what is waiting (reminders due, replies owed, films recommended), a memory from the diary, first films for a nearly empty diary, one film through people, then what people sent, recent responses and people to meet. The bell shows a mark when something addressed to you is new. |
+| The daily question | One a day, the same for everyone, answered with a film. Before answering you see who has answered, not what. Answering can also put the film in your diary. Yesterday's answers are always open. No streak, no count of days. |
+| Films through people | Who loved it, their words, what you have in common in a sentence, other voices, and Keep, Seen it, Not for me. The full list is one tap away. Uses `/api/discovery/for-you`; Search's Feelings tab still uses the earlier `/api/recommendations`. |
+| First films | "Seen any of these?" Tap a poster, choose one of four verdicts. Saved at once. |
+| Feelings | Up to three words in the order chosen. The intensity sliders, the percentages read aloud and the feeling colours are gone. |
+| Sending | With a film chosen, followers it suits come first, each with the reason; people who already wrote about it are named. After saving a response you enjoyed, "Who might like it?" |
+| Film and person pages | What the people you know made of the film; what connects you to the person. |
+| Notifications | Account, Notifications. "From people" (asks permission when turned on) and "The day's question" (a local reminder at a chosen time). Nothing is asked at launch. |
+
 ## Later product decisions
 
 The Beli-inspired recommendation lifecycle is now a separate accepted product decision: [specification and API](../docs/RECOMMENDATION_LIFECYCLE.md). Home, People, film pages, saved responses, and Diary connect to recommendations with explicit send/discovered origins, personal reasons, linked viewings, enjoyment, highlights, opt-in replies, and private conversations. The composer uses feeling choices with optional intensity adjustment. These conversations are scoped to a recommendation, not a general direct-message inbox. Recommendations still do not become a fifth main tab.

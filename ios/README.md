@@ -4,6 +4,8 @@
 
 A native SwiftUI client for Moodie's existing Express API. Supports iOS 18 and later, iPhone and iPad. Built with the installed Xcode 27 SDK. No third-party iOS packages, JavaScript bridge, WebView shell, analytics SDK, or client-side TMDB secret.
 
+> 2026-11-29: the screens for today, the daily question, films through people, first films, recipients, ordered feelings and notifications were written without a Mac and **have not been compiled**. The core they rest on is built and tested. Start with [AppStore/TESTFLIGHT.md](AppStore/TESTFLIGHT.md).
+
 ## Open and run
 
 Open `ios/Moodie.xcodeproj` in Xcode, select the **Moodie** scheme and an iPhone simulator, then Run. Debug connects to `http://127.0.0.1:3001/api` by default. Start the existing API with `npm run dev:api` from the repository root. Keep the existing persistent database configuration; never seed or reset a personal database for native testing.
@@ -56,6 +58,9 @@ The recommendation journey uses `routes/suggestions.ts`, `services/suggestionSer
 ```sh
 # Pure Swift model, draft, and HTTP contract tests
 swift test --package-path ios/MoodieCore
+
+# The same, plus a live pass through the preview API and its sample community (macOS or Linux)
+npm run test:native
 
 # Native build, no signing needed
 xcodebuild -project ios/Moodie.xcodeproj -scheme Moodie \

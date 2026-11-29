@@ -42,6 +42,9 @@ struct AccountView: View {
                         LabeledContent("AI", value: state.user?.aiMode == "on" ? "On" : "Off")
                     }.accessibilityIdentifier("account-ai")
                 } footer: { Text("Moodie runs on people either way. This decides whether AI is part of your account.") }
+                Section {
+                    NavigationLink("Notifications") { NotificationSettingsView() }.accessibilityIdentifier("account-notifications")
+                }
                 Section("Account") {
                     NavigationLink("Change password") { PasswordView() }
                     NavigationLink("Blocked people") { BlockedPeopleView() }

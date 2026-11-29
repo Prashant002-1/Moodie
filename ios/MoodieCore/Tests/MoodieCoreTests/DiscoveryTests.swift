@@ -162,6 +162,8 @@ struct LiveDiscoveryTests {
         #expect(answered.revealed && answered.mine?.film.title == "Whiplash" && answered.answers.first?.you == true)
         let again: Today = try await api.get("today", query: ["day": day])
         #expect(again.question.answered && again.question.mine?.film.id == 244786)
+        let cleared: Daily = try await api.request("daily/answer", method: "DELETE", query: ["day": day])
+        #expect(cleared.mine == nil && !cleared.revealed)
 
         let seen: ActivitySeen = try await api.send("discovery/activity/seen", body: EmptyBody())
         #expect(seen.unseen == 0 && seen.seenAt != nil)

@@ -69,6 +69,12 @@ public struct Member: Codable, Identifiable, Hashable, Sendable {
     public let aiMode: String?
     /// Whether this account wants notifications on its phones. Only present on the signed-in account.
     public let pushNotifications: Bool?
+    /// A person known only by name, for example someone suggested as a recipient.
+    public init(id: Int, username: String, bio: String? = nil) {
+        self.id = id; self.username = username; self.bio = bio
+        email = nil; entries = nil; films = nil; followers = nil; followingCount = nil; following = nil; followsYou = nil
+        sharedFilmTitle = nil; latestMovieId = nil; latestTitle = nil; latestPosterPath = nil; latestNote = nil; aiMode = nil; pushNotifications = nil
+    }
 }
 
 public struct RecommendationSource: Codable, Hashable, Sendable, Identifiable {

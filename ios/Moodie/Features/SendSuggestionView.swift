@@ -105,7 +105,7 @@ struct SendSuggestionView: View {
                                 .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { chooseFilm = false } } }
                         }
                     }
-                    .sheet(isPresented: $choosePerson) { SuggestionRecipientPicker { recipient = $0; choosePerson = false } }
+                    .sheet(isPresented: $choosePerson) { SuggestionRecipientPicker(filmId: film?.id) { recipient = $0; choosePerson = false } }
                     .onAppear { if film == nil { film = request.film }; if recipient == nil { recipient = request.recipient } }
             }
         }
@@ -124,21 +124,36 @@ struct SendSuggestionView: View {
 struct SuggestionRecipientPicker: View {
     @Environment(AppState.self) private var state
     @Environment(\.dismiss) private var dismiss
+    /// With a film chosen, the followers it suits come first, each with the reason.
+    var filmId: Int?
     let select: (Member) -> Void
     @State private var query = ""
     @State private var people: [Member] = []
+    @State private var reasons: [Int: String] = [:]
+    @State private var wrote: [String] = []
     @State private var loading = false
     @State private var error: String?
     var body: some View {
         NavigationStack {
             List {
                 ForEach(people) { person in
-                    Button { select(person) } label: { HStack(spacing: 12) { Avatar(name: person.username); Text(person.username).foregroundStyle(MoodieTheme.ink) }.frame(minHeight: 44) }
-                        .listRowBackground(Color.clear).accessibilityIdentifier("recipient-\(person.username)")
+                    Button { select(person) } label: {
+                        HStack(spacing: 12) {
+                            Avatar(name: person.username)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(person.username).foregroundStyle(MoodieTheme.ink)
+                                if let why = reasons[person.id] { Text(why).font(.caption).foregroundStyle(MoodieTheme.secondary).fixedSize(horizontal: false, vertical: true) }
+                            }
+                        }.frame(minHeight: 44)
+                    }.listRowBackground(Color.clear).accessibilityIdentifier("recipient-\(person.username)")
+                }
+                if !wrote.isEmpty && query.isEmpty {
+                    Text("\(Phrase.listed(Array(wrote.prefix(3)), more: wrote.count - 3)) \(wrote.count == 1 ? "has" : "have") already written about it.")
+                        .font(.caption).foregroundStyle(MoodieTheme.secondary).listRowBackground(Color.clear)
                 }
                 if loading { ProgressView() }
                 if let error { InlineError(message: error) { Task { await load() } } }
-                if !loading && error == nil && people.isEmpty {
+                if !loading && error == nil && people.isEmpty && wrote.isEmpty {
                     ContentUnavailableView("No people to show", systemImage: "person.2", description: Text("People who follow you can receive recommendations. You can also keep a film through any shared response."))
                 }
             }.listStyle(.plain).scrollContentBackground(.hidden).moodieScreen()
@@ -151,8 +166,16 @@ struct SuggestionRecipientPicker: View {
         loading = true; error = nil; defer { if !Task.isCancelled { loading = false } }
         do {
             try await Task.sleep(for: .milliseconds(200))
-            let result: PeopleResult = try await state.api.get("suggestions/recipients", query: ["q": query])
-            try Task.checkCancellation(); people = result.people
+            if let filmId {
+                let result: Recipients = try await state.api.get("discovery/recipients", query: ["movieId": String(filmId), "q": query])
+                try Task.checkCancellation()
+                people = result.people.map { Member(id: $0.id, username: $0.username, bio: $0.bio) }
+                reasons = Dictionary(uniqueKeysWithValues: result.people.compactMap { person in person.why.map { (person.id, $0) } })
+                wrote = result.wrote.map(\.username)
+            } else {
+                let result: PeopleResult = try await state.api.get("suggestions/recipients", query: ["q": query])
+                try Task.checkCancellation(); people = result.people; reasons = [:]; wrote = []
+            }
         } catch { if !Task.isCancelled { self.error = error.localizedDescription } }
     }
 }

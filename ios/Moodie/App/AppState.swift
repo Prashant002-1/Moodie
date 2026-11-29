@@ -1,5 +1,6 @@
 import SwiftUI
 import Observation
+import UIKit
 import MoodieCore
 
 @MainActor @Observable
@@ -36,6 +37,8 @@ final class AppState {
             let result: AuthResult = try await api.get("auth/me")
             user = result.user; session = .signedIn
             await refreshSaved()
+            // A phone that was already allowed asks Apple for its token again; this never shows a prompt.
+            if await PhoneNotifications.allowed(), user?.pushNotifications != false { UIApplication.shared.registerForRemoteNotifications() }
         } catch APIError.signedOut { clearLocalState() }
         catch { startupError = error.localizedDescription; session = .unavailable }
     }
@@ -49,6 +52,31 @@ final class AppState {
         let result: AuthResult = try await api.send("auth/preferences", method: "PATCH", body: ["aiMode": mode.rawValue])
         user = result.user
     }
+    static let deviceTokenKey = "moodie.device-token"
+    /// Whether this account wants notifications from people on its phones. Saved on the server.
+    func setPushNotifications(_ on: Bool) async throws {
+        let result: AuthResult = try await api.send("auth/preferences", method: "PATCH", body: ["pushNotifications": on])
+        user = result.user
+    }
+    /// Tell the server which phone to notify. Called whenever Apple hands over a token.
+    func registerDevice(_ token: String) async {
+        guard session == .signedIn else { return }
+        #if DEBUG
+        let environment = "sandbox"
+        #else
+        let environment = "production"
+        #endif
+        do {
+            try await api.mutate("devices", method: "PUT", body: DeviceInput(token: token, environment: environment))
+            UserDefaults.standard.set(token, forKey: AppState.deviceTokenKey)
+        } catch { /* The next launch registers again. */ }
+    }
+    /// Stop notifying this phone for this account. Best effort: signing out must never fail because of it.
+    func forgetDevice() async {
+        guard let token = UserDefaults.standard.string(forKey: AppState.deviceTokenKey) else { return }
+        try? await api.mutate("devices/\(token)", method: "DELETE", body: EmptyBody())
+        UserDefaults.standard.removeObject(forKey: AppState.deviceTokenKey)
+    }
     func handle(_ error: Error) {
         if error is CancellationError || (error as? URLError)?.code == .cancelled { return }
         if error as? APIError == .signedOut { clearLocalState() }
@@ -59,6 +87,7 @@ final class AppState {
         settingsPresented = false; selectedTab = .home; session = .signedOut; revision += 1
     }
     func signOut() async throws {
+        await forgetDevice()
         try await api.mutate("auth/logout", body: EmptyBody())
         if let user { try await drafts.remove(userID: user.id) }
         try await api.clearSession(); clearLocalState()

@@ -5,16 +5,11 @@ struct HomeView: View {
     @Environment(AppState.self) private var state
     @State private var scope = "For you"
     @State private var responses: [FilmResponse] = []
-    @State private var recommendations: Recommendations?
     @State private var cursor: String?
     @State private var loading = false
     @State private var error: String?
-    @State private var recommendationError: String?
-    @State private var peopleError: String?
-    @State private var summaryError: String?
     @State private var request = UUID()
-    @State private var people: [Member] = []
-    @State private var diaryCount: Int?
+    @State private var unseen = 0
     @State private var responseHeading = "Recent responses"
     @State private var feedScope = "everyone"
     @State private var loadedScope: String?
@@ -23,27 +18,13 @@ struct HomeView: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 24) {
                 ReadingTabs(choices: ["For you", "Following", "Everyone"], selection: $scope).padding(.top, 4)
-                if scope == "For you" { SuggestionsHomeSection() }
-                if scope == "For you", let recommendations {
-                    if let film = recommendations.forYou.first {
-                        RecommendationCard(film: film)
-                    } else {
-                        VStack(alignment: .leading, spacing: 12) {
-                            PageHeading(title: diaryCount == 0 ? "Start with a film you’ve seen" : "A new connection starts with a film",
-                                subtitle: diaryCount == 0 ? "Keep the words and feelings it left with you." : "No connected films yet. Add another response or explore people in the community.")
-                            Button("Add a response", systemImage: "square.and.pencil") { state.composer = ComposerRequest() }
-                                .buttonStyle(.borderedProminent)
-                        }
-                    }
+                if scope == "For you" {
+                    TodaySection()
+                    SuggestionsHomeSection()
                 }
                 if scope == "For you", !responses.isEmpty { Text(responseHeading).font(.title3.weight(.semibold)) }
                 ForEach(responses) { response in ResponseCard(response: response); Divider() }
-                if loading && responses.isEmpty && recommendations == nil { ProgressView().frame(maxWidth: .infinity).padding(24) }
-                if scope == "For you" {
-                    if let recommendationError { InlineError(message: recommendationError) { Task { await load() } } }
-                    if let peopleError { InlineError(message: peopleError) { Task { await load() } } }
-                    if let summaryError { InlineError(message: summaryError) { Task { await load() } } }
-                }
+                if loading && responses.isEmpty { ProgressView().frame(maxWidth: .infinity).padding(24) }
                 if let error { InlineError(message: error) { Task { await load() } } }
                 if scope != "For you" && !loading && error == nil && responses.isEmpty {
                     ContentUnavailableView(scope == "Following" ? "Your people, here" : "A place for what stayed",
@@ -55,26 +36,23 @@ struct HomeView: View {
                     else { Button("Load more responses") { Task { await loadMore() } }.frame(maxWidth: .infinity).disabled(loading) }
                 }
                 if scope == "For you" {
-                    if let recommendations, recommendations.forYou.count > 1 {
-                        FilmShelf(title: "More through your people", films: Array(recommendations.forYou.dropFirst()))
-                    }
-                    if !people.isEmpty {
-                        Text("People through shared films").font(.title3.weight(.semibold))
-                        ForEach(Array(people.prefix(3))) { person in PersonRow(person: person); Divider() }
-                        Button("Explore people") { state.selectedTab = .people }
-                    }
+                    IntroductionsSection()
                     if !state.saved.isEmpty { FilmShelf(title: "Saved for another night", films: Array(state.saved.prefix(8)).map(\.film)) }
-                    if let recommendations, !recommendations.community.isEmpty { FilmShelf(title: "In the community", films: recommendations.community) }
                 }
             }.padding(.horizontal, 20).padding(.bottom, 24).frame(maxWidth: 680).frame(maxWidth: .infinity)
         }.moodieScreen().refreshable { await load() }.task(id: requestKey) { await load() }
+            .task(id: state.revision) {
+                // How much is addressed to you since you last opened Activity. Opening it marks it seen.
+                do { let news: ActivitySeen = try await state.api.get("discovery/activity", query: ["limit": "1"]); unseen = news.unseen }
+                catch { /* The bell simply shows no mark. */ }
+            }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .principal) {
                     Text("Moodie").font(.system(.title2, design: .serif).weight(.medium))
                 }
                 ToolbarItem(placement: .topBarLeading) {
-                    NavigationLink(value: ActivityRoute()) { Label("Activity", systemImage: "bell").labelStyle(.iconOnly) }
+                    NavigationLink(value: ActivityRoute()) { Label(unseen > 0 ? "Activity, \(unseen) new" : "Activity", systemImage: unseen > 0 ? "bell.badge" : "bell").labelStyle(.iconOnly) }
                 }
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     NavigationLink(value: SuggestionsRoute()) { Label("Recommendations", systemImage: "tray").labelStyle(.iconOnly) }.accessibilityIdentifier("open-recommendations")
@@ -84,32 +62,13 @@ struct HomeView: View {
     }
     private func load() async {
         let key = requestKey, token = UUID(); request = token
-        loading = true; error = nil; recommendationError = nil; peopleError = nil; summaryError = nil
-        if loadedScope != scope { cursor = nil; responses = []; recommendations = nil; people = [] }
+        loading = true; error = nil
+        if loadedScope != scope { cursor = nil; responses = [] }
         defer { if request == token { loading = false } }
-        async let feed: Void = loadFeed(key: key, token: token)
-        if scope == "For you" {
-            async let recs: Void = loadRecommendations(key: key, token: token)
-            async let members: Void = loadPeople(key: key, token: token)
-            async let summary: Void = loadSummary(key: key, token: token)
-            _ = await (recs, members, summary)
-        }
-        await feed
+        await loadFeed(key: key, token: token)
         if request == token && key == requestKey { loadedScope = scope }
     }
     private func isCurrent(_ key: String, _ token: UUID) -> Bool { !Task.isCancelled && requestKey == key && request == token }
-    private func loadRecommendations(key: String, token: UUID) async {
-        do { let result: Recommendations = try await state.api.send("recommendations", body: EmptyBody()); if isCurrent(key, token) { recommendations = result } }
-        catch { if isCurrent(key, token) { recommendations = nil; recommendationError = "Recommendations couldn’t be loaded. Your circle is still available." } }
-    }
-    private func loadPeople(key: String, token: UUID) async {
-        do { let result: PeopleResult = try await state.api.get("discovery/people", query: ["limit": "6", "scope": "discover"]); if isCurrent(key, token) { people = result.people.filter { $0.sharedFilmTitle != nil } } }
-        catch { if isCurrent(key, token) { people = []; peopleError = "People couldn’t be loaded." } }
-    }
-    private func loadSummary(key: String, token: UUID) async {
-        do { let result: DiarySummary = try await state.api.get("diary/summary"); if isCurrent(key, token) { diaryCount = result.entries } }
-        catch { if isCurrent(key, token) { diaryCount = nil; summaryError = "Your diary summary couldn’t be loaded." } }
-    }
     private func loadFeed(key: String, token: UUID) async {
         let selected = scope
         do {

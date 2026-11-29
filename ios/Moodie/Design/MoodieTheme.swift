@@ -58,21 +58,14 @@ struct Poster: View {
         .accessibilityHidden(true)
     }
 }
+/// A person's feelings as plain words, strongest first. No colour and no amount.
 struct FeelingTrace: View {
     let feelings: Feelings
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 12) { labels }
-            VStack(alignment: .leading, spacing: 8) { labels }
-        }
-    }
-    @ViewBuilder private var labels: some View {
-        ForEach(Array(feelings.strongest.prefix(3))) { feeling in
-            HStack(spacing: 5) {
-                RoundedRectangle(cornerRadius: 2).fill(MoodieTheme.color(feeling)).frame(width: 4, height: 12)
-                Text(feeling.title).font(.caption.weight(.medium)).foregroundStyle(MoodieTheme.secondary)
-            }.accessibilityElement(children: .ignore)
-                .accessibilityLabel("\(feeling.title), \(Int(feelings[feeling] * 100)) percent intensity")
+        let words = feelings.ordered.map(\.title)
+        if !words.isEmpty {
+            Text(words.joined(separator: " · ")).font(.caption.weight(.medium)).foregroundStyle(MoodieTheme.secondary)
+                .accessibilityLabel("Feelings: \(words.joined(separator: ", "))")
         }
     }
 }

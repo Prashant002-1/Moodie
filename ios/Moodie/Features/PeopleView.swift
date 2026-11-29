@@ -164,6 +164,7 @@ struct MemberView: View {
                                 MemberConnectionsView(username: username, kind: .following)
                             }.frame(minHeight: 44)
                         }.font(.caption).foregroundStyle(MoodieTheme.secondary)
+                        if profile.person.id != state.user?.id { TieLines(username: profile.person.username) }
                         if let shared = profile.person.sharedFilmTitle {
                             Text("You both watched \(shared)").font(.subheadline).foregroundStyle(MoodieTheme.secondary)
                         }
@@ -323,6 +324,8 @@ struct ActivityView: View {
             let page: ActivityPage = try await state.api.get("discovery/activity", query: ["limit": "40", "offset": String(more ? offset ?? 0 : 0), "includeResponses": "true", "includeSuggestions": "true"])
             if more { let ids = Set(events.map(\.id)); events += page.activity.filter { !ids.contains($0.id) } } else { events = page.activity }
             offset = page.nextOffset; error = nil
+            // Having opened the list, the person has seen what was new. A failure here costs nothing but the mark.
+            if !more { try? await state.api.mutate("discovery/activity/seen", body: EmptyBody()) }
         } catch { self.error = error.localizedDescription }
     }
 }

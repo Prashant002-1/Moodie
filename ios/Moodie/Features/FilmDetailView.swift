@@ -69,6 +69,7 @@ struct FilmDetailView: View {
                         }
                     }
                 }
+                FilmVoicesLine(filmId: film.id)
                 ReadingTabs(choices: ["Responses", "Related films"], selection: $section)
                 if section == "Responses" {
                     ReadingTabs(choices: ["Everyone", "Following"], selection: $scope)
