@@ -259,16 +259,9 @@ export const getPersonProfile = async (req: AuthRequest, res: Response) => {
   }
 };
 
-export const getActivity = async (req: AuthRequest, res: Response) => {
-  if (!req.user) return res.status(401).json({ error: 'Authentication required' });
-  try {
-    const limit = z.coerce.number().int().min(1).max(80).default(40).parse(req.query.limit);
-    const offset = z.coerce.number().int().min(0).default(0).parse(req.query.offset);
-    const includeResponses = z.enum(['true', 'false']).default('false').parse(req.query.includeResponses) === 'true';
-    const includeSuggestions = z.enum(['true', 'false']).default('false').parse(req.query.includeSuggestions) === 'true';
-    const kind = z.enum(['all', 'like', 'comment', 'follow', 'response', 'recommendations', 'suggestion', 'suggestion_reply', 'suggestion_message']).default('all').parse(req.query.kind);
-    const result = await pool.query(
-      `SELECT * FROM (
+// Everything that can appear in a person's activity. $1 is the person, $4 includes responses from people
+// they follow, $5 includes recommendations. Kept in one place so the list and the count of what is new agree.
+const activityUnion = `
          SELECT 'like'::text AS kind, er.created_at,
                 actor.id AS actor_id, actor.username,
                 de.id AS entry_id, m.id AS movie_id, m.title, m.poster_path,
@@ -341,15 +334,50 @@ export const getActivity = async (req: AuthRequest, res: Response) => {
          JOIN users actor ON actor.id=sm.user_id JOIN movies m ON m.id=s.movie_id
          WHERE $5::boolean AND sm.user_id <> $1 AND (s.sender_id=$1 OR s.recipient_id=$1)
            AND (s.origin='sent' OR s.shared_at IS NOT NULL)
+`;
+const activityVisible = `${visiblePerson('$1', 'actor_id')}
+       AND NOT EXISTS (SELECT 1 FROM moderation_actions ma WHERE ma.target_kind = 'response' AND ma.target_id = activity.entry_id)`;
+
+/** When the person last looked, and how much addressed to them is newer. Responses from people they follow are counted apart. */
+export const activitySeen = async (viewerId: number) => {
+  const result = await pool.query(`SELECT u.activity_seen_at AS seen_at,
+      COUNT(*) FILTER (WHERE activity.kind <> 'response')::int AS unseen,
+      COUNT(*) FILTER (WHERE activity.kind = 'response')::int AS unseen_responses
+    FROM users u LEFT JOIN (SELECT * FROM (${activityUnion}) activity WHERE ${activityVisible}) activity
+      ON activity.created_at > COALESCE(u.activity_seen_at, u.created_at)
+    -- $2 and $3 are the list's paging and are not used here; they are named so the shared text keeps its numbering.
+    WHERE u.id = $1 AND $2::int IS NULL AND $3::int IS NULL GROUP BY u.id`, [viewerId, null, null, true, true]);
+  const row = result.rows[0];
+  return { seenAt: row?.seen_at ?? null, unseen: Number(row?.unseen ?? 0), unseenResponses: Number(row?.unseen_responses ?? 0) };
+};
+
+export const markActivitySeen = async (req: AuthRequest, res: Response) => {
+  if (!req.user) return res.status(401).json({ error: 'Authentication required' });
+  try {
+    await pool.query('UPDATE users SET activity_seen_at = CURRENT_TIMESTAMP WHERE id = $1', [req.user.id]);
+    res.json(await activitySeen(req.user.id));
+  } catch { res.status(500).json({ error: 'Activity could not be updated' }); }
+};
+
+export const getActivity = async (req: AuthRequest, res: Response) => {
+  if (!req.user) return res.status(401).json({ error: 'Authentication required' });
+  try {
+    const limit = z.coerce.number().int().min(1).max(80).default(40).parse(req.query.limit);
+    const offset = z.coerce.number().int().min(0).default(0).parse(req.query.offset);
+    const includeResponses = z.enum(['true', 'false']).default('false').parse(req.query.includeResponses) === 'true';
+    const includeSuggestions = z.enum(['true', 'false']).default('false').parse(req.query.includeSuggestions) === 'true';
+    const kind = z.enum(['all', 'like', 'comment', 'follow', 'response', 'recommendations', 'suggestion', 'suggestion_reply', 'suggestion_message']).default('all').parse(req.query.kind);
+    const result = await pool.query(
+      `SELECT * FROM (${activityUnion}
        ) activity
-       WHERE ${visiblePerson('$1', 'actor_id')}
-       AND NOT EXISTS (SELECT 1 FROM moderation_actions ma WHERE ma.target_kind = 'response' AND ma.target_id = activity.entry_id)
+       WHERE ${activityVisible}
        AND ($6 = 'all' OR kind = $6 OR ($6 = 'recommendations' AND kind IN ('suggestion', 'suggestion_reply', 'suggestion_message')))
        ORDER BY created_at DESC, kind, actor_id, entry_id, suggestion_id, event_id
        LIMIT $2 OFFSET $3`,
       [req.user.id, limit + 1, offset, includeResponses, includeSuggestions, kind],
     );
-    res.json({ activity: result.rows.slice(0, limit), nextOffset: result.rows.length > limit ? offset + limit : null });
+    const seen = await activitySeen(req.user.id);
+    res.json({ activity: result.rows.slice(0, limit), nextOffset: result.rows.length > limit ? offset + limit : null, ...seen });
   } catch (error) {
     if (error instanceof z.ZodError) return res.status(400).json({ error: 'Invalid activity query' });
     console.error('Activity error:', error);

@@ -1,0 +1,67 @@
+import express, { Response } from 'express';
+import { z } from 'zod';
+import pool from '../config/database';
+import { activitySeen } from '../controllers/discoveryController';
+import { filmsFor } from '../discovery/service';
+import { AuthRequest, authenticateToken } from '../middleware/auth';
+import { DailyError, answerDaily, clearDaily, dailyFor, dayBefore, defaultDay, memoryFor } from '../services/daily';
+import { enjoymentSchema, summarizeSuggestions } from '../services/suggestionService';
+
+// What there is to come back for: today's question, what is waiting, what is new, a memory, one film.
+// Mounted at /api itself, so each route asks for an account on its own: a blanket guard here would answer for every other path.
+const router = express.Router();
+const daySchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(day => !Number.isNaN(Date.parse(`${day}T00:00:00Z`)), 'Not a date');
+const dayOf = (value: unknown) => value === undefined ? defaultDay() : daySchema.parse(value);
+const handle = (fn: (req: AuthRequest, res: Response, user: number) => Promise<unknown>) => async (req: AuthRequest, res: Response) => {
+  try { await fn(req, res, req.user!.id); }
+  catch (error) {
+    if (error instanceof z.ZodError) return res.status(400).json({ error: 'Invalid request' });
+    if (error instanceof DailyError) return res.status(error.status).json({ error: error.message });
+    console.error('Today error:', error);
+    res.status(500).json({ error: 'This could not be loaded' });
+  }
+};
+
+router.get('/daily', authenticateToken, handle(async (req, res, user) => {
+  const day = dayOf(req.query.day);
+  // Yesterday's question is over, so its answers are open to read: something to look at before answering today's.
+  const [today, previous] = await Promise.all([dailyFor(user, day), dailyFor(user, dayBefore(day))]);
+  res.json({ ...today, previous: { ...previous, answers: previous.answers.slice(0, 6) } });
+}));
+router.put('/daily/answer', authenticateToken, handle(async (req, res, user) => {
+  const body = z.object({ day: daySchema, movieId: z.number().int().positive(), enjoyment: enjoymentSchema.nullable().optional() }).parse(req.body);
+  res.json(await answerDaily(user, body.day, body.movieId, body.enjoyment));
+}));
+router.delete('/daily/answer', authenticateToken, handle(async (req, res, user) => {
+  res.json(await clearDaily(user, daySchema.parse(req.query.day)));
+}));
+
+router.get('/today', authenticateToken, handle(async (req, res, user) => {
+  const day = dayOf(req.query.day);
+  const [daily, waiting, activity, memory, paths] = await Promise.all([dailyFor(user, day), summarizeSuggestions(user), activitySeen(user), memoryFor(user, day), filmsFor(user, 1, 0)]);
+  res.json({
+    day,
+    question: { id: daily.question.id, prompt: daily.question.prompt, answered: Boolean(daily.mine), mine: daily.mine, friends: daily.answered.following, total: daily.answered.total },
+    waiting: { to_watch: waiting.received_new, reminders_due: waiting.reminders_due, to_reply: waiting.received_to_reply },
+    activity: { unseen: activity.unseen, new_responses: activity.unseenResponses, seen_at: activity.seenAt },
+    memory,
+    film: paths.films[0] ?? null,
+    diary: paths.diary,
+    connected: paths.connected,
+  });
+}));
+
+// A phone that wants notifications. A token moves to whoever signed in on that phone last.
+const tokenSchema = z.string().regex(/^[0-9a-f]{64,200}$/);
+router.put('/devices', authenticateToken, handle(async (req, res, user) => {
+  const body = z.object({ token: tokenSchema, environment: z.enum(['sandbox', 'production']) }).parse(req.body);
+  await pool.query(`INSERT INTO push_devices(token, user_id, environment) VALUES ($1, $2, $3)
+    ON CONFLICT (token) DO UPDATE SET user_id = EXCLUDED.user_id, environment = EXCLUDED.environment, seen_at = CURRENT_TIMESTAMP`, [body.token, user, body.environment]);
+  res.status(204).end();
+}));
+router.delete('/devices/:token', authenticateToken, handle(async (req, res, user) => {
+  await pool.query('DELETE FROM push_devices WHERE token = $1 AND user_id = $2', [tokenSchema.parse(req.params.token), user]);
+  res.status(204).end();
+}));
+
+export default router;

@@ -1,0 +1,738 @@
+{
+  "openapi": "3.1.1",
+  "info": {
+    "title": "Moodie today",
+    "version": "1.0.0",
+    "description": "What there is to come back for: the daily question, what is waiting, what is new, a memory, and notifications on a phone. Nothing here counts days or keeps a streak."
+  },
+  "servers": [
+    {
+      "url": "/"
+    }
+  ],
+  "security": [
+    {
+      "session": []
+    }
+  ],
+  "paths": {
+    "/api/today": {
+      "get": {
+        "operationId": "getToday",
+        "summary": "One read for the opening screen",
+        "parameters": [
+          {
+            "name": "day",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "description": "The person's own calendar day, YYYY-MM-DD. Within a day of the server's date."
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Today"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Authentication required"
+          }
+        }
+      }
+    },
+    "/api/daily": {
+      "get": {
+        "operationId": "getDaily",
+        "summary": "The question for a day and its answers",
+        "description": "Before the viewer answers an open day, answers is empty and answered names who has. previous is the day before, always readable.",
+        "parameters": [
+          {
+            "name": "day",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "description": "The person's own calendar day, YYYY-MM-DD. Within a day of the server's date."
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DailyWithPrevious"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Authentication required"
+          }
+        }
+      }
+    },
+    "/api/daily/answer": {
+      "put": {
+        "operationId": "answerDaily",
+        "summary": "Answer today's question with a film",
+        "description": "One answer a day; sending again replaces it. With enjoyment, the film is also put in the viewer's diary as a short public response, only if it is not there. 409 for a day that is over.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "day",
+                  "movieId"
+                ],
+                "properties": {
+                  "day": {
+                    "type": "string",
+                    "format": "date",
+                    "description": "The person's own calendar day, YYYY-MM-DD. Within a day of the server's date."
+                  },
+                  "movieId": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "enjoyment": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "loved",
+                      "liked",
+                      "mixed",
+                      "not_for_me",
+                      null
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Daily"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "404": {
+            "description": "Film not found"
+          },
+          "409": {
+            "description": "That day is over"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "clearDaily",
+        "summary": "Take the answer back",
+        "parameters": [
+          {
+            "name": "day",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "description": "The person's own calendar day, YYYY-MM-DD. Within a day of the server's date."
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Daily"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Authentication required"
+          }
+        }
+      }
+    },
+    "/api/discovery/activity/seen": {
+      "post": {
+        "operationId": "markActivitySeen",
+        "summary": "Say the viewer has looked at their activity",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivitySeen"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Authentication required"
+          }
+        }
+      }
+    },
+    "/api/devices": {
+      "put": {
+        "operationId": "registerDevice",
+        "summary": "Remember a phone that wants notifications",
+        "description": "A token belongs to one account at a time: the one that registered it last.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "token",
+                  "environment"
+                ],
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64,200}$"
+                  },
+                  "environment": {
+                    "type": "string",
+                    "enum": [
+                      "sandbox",
+                      "production"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Remembered"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Authentication required"
+          }
+        }
+      }
+    },
+    "/api/devices/{token}": {
+      "delete": {
+        "operationId": "forgetDevice",
+        "summary": "Forget a phone",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Forgotten"
+          },
+          "401": {
+            "description": "Authentication required"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "session": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "moodie_session"
+      }
+    },
+    "schemas": {
+      "Film": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "release_date",
+          "poster_path"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          },
+          "release_date": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "poster_path": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "PersonRef": {
+        "type": "object",
+        "required": [
+          "id",
+          "username"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "username": {
+            "type": "string"
+          }
+        }
+      },
+      "Question": {
+        "type": "object",
+        "required": [
+          "id",
+          "prompt",
+          "lean"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "prompt": {
+            "type": "string"
+          },
+          "lean": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "loved",
+              "liked",
+              "not_for_me",
+              null
+            ],
+            "description": "What choosing a film for this question implies about it, if anything. Used to offer a one-tap diary entry."
+          }
+        }
+      },
+      "DailyMine": {
+        "type": "object",
+        "required": [
+          "film",
+          "created_at"
+        ],
+        "properties": {
+          "film": {
+            "$ref": "#/components/schemas/Film"
+          },
+          "created_at": {
+            "type": "string"
+          }
+        }
+      },
+      "DailyPerson": {
+        "type": "object",
+        "required": [
+          "id",
+          "username",
+          "following"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "username": {
+            "type": "string"
+          },
+          "following": {
+            "type": "boolean"
+          }
+        }
+      },
+      "DailyGroup": {
+        "type": "object",
+        "required": [
+          "film",
+          "people",
+          "you",
+          "more"
+        ],
+        "properties": {
+          "film": {
+            "$ref": "#/components/schemas/Film"
+          },
+          "people": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DailyPerson"
+            }
+          },
+          "you": {
+            "type": "boolean"
+          },
+          "more": {
+            "type": "integer",
+            "description": "People who chose this film beyond those listed."
+          }
+        }
+      },
+      "Daily": {
+        "type": "object",
+        "required": [
+          "day",
+          "question",
+          "open",
+          "revealed",
+          "mine",
+          "answered",
+          "answers"
+        ],
+        "properties": {
+          "day": {
+            "type": "string"
+          },
+          "question": {
+            "$ref": "#/components/schemas/Question"
+          },
+          "open": {
+            "type": "boolean",
+            "description": "True while the day can still be answered."
+          },
+          "revealed": {
+            "type": "boolean"
+          },
+          "mine": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DailyMine"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "answered": {
+            "type": "object",
+            "required": [
+              "total",
+              "following"
+            ],
+            "properties": {
+              "total": {
+                "type": "integer"
+              },
+              "following": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PersonRef"
+                }
+              }
+            }
+          },
+          "answers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DailyGroup"
+            },
+            "description": "Your own choice first, then films chosen by people you follow, then by most people."
+          }
+        }
+      },
+      "DailyWithPrevious": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Daily"
+          },
+          {
+            "type": "object",
+            "required": [
+              "previous"
+            ],
+            "properties": {
+              "previous": {
+                "$ref": "#/components/schemas/Daily"
+              }
+            }
+          }
+        ]
+      },
+      "TodayQuestion": {
+        "type": "object",
+        "required": [
+          "id",
+          "prompt",
+          "answered",
+          "mine",
+          "friends",
+          "total"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "prompt": {
+            "type": "string"
+          },
+          "answered": {
+            "type": "boolean"
+          },
+          "mine": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DailyMine"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "friends": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PersonRef"
+            }
+          },
+          "total": {
+            "type": "integer"
+          }
+        }
+      },
+      "MemoryEntry": {
+        "type": "object",
+        "required": [
+          "id",
+          "movie_id",
+          "title",
+          "poster_path",
+          "release_date",
+          "watched_on",
+          "enjoyment",
+          "note"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "movie_id": {
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          },
+          "poster_path": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "release_date": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "watched_on": {
+            "type": "string"
+          },
+          "enjoyment": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "loved",
+              "liked",
+              "mixed",
+              "not_for_me",
+              null
+            ]
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      },
+      "Memory": {
+        "type": "object",
+        "required": [
+          "years",
+          "months",
+          "entry"
+        ],
+        "properties": {
+          "years": {
+            "type": "integer"
+          },
+          "months": {
+            "type": "integer"
+          },
+          "entry": {
+            "$ref": "#/components/schemas/MemoryEntry"
+          }
+        }
+      },
+      "Today": {
+        "type": "object",
+        "required": [
+          "day",
+          "question",
+          "waiting",
+          "activity",
+          "memory",
+          "film",
+          "diary",
+          "connected"
+        ],
+        "properties": {
+          "day": {
+            "type": "string"
+          },
+          "question": {
+            "$ref": "#/components/schemas/TodayQuestion"
+          },
+          "waiting": {
+            "type": "object",
+            "required": [
+              "to_watch",
+              "reminders_due",
+              "to_reply"
+            ],
+            "properties": {
+              "to_watch": {
+                "type": "integer"
+              },
+              "reminders_due": {
+                "type": "integer"
+              },
+              "to_reply": {
+                "type": "integer"
+              }
+            }
+          },
+          "activity": {
+            "type": "object",
+            "required": [
+              "unseen",
+              "new_responses",
+              "seen_at"
+            ],
+            "properties": {
+              "unseen": {
+                "type": "integer",
+                "description": "Things addressed to the viewer since they last looked."
+              },
+              "new_responses": {
+                "type": "integer",
+                "description": "Responses by people they follow since then."
+              },
+              "seen_at": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          "memory": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Memory"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "film": {
+            "description": "The first film through people (FilmForYou in the discovery contract), or null.",
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "diary": {
+            "type": "integer"
+          },
+          "connected": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ActivitySeen": {
+        "type": "object",
+        "required": [
+          "seenAt",
+          "unseen",
+          "unseenResponses"
+        ],
+        "properties": {
+          "seenAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "unseen": {
+            "type": "integer"
+          },
+          "unseenResponses": {
+            "type": "integer"
+          }
+        }
+      }
+    }
+  }
+}

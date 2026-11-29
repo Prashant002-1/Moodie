@@ -7,6 +7,7 @@ import catalogRoutes from './routes/catalog';
 import diaryRoutes from './routes/diary';
 import discoveryRoutes from './routes/discovery';
 import pathRoutes from './routes/paths';
+import todayRoutes from './routes/today';
 import libraryRoutes from './routes/library';
 import safetyRoutes from './routes/safety';
 import recommendationRoutes from './routes/recommendations';
@@ -53,6 +54,7 @@ app.use('/api/library', libraryRoutes);
 app.use('/api/safety', safetyRoutes);
 app.use('/api/recommendations', recommendationRoutes);
 app.use('/api/suggestions', suggestionRoutes);
+app.use('/api', todayRoutes);
 // Previews for people building Moodie. Never registered in production.
 if (process.env.NODE_ENV !== 'production') app.use('/api/dev', devRoutes);
 app.use('/api', (_req, res) => res.status(404).json({ error: 'API route not found' }));

@@ -1,12 +1,13 @@
 import { getResponse, getPersonConnections } from '../controllers/discoveryController';
 import { getSharedFilms } from '../controllers/sharedFilmsController';
 import express from 'express';
-import { addEntryComment, deleteEntryComment, getActivity, getCommunityPulse, getEntryComments, getFeed, getFilmEntries, getPeople, getPersonProfile, followPerson, likeEntry, removeLike, unfollowPerson } from '../controllers/discoveryController';
+import { addEntryComment, deleteEntryComment, getActivity, markActivitySeen, getCommunityPulse, getEntryComments, getFeed, getFilmEntries, getPeople, getPersonProfile, followPerson, likeEntry, removeLike, unfollowPerson } from '../controllers/discoveryController';
 import { authenticateToken, optionalAuthentication } from '../middleware/auth';
 
 const router = express.Router();
 router.get('/feed', optionalAuthentication, getFeed);
 router.get('/activity', authenticateToken, getActivity);
+router.post('/activity/seen', authenticateToken, markActivitySeen);
 router.get('/pulse', optionalAuthentication, getCommunityPulse);
 router.get('/films/:movieId', optionalAuthentication, getFilmEntries);
 router.get('/people', optionalAuthentication, getPeople);
