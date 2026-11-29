@@ -8,7 +8,11 @@ struct PathsRoute: Hashable {}
 struct PathCard: View {
     @Environment(AppState.self) private var state
     let item: FilmForYou
+    /// Where the card is shown and how far down, for people who agreed to measuring.
+    var surface: UsageEvent.Surface = .home
+    var position = 0
     @State private var aside = false
+    @State private var shown = false
     @State private var busy = false
     private var lead: FilmPath { item.paths[0] }
     var body: some View {
@@ -56,11 +60,15 @@ struct PathCard: View {
                     }
                 }
             }.accessibilityElement(children: .contain).accessibilityIdentifier("path-\(item.film.id)")
+                .onAppear {
+                    guard !shown else { return }
+                    shown = true; state.log(.pathShown(on: surface, reason: lead.reason.usage, position: position))
+                }
         }
     }
     @ViewBuilder private var actions: some View {
         KeepRecommendationButton(sourceEntryId: lead.response.id, compact: true)
-        Button("Seen it") { state.composer = ComposerRequest(film: item.film) }.font(.subheadline).frame(minHeight: 44)
+        Button("Seen it") { state.log(.pathActed(.seen, on: surface, reason: lead.reason.usage, position: position)); state.composer = ComposerRequest(film: item.film) }.font(.subheadline).frame(minHeight: 44)
         Button("Not for me") { Task { await set(hidden: true) } }.font(.subheadline).frame(minHeight: 44).disabled(busy)
             .accessibilityLabel("\(item.film.title) is not for me")
     }
@@ -70,6 +78,7 @@ struct PathCard: View {
         do {
             try await state.api.mutate("discovery/for-you/\(item.film.id)/hidden", method: hidden ? "PUT" : "DELETE", body: EmptyBody())
             aside = hidden
+            state.log(.pathActed(hidden ? .setAside : .offeredAgain, on: surface, reason: lead.reason.usage, position: position))
         } catch { state.handle(error) }
     }
 }
@@ -86,7 +95,7 @@ struct PathsView: View {
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 28) {
-                ForEach(films) { item in PathCard(item: item) }
+                ForEach(Array(films.enumerated()), id: \.element.id) { index, item in PathCard(item: item, surface: .list, position: index) }
                 if loading && films.isEmpty { ProgressView().frame(maxWidth: .infinity).padding(24) }
                 if let error { InlineError(message: error) { Task { await load(reset: true) } } }
                 if loaded && films.isEmpty && error == nil {

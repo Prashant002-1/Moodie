@@ -44,6 +44,7 @@ struct AccountView: View {
                 } footer: { Text("Moodie runs on people either way. This decides whether AI is part of your account.") }
                 Section {
                     NavigationLink("Notifications") { NotificationSettingsView() }.accessibilityIdentifier("account-notifications")
+                    NavigationLink("Your data") { PrivacyChoicesView() }.accessibilityIdentifier("account-data")
                 }
                 Section("Account") {
                     NavigationLink("Change password") { PasswordView() }

@@ -9,7 +9,6 @@ struct HomeView: View {
     @State private var loading = false
     @State private var error: String?
     @State private var request = UUID()
-    @State private var unseen = 0
     @State private var responseHeading = "Recent responses"
     @State private var feedScope = "everyone"
     @State private var loadedScope: String?
@@ -41,18 +40,16 @@ struct HomeView: View {
                 }
             }.padding(.horizontal, 20).padding(.bottom, 24).frame(maxWidth: 680).frame(maxWidth: .infinity)
         }.moodieScreen().refreshable { await load() }.task(id: requestKey) { await load() }
-            .task(id: state.revision) {
-                // How much is addressed to you since you last opened Activity. Opening it marks it seen.
-                do { let news: ActivitySeen = try await state.api.get("discovery/activity", query: ["limit": "1"]); unseen = news.unseen }
-                catch { /* The bell simply shows no mark. */ }
-            }
+            .task(id: state.revision) { await state.refreshUnread() }
+            .onAppear { state.log(.screenViewed(.home)) }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .principal) {
                     Text("Moodie").font(.system(.title2, design: .serif).weight(.medium))
                 }
                 ToolbarItem(placement: .topBarLeading) {
-                    NavigationLink(value: ActivityRoute()) { Label(unseen > 0 ? "Activity, \(unseen) new" : "Activity", systemImage: unseen > 0 ? "bell.badge" : "bell").labelStyle(.iconOnly) }
+                    NavigationLink(value: NotificationsRoute()) { Label(state.unread > 0 ? "Notifications, \(state.unread) unread" : "Notifications", systemImage: state.unread > 0 ? "bell.badge" : "bell").labelStyle(.iconOnly) }
+                        .accessibilityIdentifier("open-notifications")
                 }
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     NavigationLink(value: SuggestionsRoute()) { Label("Recommendations", systemImage: "tray").labelStyle(.iconOnly) }.accessibilityIdentifier("open-recommendations")

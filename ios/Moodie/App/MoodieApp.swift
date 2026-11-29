@@ -42,7 +42,11 @@ struct RootView: View {
                 }
             }
         }
-        .task { await state.restore() }
+        .task {
+            await state.restore()
+            // Started by a tap on a notification: go there. Otherwise this was an ordinary opening.
+            if state.session == .signedIn, !(await state.openTapped()) { state.log(.appOpened(.icon)) }
+        }
         .alert("Couldn’t complete that", isPresented: Binding(get: { state.notice != nil }, set: { if !$0 { state.notice = nil } })) {
             Button("OK", role: .cancel) { state.notice = nil }
         } message: { Text(state.notice ?? "") }
@@ -54,8 +58,11 @@ struct RootView: View {
         .onReceive(NotificationCenter.default.publisher(for: .moodieDeviceToken)) { note in
             if let token = note.object as? String { Task { await state.registerDevice(token) } }
         }
+        .onReceive(NotificationCenter.default.publisher(for: .moodieNotificationTapped)) { _ in Task { await state.openTapped() } }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active && state.session == .signedIn { state.revision += 1 }
+            if phase == .active && state.session == .signedIn { state.revision += 1; Task { await state.refreshUnread() } }
+            // Leaving: send what was observed, if the person agreed to that. Nothing is kept on the phone.
+            if phase == .background { Task { await state.usage.send() } }
         }
         .overlay {
             if scenePhase != .active { MoodieTheme.canvas.ignoresSafeArea().overlay { BrandMark(size: 50) } }
@@ -75,7 +82,7 @@ struct MainTabs: View {
     var body: some View {
         @Bindable var state = state
         TabView(selection: $state.selectedTab) {
-            NavigationStack { HomeView().appDestinations() }.tabItem { Label("Home", systemImage: "house") }.tag(AppTab.home)
+            NavigationStack(path: $state.homePath) { HomeView().appDestinations() }.tabItem { Label("Home", systemImage: "house") }.tag(AppTab.home)
             NavigationStack { SearchView().appDestinations() }.tabItem { Label("Search", systemImage: "magnifyingglass") }.tag(AppTab.search)
             NavigationStack { PeopleView().appDestinations() }.tabItem { Label("People", systemImage: "person.2") }.tag(AppTab.people)
             NavigationStack { DiaryView().appDestinations() }.tabItem { Label("Diary", systemImage: "book.closed") }.tag(AppTab.diary)
@@ -85,6 +92,7 @@ struct MainTabs: View {
 struct MemberRoute: Hashable { let username: String }
 struct ResponseRoute: Hashable { let response: FilmResponse }
 struct ActivityRoute: Hashable {}
+// NotificationsRoute is declared beside its screen.
 struct ActivityResponseRoute: Hashable { let id: Int }
 struct FilmHistoryRoute: Hashable { let film: Film }
 struct SuggestionRoute: Hashable { let id: Int }
@@ -102,5 +110,6 @@ extension View {
             .navigationDestination(for: SuggestionsRoute.self) { SuggestionsView(personId: $0.personId, personName: $0.personName) }
             .navigationDestination(for: PathsRoute.self) { _ in PathsView() }
             .navigationDestination(for: DailyRoute.self) { DailyView(day: $0.day) }
+            .navigationDestination(for: NotificationsRoute.self) { _ in NotificationsView() }
     }
 }

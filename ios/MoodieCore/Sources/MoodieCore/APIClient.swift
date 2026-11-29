@@ -90,6 +90,10 @@ public actor APIClient {
     public func request<T: Decodable & Sendable>(_ path: String, method: String, query: [String: String] = [:]) async throws -> T {
         try await decode(path, method: method, query: query, body: nil)
     }
+    /// A response kept exactly as the server sent it, for a file the person asked for.
+    public func raw(_ path: String, query: [String: String] = [:]) async throws -> Data {
+        try await perform(path, method: "GET", query: query, body: nil)
+    }
     public func mutate<Body: Encodable & Sendable>(_ path: String, method: String = "POST", body: Body) async throws {
         _ = try await perform(path, method: method, query: [:], body: JSONEncoder().encode(body))
     }

@@ -8,6 +8,8 @@ final class AppState {
     enum Session { case loading, signedOut, signedIn, unavailable }
     let api: APIClient
     let drafts: DraftStore
+    /// What the app observed, sent only for a person who agreed. See docs/ANALYTICS.md.
+    let usage: UsageLog
     var session = Session.loading
     var user: Member?
     var startupError: String?
@@ -23,9 +25,14 @@ final class AppState {
     var settingsPresented = false
     var selectedTab = AppTab.home
     var isMutating = Set<String>()
+    /// Unread notifications: the mark on the bell and the number on the app's icon.
+    var unread = 0
+    /// Home's stack, held here so a tapped notification can go straight to what it is about.
+    var homePath = NavigationPath()
 
     init(api: APIClient) {
         self.api = api
+        usage = UsageLog(api: api)
         let root = URL.applicationSupportDirectory.appendingPathComponent("Moodie", isDirectory: true)
         drafts = DraftStore(directory: root.appendingPathComponent("Drafts", isDirectory: true))
     }
@@ -36,7 +43,9 @@ final class AppState {
             guard try await api.hasCredential() else { session = .signedOut; return }
             let result: AuthResult = try await api.get("auth/me")
             user = result.user; session = .signedIn
+            await usage.follow(UsageChoice(user?.usageAnalytics))
             await refreshSaved()
+            await refreshUnread()
             // A phone that was already allowed asks Apple for its token again; this never shows a prompt.
             if await PhoneNotifications.allowed(), user?.pushNotifications != false { UIApplication.shared.registerForRemoteNotifications() }
         } catch APIError.signedOut { clearLocalState() }
@@ -45,6 +54,7 @@ final class AppState {
     func accept(_ result: AuthResult) async {
         user = result.user; recoveryCode = result.recoveryCode
         session = .signedIn; revision += 1
+        await usage.follow(UsageChoice(user?.usageAnalytics))
         await refreshSaved()
     }
     /// The AI choice belongs to the account, so it is saved on the server, never only on this device.
@@ -52,6 +62,50 @@ final class AppState {
         let result: AuthResult = try await api.send("auth/preferences", method: "PATCH", body: ["aiMode": mode.rawValue])
         user = result.user
     }
+    /// Whether Moodie may measure how this person uses it. Saved on the account; saying no deletes what was held.
+    func setUsage(_ choice: UsageChoice) async throws {
+        guard choice != .unset else { return }
+        let result: AuthResult = try await api.send("auth/preferences", method: "PATCH", body: ["usageAnalytics": choice.rawValue])
+        user = result.user
+        await usage.follow(UsageChoice(user?.usageAnalytics))
+    }
+    /// Note something the app observed. Dropped at once unless the person agreed.
+    func log(_ event: UsageEvent) { Task { await usage.record(event) } }
+
+    func setUnread(_ count: Int) { unread = count; PhoneNotifications.setBadge(count) }
+    func refreshUnread() async {
+        guard session == .signedIn else { return }
+        if let list: NotificationList = try? await api.get("notifications", query: ["limit": "1"]) { setUnread(list.unread) }
+    }
+    /// Go to what a notification is about, on Home's stack.
+    func open(_ link: NotificationLink, film: Film? = nil) {
+        composer = nil; settingsPresented = false; selectedTab = .home
+        switch link {
+        case .suggestion(let id): homePath.append(SuggestionRoute(id: id))
+        case .response(let id): homePath.append(ActivityResponseRoute(id: id))
+        case .film: if let film { homePath.append(film) } else { homePath.append(PathsRoute()) }
+        case .member(let username): homePath.append(MemberRoute(username: username))
+        case .daily(let day): homePath.append(DailyRoute(day: day))
+        case .suggestions: homePath.append(SuggestionsRoute())
+        case .starter, .home: homePath = NavigationPath()
+        }
+    }
+    /// Act on a notification the person tapped, if one is waiting and the app is ready.
+    @discardableResult func openTapped() async -> Bool {
+        guard session == .signedIn, user?.aiMode != nil, let tapped = TappedNotification.take() else { return false }
+        log(.appOpened(.notification))
+        switch tapped {
+        case .question:
+            log(.dailyOpened(from: .reminder, answered: false))
+            open(.daily(Day.local()))
+        case .server(let payload):
+            // Tell the server it was opened: that is what decides how often this kind is sent.
+            if let left: Unread = try? await api.send("notifications/\(payload.id)/opened", body: EmptyBody()) { setUnread(left.unread) }
+            open(payload.link, film: payload.film)
+        }
+        return true
+    }
+
     static let deviceTokenKey = "moodie.device-token"
     /// Whether this account wants notifications from people on its phones. Saved on the server.
     func setPushNotifications(_ on: Bool) async throws {
@@ -67,7 +121,7 @@ final class AppState {
         let environment = "production"
         #endif
         do {
-            try await api.mutate("devices", method: "PUT", body: DeviceInput(token: token, environment: environment))
+            try await api.mutate("devices", method: "PUT", body: DeviceInput(token: token, environment: environment, timezone: TimeZone.current.identifier))
             UserDefaults.standard.set(token, forKey: AppState.deviceTokenKey)
         } catch { /* The next launch registers again. */ }
     }
@@ -85,6 +139,8 @@ final class AppState {
     func clearLocalState() {
         user = nil; saved = []; savedStatus = [:]; savedStatusErrors = [:]; keptRecommendations = [:]; recoveryCode = nil; composer = nil
         settingsPresented = false; selectedTab = .home; session = .signedOut; revision += 1
+        homePath = NavigationPath(); setUnread(0)
+        Task { await usage.follow(.unset) }
     }
     func signOut() async throws {
         await forgetDevice()
@@ -166,7 +222,8 @@ enum AppConfiguration {
         #endif
         return try APIClient(baseURL: url,
             credentials: KeychainStore(service: "\(Bundle.main.bundleIdentifier ?? "Moodie").\(url.host ?? "service").\(url.port ?? 443)"),
-            allowLocalHTTP: allowLocalHTTP)
+            allowLocalHTTP: allowLocalHTTP,
+            client: "ios/\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0")")
     }
     static func link(_ key: String) -> URL? {
         guard let raw = Bundle.main.object(forInfoDictionaryKey: key) as? String,

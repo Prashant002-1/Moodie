@@ -43,7 +43,10 @@ Written without a Mac. The core is compiled and tested (`npm run test:native`); 
 | Feelings | Up to three words in the order chosen. The intensity sliders, the percentages read aloud and the feeling colours are gone. |
 | Sending | With a film chosen, followers it suits come first, each with the reason; people who already wrote about it are named. After saving a response you enjoyed, "Who might like it?" |
 | Film and person pages | What the people you know made of the film; what connects you to the person. |
-| Notifications | Account, Notifications. "From people" (asks permission when turned on) and "The day's question" (a local reminder at a chosen time). Nothing is asked at launch. |
+| Notifications | The bell on Home opens the list of everything Moodie has told you, unread first by weight and mark; tapping one goes to what it is about and tells the server it was opened. The bell and the app's icon show the unread count. |
+| Notification settings | Account, Notifications (also from the list). One switch for this phone (asks permission when turned on), a switch for each of five kinds with what it covers, quiet hours, and "The day's question" (a local reminder at a chosen time). Nothing is asked at launch. |
+| A tapped notification | Opens the conversation, response, film, person or question it is about, including when the tap starts the app. |
+| Your data | Account, Your data. Whether Moodie may measure how you use it (also asked once on Home after three films, with two equal answers), and a download of everything held about the account. |
 
 ## Later product decisions
 

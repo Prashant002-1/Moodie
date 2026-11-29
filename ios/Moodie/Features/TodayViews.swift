@@ -36,6 +36,8 @@ struct TodaySection: View {
                         PathCard(item: film)
                     }
                 }
+                // Asked once, after a few films, and never in the way of anything.
+                if today.diary >= 3, UsageChoice(state.user?.usageAnalytics) == .unset { UsageAskCard() }
             }
             if let error { InlineError(message: error) { Task { await load() } } }
         }

@@ -7,7 +7,7 @@ Written 2026-11-29. What stands between this repository and a build on a tester'
 | Part | State | Checked how |
 | --- | --- | --- |
 | `MoodieCore` (models, API client, drafts, sentences) | Builds and passes 26 tests, including a live pass through the real server | `npm run test:native`, on macOS or Linux |
-| Screens added on 2026-11-29: today and the daily question, films through people, people to meet, first films, who to send to, ordered feelings, notification settings | **Written but not compiled.** They pass a syntax check only. | `swiftc -parse` on each file. SwiftUI does not exist outside Xcode. |
+| Screens added on 2026-11-29: today and the daily question, films through people, people to meet, first films, who to send to, ordered feelings; and since: the notification list behind the bell, per-category switches and quiet hours, opening the right screen from a tapped notification, the measuring question and Your data | **Written but not compiled.** They pass a syntax check only. | `swiftc -parse` on each file. SwiftUI does not exist outside Xcode. |
 | UI tests | One expectation on Home was changed to match the new screen. **Not run.** | |
 | Xcode project | Regenerated with the new files and a push entitlement | `python3 ios/scripts/generate_project.py` |
 
@@ -54,7 +54,8 @@ Guideline numbers are from the [App Review Guidelines](https://developer.apple.c
 | 1.2 User-generated content: report, block, filtering, contact | Report and block are built, on responses, comments and people. Removal is by a person, with no automatic filter. A public contact address is still needed. The daily question adds no new text: an answer is a film. |
 | 5.1.1(v) Account deletion in the app | Built: Account, Delete account. Deletes the diary, photos, follows, answers and devices. |
 | 5.1.1(i) Privacy policy, in the app and on the listing | In-app text exists. **A public URL is still needed.** |
-| 4.5.4 Push must not be required or used for promotion | Push is off until the person turns it on in Account, Notifications. Only three things are sent, each from a person or asked for. |
+| 4.5.4 Push must not be required or used for promotion | Push is off until the person turns it on in Account, Notifications, and nothing depends on it. Each of five kinds has its own switch. Nothing promotional is sent; asking someone back is done at most four times, with something that is actually waiting for them ([NOTIFICATIONS.md](../../docs/NOTIFICATIONS.md)). |
+| 5.1.1 Data collection | Measuring is described in [ANALYTICS.md](../../docs/ANALYTICS.md): counted days unless the person says no, events only if they say yes, a download of everything held, and deletion. No tracking, no third-party code. **The App Store privacy label must now include Product Interaction and Other Usage Data (linked, Analytics)**; the privacy manifest already declares them. |
 | 5.1.2(i) No feature locked behind push | Nothing depends on it. |
 | Privacy manifest | Updated: stored preferences (reason CA92.1) and the device token are declared. No tracking, no third-party SDKs. |
 | 4.8 Sign in with Apple | Not required: Moodie has only its own accounts. |

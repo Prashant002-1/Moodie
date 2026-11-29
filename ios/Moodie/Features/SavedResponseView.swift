@@ -72,7 +72,7 @@ struct SavedResponseView: View {
                     if let nextFilm {
                         Divider()
                         Text("Through this film").font(.headline)
-                        PathCard(item: nextFilm)
+                        PathCard(item: nextFilm, surface: .afterResponse)
                     } else if loading { ProgressView().frame(maxWidth: .infinity) }
                     else if let error {
                         InlineError(message: "Your response is saved. \(error)") { Task { await load() } }
