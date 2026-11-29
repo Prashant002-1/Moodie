@@ -62,6 +62,12 @@ export function modelForResponses(responses: LearningResponse[]): TransferModel 
   return cached.model;
 }
 
+/**
+ * This engine learns from every public response it is given, on every request. It reads the viewer's own responses
+ * and the most recent public ones up to this many; in a community with fewer, that is all of them. Without the
+ * limit a request took seconds once there were a hundred thousand responses.
+ */
+export const OLDER_ENGINE_READS = 8000;
 async function loadContext(userId?: number) {
   // One statement gives privacy, source provenance and model input the same DB
   // snapshot. Private rows are removed BEFORE constructing the shared learner.
@@ -71,7 +77,9 @@ async function loadContext(userId?: number) {
     de.fearful::float, de.disgusted::float, de.surprised::float,
     u.username, u.bio, m.title, m.overview, m.release_date::text, m.poster_path, m.backdrop_path, m.tmdb_data
     FROM diary_entries de JOIN users u ON u.id = de.user_id JOIN movies m ON m.id = de.movie_id
-    WHERE (de.visibility = 'public' OR de.user_id = $1) AND ${visibleResponse('$1')} ORDER BY de.id`, [userId || null]);
+    WHERE (de.user_id = $1 OR (de.visibility = 'public' AND de.id > COALESCE((SELECT recent.id FROM diary_entries recent
+        WHERE recent.visibility = 'public' ORDER BY recent.id DESC OFFSET $2 LIMIT 1), 0)))
+      AND ${visibleResponse('$1')} ORDER BY de.id`, [userId || null, OLDER_ENGINE_READS]);
   const rows = result.rows as ResponseRow[];
   const publicRows = rows.filter(r => r.visibility === 'public' && r.note.trim() && total(r));
   const model = modelForResponses(publicRows.map(asLearning));

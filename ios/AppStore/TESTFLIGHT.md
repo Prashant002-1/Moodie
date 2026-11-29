@@ -30,7 +30,7 @@ Then run the UI tests from Xcode. If you would rather I did this, connect this M
 TestFlight testers' phones need HTTPS. The AWS stack in `infra/` exists and has never had the app uploaded to it ([AWS_DEVELOPMENT_VERIFICATION.md](../../docs/AWS_DEVELOPMENT_VERIFICATION.md)).
 
 - [ ] Approve the image upload and the TMDB key in the runtime secret.
-- [ ] Apply the migrations, including `202611270001-discovery-hidden.sql`, `202611290001-daily-return.sql`, `202611300001-notifications.sql` and `202612010001-usage.sql`.
+- [ ] Apply the migrations, including `202611270001-discovery-hidden.sql`, `202611290001-daily-return.sql`, `202611300001-notifications.sql`, `202612010001-usage.sql` and `202612020001-review.sql`. All of them have been run against PostgreSQL 16 ([DATABASE.md](../../docs/DATABASE.md)).
 - [ ] A public HTTPS address. The current stack has no inbound access by design.
 - [ ] Run `npm --workspace server run notifications:deliver` every five minutes. It queues reminders that have come due, plans what each person should hear, and sends what is pending ([NOTIFICATIONS.md](../../docs/NOTIFICATIONS.md)).
 - [ ] Run `npm --workspace server run upkeep:daily` once a day. It counts the day's totals and deletes what has passed its keeping time ([ANALYTICS.md](../../docs/ANALYTICS.md)).

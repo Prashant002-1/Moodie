@@ -4,6 +4,7 @@ import { clearSessionCookie, hashToken, readSessionToken } from '../services/ses
 import { localHour } from '../notifications/center';
 import { noteHour } from '../notifications/policy';
 import { clientOf } from '../analytics/events';
+import { inBackground } from '../services/background';
 
 export interface AuthRequest extends Request {
   user?: { id: number; email: string; username: string; bio: string; ai_mode: 'on' | 'off' | null; email_notifications: boolean; push_notifications: boolean; usage_analytics: 'unset' | 'on' | 'off' };
@@ -31,17 +32,17 @@ const authenticate = (required: boolean) => async (req: AuthRequest, res: Respon
     req.user = user;
     // When they were last here, noted at most every five minutes. Each time they arrive after half an hour away,
     // the hour of their own day is counted, which is how Moodie learns when they usually open it.
-    // Not awaited: a request never waits on it or fails because of it.
+    // Not awaited: a request never waits on it or fails because of it (see services/background.ts).
     if (stale) {
       const hour = arriving ? localHour(timezone, new Date()) : null;
       const noted = hour === null ? null : noteHour(active_hours, hour);
-      void (noted
+      inBackground(noted
         ? pool.query('UPDATE users SET last_active_at = CURRENT_TIMESTAMP, active_hours = $2::smallint[], usual_hour = $3 WHERE id = $1', [user.id, noted.hours, noted.usual])
-        : pool.query('UPDATE users SET last_active_at = CURRENT_TIMESTAMP WHERE id = $1', [user.id])).catch(() => undefined);
+        : pool.query('UPDATE users SET last_active_at = CURRENT_TIMESTAMP WHERE id = $1', [user.id]));
       // The day they used Moodie, for counting how many people do. Not kept for someone who objected,
       // or whose browser sends the Global Privacy Control signal.
       if (user.usage_analytics !== 'off' && req.headers['sec-gpc'] !== '1') {
-        void pool.query(`INSERT INTO active_days(user_id, day, platform) VALUES ($1, (CURRENT_TIMESTAMP AT TIME ZONE 'UTC')::date, $2) ON CONFLICT DO NOTHING`, [user.id, clientOf(req).platform]).catch(() => undefined);
+        inBackground(pool.query(`INSERT INTO active_days(user_id, day, platform) VALUES ($1, (CURRENT_TIMESTAMP AT TIME ZONE 'UTC')::date, $2) ON CONFLICT DO NOTHING`, [user.id, clientOf(req).platform]));
       }
     }
     if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && !req.originalUrl.startsWith('/api/auth/')) {

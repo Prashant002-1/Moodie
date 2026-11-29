@@ -106,6 +106,7 @@ The SwiftUI iPhone client in [ios](ios/README.md) uses the same API and data. Cr
 - [Roadmap](docs/ROADMAP.md): where the build stands and what comes next.
 - [Market landscape](docs/MARKET_LANDSCAPE.md): who else is here and what is still open.
 - [Design system](DESIGN.md): the visual direction and the shared tokens in `design/tokens.json`.
+- [The database, reviewed](docs/DATABASE.md): what was measured against PostgreSQL, what was changed, and what is still open. `npm --workspace server run db:measure` reruns it.
 - [Notifications](docs/NOTIFICATIONS.md): what people are told and when, the rules that govern it, and the study behind them.
 - [Measuring](docs/ANALYTICS.md): what is counted, what a person can say about it, keeping times, and what Apple and the law expect.
 - [Discovery through people](docs/DISCOVERY.md): how films, people and recipients are chosen, and what was tested. `npm run discovery:lab` reruns the comparison.

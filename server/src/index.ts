@@ -2,6 +2,7 @@ import './config/env';
 import app from './app';
 import database, { initializeDatabase } from './config/database';
 import { env } from './config/env';
+import { settled } from './services/background';
 
 const startServer = async () => {
   try {
@@ -15,7 +16,8 @@ const startServer = async () => {
 
     const shutdown = () => {
       server.close(() => {
-        void database.end().finally(() => process.exit(0));
+        // Let writes that no request waited for finish before the connections close.
+        void settled().then(() => database.end()).finally(() => process.exit(0));
       });
     };
     process.once('SIGINT', shutdown);

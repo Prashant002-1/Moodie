@@ -9,6 +9,7 @@ import { holdoutPercent, inHoldout } from '../src/notifications/holdout';
 import { planAll } from '../src/notifications/planner';
 import { allTables, coveredTables, notPersonal } from '../src/services/accountExport';
 import { purgeExpired } from '../src/services/upkeep';
+import { settled } from '../src/services/background';
 
 type Person = { id: number; username: string; cookie: string };
 const call = (method: 'get' | 'post' | 'patch' | 'delete', url: string, p: Person, headers: Record<string, string> = {}) => {
@@ -66,7 +67,7 @@ describe('the days a person used Moodie', () => {
     await idle(objector); await idle(signalled);
     await call('get', '/auth/me', objector);
     await call('get', '/auth/me', signalled, { 'Sec-GPC': '1' });
-    await new Promise(resolve => setTimeout(resolve, 150));
+    await settled();
     expect((await pool.query('SELECT COUNT(*)::int AS n FROM active_days')).rows[0].n).toBe(0);
     expect((await pool.query('SELECT usage_analytics_at IS NOT NULL AS dated FROM users WHERE id = $1', [objector.id])).rows[0].dated).toBe(true);
   });

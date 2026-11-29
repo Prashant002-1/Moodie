@@ -9,6 +9,7 @@
 import { expect, jest, beforeAll, afterAll, beforeEach, afterEach } from '@jest/globals';
 import { setupTestDatabase, cleanupTestDatabase } from './setup-test-db';
 import pool from '../src/config/database';
+import { settled } from '../src/services/background';
 
 // Global test setup
 beforeAll(async () => {
@@ -31,12 +32,17 @@ afterAll(async () => {
   console.log('Cleaning up test environment...');
   
   try {
+    await settled();
     await cleanupTestDatabase();
     await pool.end();
   } catch (error) {
     console.error('Error cleaning up test database:', error);
   }
 });
+
+// A request may leave a small write running after it has answered. Wait for those before each test,
+// so a test that clears the tables never meets one halfway (on PostgreSQL that can deadlock).
+beforeEach(async () => { await settled(); });
 
 // Mock console for cleaner test output
 const originalConsole = console;

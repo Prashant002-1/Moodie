@@ -108,6 +108,6 @@ Full results for ten worlds are in `docs/discovery-lab.json`.
 
 - **The iPhone app** still uses the old ranking. Its endpoint was left alone because the app cannot be built or checked here.
 - **First answers are dated the day they are given.** The diary has no "seen some time ago".
-- **Scale.** Every request reads all public responses. Fine for a small community; measure before it grows.
+- **Scale.** Measured on 2026-11-29 ([DATABASE.md](DATABASE.md)). A request now reads the people near the viewer (follows, followers, people they exchanged films with, and up to 200 friends of friends and 200 people with the most films in common), not every public response. About 100 ms per request at 150,000 responses.
 - **Likes and comments** are not used as evidence. They could be; nothing here tested it.
 - **The vocabulary.** The engine compares words without knowing what they mean, so the sixteen-word proposal in [FEELINGS.md](FEELINGS.md) can replace the seven without touching it.

@@ -92,6 +92,7 @@ void (async () => {
       ['DELETE like', () => request(app).delete(`/api/discovery/entries/${entry}/like`).set('Cookie', cookie).set('X-Moodie-Request', '1')],
       ['POST follow', () => request(app).post('/api/discovery/people/200/follow').set('Cookie', cookie).set('X-Moodie-Request', '1')],
       ['DELETE follow', () => request(app).delete('/api/discovery/people/200/follow').set('Cookie', cookie).set('X-Moodie-Request', '1')],
+      ['POST /recommendations (older engine)', () => request(app).post('/api/recommendations').set('Cookie', cookie).set('X-Moodie-Request', '1').send({ signal: { neutral: 0, happy: 0.8, sad: 0.2, angry: 0, fearful: 0, disgusted: 0, surprised: 0 } })],
       ['POST login', () => request(app).post('/api/auth/login').set('X-Moodie-Request', '1').send({ identifier: 'measured', password })],
     ];
     for (const [route, call] of writes) {
