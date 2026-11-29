@@ -13,8 +13,7 @@ import { EMOTION_KEYS, EmotionKey } from '../services/emotionalLearning';
 import { Community, Landing, Path, Reason, Seen, SharedFilm, Verdict, films, people, recipients, ties, voices } from './engine';
 
 interface ResponseRow extends Record<EmotionKey, number> {
-  id: number; user_id: number; movie_id: number; note: string; enjoyment: Verdict | null; visibility: 'public' | 'private';
-  username: string; title: string; release_date: string | null; poster_path: string | null; overview: string | null;
+  id: number; user_id: number; movie_id: number; enjoyment: Verdict | null; visibility: 'public' | 'private';
 }
 interface FilmCard { id: number; title: string; release_date: string | null; poster_path: string | null }
 
@@ -22,17 +21,41 @@ interface FilmCard { id: number; title: string; release_date: string | null; pos
 const feelingsOf = (row: Record<EmotionKey, number>): EmotionKey[] => EMOTION_KEYS.filter(key => Number(row[key]) >= 0.06)
   .sort((a, b) => Number(row[b]) - Number(row[a]) || a.localeCompare(b)).slice(0, 3);
 
+/**
+ * How many people are read for one viewer beyond those they follow, are followed by, or have exchanged a film with.
+ * In a community smaller than this, everyone is read and nothing changes. In a larger one, the people kept are those
+ * with the most films in common with the viewer and the friends of friends reached through the most people:
+ * the ones the engine would trust most anyway. Without a limit every request read every public response.
+ */
+export const reach = { shared: 200, friendsOfFriends: 200 };
+
 export async function loadCommunity(viewerId: number) {
-  // Oldest first, so a row's position is its age and the latest response to a film wins.
-  const responses = await pool.query<ResponseRow>(`SELECT de.id, de.user_id, de.movie_id, de.note, de.enjoyment, de.visibility,
-      de.neutral::float, de.happy::float, de.sad::float, de.angry::float, de.fearful::float, de.disgusted::float, de.surprised::float,
-      u.username, m.title, m.release_date::text, m.poster_path, m.overview
-    FROM diary_entries de JOIN users u ON u.id = de.user_id JOIN movies m ON m.id = de.movie_id
-    WHERE (de.visibility = 'public' OR de.user_id = $1) AND ${visibleResponse('$1')}
-    ORDER BY de.watched_on, de.created_at, de.id`, [viewerId]);
-  const follows = await pool.query<{ follower_id: number; followed_id: number }>(`SELECT f.follower_id, f.followed_id FROM follows f
-    WHERE (f.follower_id = $1 OR f.followed_id = $1 OR f.follower_id IN (SELECT followed_id FROM follows WHERE follower_id = $1))
-      AND ${visiblePerson('$1', 'f.follower_id')} AND ${visiblePerson('$1', 'f.followed_id')}`, [viewerId]);
+  // Only what the engine compares is read here: who, which film, the verdict and the feelings. Names, titles and
+  // words are fetched afterwards for the few things that are shown (see `complete`), which also re-checks that
+  // each may still be seen. Oldest first, so a row's position is its age and the latest response to a film wins.
+  const responses = await pool.query<ResponseRow>(`WITH mine AS (SELECT DISTINCT movie_id FROM diary_entries WHERE user_id = $1),
+      direct AS (SELECT followed_id AS id FROM follows WHERE follower_id = $1
+        UNION SELECT follower_id FROM follows WHERE followed_id = $1
+        UNION SELECT CASE WHEN sender_id = $1 THEN recipient_id ELSE sender_id END FROM film_suggestions WHERE recipient_id = $1 OR (sender_id = $1 AND origin = 'sent')),
+      fof AS (SELECT f2.followed_id AS id FROM follows f1 JOIN follows f2 ON f2.follower_id = f1.followed_id
+        WHERE f1.follower_id = $1 AND f2.followed_id <> $1 GROUP BY f2.followed_id ORDER BY COUNT(*) DESC, f2.followed_id LIMIT $3),
+      shared AS (SELECT de.user_id AS id FROM diary_entries de JOIN mine ON mine.movie_id = de.movie_id
+        WHERE de.visibility = 'public' AND de.user_id <> $1 GROUP BY de.user_id ORDER BY COUNT(DISTINCT de.movie_id) DESC, de.user_id LIMIT $2),
+      -- Blocks and restricted accounts are settled here, once for each person, not once for each of their responses.
+      near AS (SELECT c.id FROM (SELECT id FROM direct UNION SELECT id FROM fof UNION SELECT id FROM shared) c WHERE ${visiblePerson('$1', 'c.id')}
+        UNION SELECT $1::int)
+    SELECT de.id, de.user_id, de.movie_id, de.enjoyment, de.visibility,
+      de.neutral::float, de.happy::float, de.sad::float, de.angry::float, de.fearful::float, de.disgusted::float, de.surprised::float
+    FROM diary_entries de
+    WHERE de.user_id IN (SELECT id FROM near) AND (de.visibility = 'public' OR de.user_id = $1)
+      AND NOT EXISTS (SELECT 1 FROM moderation_actions removed WHERE removed.target_kind = 'response' AND removed.target_id = de.id)
+    ORDER BY de.watched_on, de.created_at, de.id`, [viewerId, reach.shared, reach.friendsOfFriends]);
+  // Three reads that each use an index, in place of one condition joined by OR that reads every follow.
+  const follows = await pool.query<{ follower_id: number; followed_id: number }>(`SELECT f.follower_id, f.followed_id FROM (
+      SELECT follower_id, followed_id FROM follows WHERE follower_id = $1
+      UNION SELECT follower_id, followed_id FROM follows WHERE followed_id = $1
+      UNION SELECT f2.follower_id, f2.followed_id FROM follows f1 JOIN follows f2 ON f2.follower_id = f1.followed_id WHERE f1.follower_id = $1) f
+    WHERE ${visiblePerson('$1', 'f.follower_id')} AND ${visiblePerson('$1', 'f.followed_id')}`, [viewerId]);
   // A recommendation counts once the person it was for has said how it went. The sender only ever
   // learns that from a reply; the recipient also knows their own verdict in their diary.
   const landed = await pool.query<{ sender_id: number; recipient_id: number; movie_id: number; verdict: Verdict | null }>(`SELECT s.sender_id, s.recipient_id, s.movie_id,
@@ -47,12 +70,9 @@ export async function loadCommunity(viewerId: number) {
     UNION SELECT movie_id FROM saved_films WHERE user_id = $1
     UNION SELECT movie_id FROM film_suggestions WHERE recipient_id = $1`, [viewerId]);
 
-  const rows = new Map<number, ResponseRow>(), names = new Map<number, string>(), filmCards = new Map<number, FilmCard & { overview: string }>();
   const own: Seen[] = [], others: Seen[] = [];
   responses.rows.forEach((row, index) => {
     const seen: Seen = { id: Number(row.id), personId: Number(row.user_id), filmId: Number(row.movie_id), feelings: feelingsOf(row), verdict: row.enjoyment, at: index };
-    rows.set(seen.id, row); names.set(seen.personId, row.username);
-    filmCards.set(seen.filmId, { id: seen.filmId, title: row.title, release_date: row.release_date, poster_path: row.poster_path, overview: row.overview || '' });
     if (seen.personId === viewerId) own.push(seen);
     else if (row.visibility === 'public') others.push(seen);
   });
@@ -61,13 +81,16 @@ export async function loadCommunity(viewerId: number) {
   const landings: Landing[] = landed.rows.filter(row => row.verdict)
     .map(row => ({ fromId: Number(row.sender_id), toId: Number(row.recipient_id), filmId: Number(row.movie_id), verdict: row.verdict! }));
   const community: Community = { viewerId, own, others, follows: graph, landings, hidden: new Set(hidden.rows.map(row => Number(row.movie_id))) };
-  return { community, rows, names, filmCards };
+  return { community, names: new Map<number, string>(), filmCards: new Map<number, FilmCard & { overview: string }>(), notes: new Map<number, string>() };
 }
 
 type Loaded = Awaited<ReturnType<typeof loadCommunity>>;
 
-/** People and films named in a reason may have no response on the page: look the missing ones up. */
-async function complete(loaded: Loaded, viewerId: number, personIds: Iterable<number>, filmIds: Iterable<number>) {
+/**
+ * Fetch the names, films and words for what is about to be shown, as they are now.
+ * A person who can no longer be seen gets no name, and a response that is no longer public gets no words.
+ */
+async function complete(loaded: Loaded, viewerId: number, personIds: Iterable<number>, filmIds: Iterable<number>, responseIds: Iterable<number> = []) {
   const people = [...new Set(personIds)].filter(id => !loaded.names.has(id));
   if (people.length) {
     const found = await pool.query<{ id: number; username: string }>(`SELECT u.id, u.username FROM users u WHERE u.id = ANY($2::int[]) AND ${visiblePerson('$1', 'u.id')}`, [viewerId, people]);
@@ -77,6 +100,12 @@ async function complete(loaded: Loaded, viewerId: number, personIds: Iterable<nu
   if (missing.length) {
     const found = await pool.query<FilmCard & { overview: string | null }>('SELECT id, title, release_date::text, poster_path, overview FROM movies WHERE id = ANY($1::int[])', [missing]);
     for (const row of found.rows) loaded.filmCards.set(Number(row.id), { ...row, id: Number(row.id), overview: row.overview || '' });
+  }
+  const responses = [...new Set(responseIds)].filter(id => !loaded.notes.has(id));
+  if (responses.length) {
+    const found = await pool.query<{ id: number; note: string }>(`SELECT de.id, de.note FROM diary_entries de
+      WHERE de.id = ANY($2::bigint[]) AND de.visibility = 'public' AND ${visibleResponse('$1')}`, [viewerId, responses]);
+    for (const row of found.rows) loaded.notes.set(Number(row.id), row.note ?? '');
   }
 }
 
@@ -94,18 +123,18 @@ export async function filmsFor(viewerId: number, limit = 12, offset = 0) {
   const known = ties(loaded.community);
   const all = films(loaded.community, undefined, known);
   const page = all.slice(offset, offset + limit);
-  await complete(loaded, viewerId, page.flatMap(pick => pick.paths.flatMap(path => path.reason.kind === 'friend' ? path.reason.through : [])), page.flatMap(pick => reasonFilms(pick.paths)));
+  const shown = page.flatMap(pick => pick.paths.slice(0, 3));
+  await complete(loaded, viewerId,
+    [...shown.map(path => path.personId), ...page.flatMap(pick => pick.against), ...shown.flatMap(path => path.reason.kind === 'friend' ? path.reason.through : [])],
+    [...page.map(pick => pick.filmId), ...page.flatMap(pick => reasonFilms(pick.paths))], shown.map(path => path.responseId));
   return {
     films: page.map(pick => {
-      const card = loaded.filmCards.get(pick.filmId)!;
+      const card = loaded.filmCards.get(pick.filmId) ?? { id: pick.filmId, title: '', release_date: null, poster_path: null, overview: '' };
       return { film: { id: card.id, title: card.title, release_date: card.release_date, poster_path: card.poster_path, overview: card.overview },
         // Three voices are shown; the count says how many more there are.
-        paths: pick.paths.slice(0, 3).map(path => {
-          const row = loaded.rows.get(path.responseId)!;
-          return { person: { id: path.personId, username: row.username },
-            response: { id: path.responseId, note: row.note, enjoyment: path.verdict, feelings: path.feelings },
-            reason: reasonOf(loaded, path.reason) };
-        }),
+        paths: pick.paths.slice(0, 3).map(path => ({ person: { id: path.personId, username: loaded.names.get(path.personId) ?? '' },
+          response: { id: path.responseId, note: loaded.notes.get(path.responseId) ?? '', enjoyment: path.verdict, feelings: path.feelings },
+          reason: reasonOf(loaded, path.reason) })),
         more: Math.max(0, pick.paths.length - 3),
         against: pick.against.map(personId => ({ id: personId, username: loaded.names.get(personId) ?? '' })) };
     }),
@@ -120,9 +149,10 @@ export async function filmsFor(viewerId: number, limit = 12, offset = 0) {
 export async function introductionsFor(viewerId: number, limit = 12) {
   const loaded = await loadCommunity(viewerId);
   const found = people(loaded.community).slice(0, limit);
-  await complete(loaded, viewerId, found.flatMap(person => [person.personId, ...person.mutuals]), found.flatMap(person => person.shared ? [person.shared.filmId] : []));
   const latest = new Map<number, Seen>();
   for (const row of loaded.community.others) latest.set(row.personId, row);
+  await complete(loaded, viewerId, found.flatMap(person => [person.personId, ...person.mutuals]),
+    found.flatMap(person => [...(person.shared ? [person.shared.filmId] : []), ...(latest.has(person.personId) ? [latest.get(person.personId)!.filmId] : [])]));
   const bios = await pool.query<{ id: number; bio: string | null }>('SELECT id, bio FROM users WHERE id = ANY($1::int[])', [found.map(person => person.personId)]);
   const bio = new Map(bios.rows.map(row => [Number(row.id), row.bio || '']));
   return { people: found.filter(person => loaded.names.has(person.personId)).map(person => {
@@ -154,28 +184,53 @@ export async function recipientsFor(viewerId: number, movieId: number, q = '') {
 }
 
 /**
+ * The films most people here have written about in public, most first. The same for everyone, so it is worked out
+ * once and kept for a few minutes: counting it afresh reads every public response, and a newcomer's first screen
+ * waits on it. It names films only, never people, so keeping it reveals nothing.
+ */
+let written: { at: number; films: (FilmCard & { responses: number })[] } | undefined;
+const writtenFor = () => process.env.NODE_ENV === 'test' ? 0 : Math.max(0, Number(process.env.MOST_WRITTEN_SECONDS ?? 600)) * 1000;
+export async function mostWritten(keepFor = writtenFor(), now = Date.now()) {
+  if (written && now >= written.at && now - written.at < keepFor) return written.films;
+  const result = await pool.query<FilmCard & { responses: number }>(`SELECT m.id, m.title, m.release_date::text, m.poster_path, top.responses
+    FROM (SELECT de.movie_id, COUNT(DISTINCT de.user_id)::int AS responses FROM diary_entries de
+        WHERE de.visibility = 'public' AND NOT EXISTS (SELECT 1 FROM moderation_actions removed WHERE (removed.target_kind = 'response' AND removed.target_id = de.id)
+          OR (removed.target_kind = 'person' AND removed.target_id = de.user_id))
+        GROUP BY de.movie_id ORDER BY responses DESC, de.movie_id LIMIT 300) top
+    JOIN movies m ON m.id = top.movie_id WHERE m.poster_path IS NOT NULL ORDER BY top.responses DESC, m.id`);
+  written = { at: now, films: result.rows.map(film => ({ ...film, id: Number(film.id), responses: Number(film.responses) })) };
+  return written.films;
+}
+
+/**
  * Films to ask a newcomer about: the ones most people here have written about, which the viewer has not.
  * Answers to these are what first connect a person to others.
  */
 export async function starterFor(viewerId: number, limit = 18) {
-  const result = await pool.query<FilmCard & { responses: number }>(`SELECT m.id, m.title, m.release_date::text, m.poster_path, COUNT(DISTINCT de.user_id)::int AS responses
-    FROM movies m LEFT JOIN diary_entries de ON de.movie_id = m.id AND de.visibility = 'public' AND de.user_id <> $1 AND ${visibleResponse('$1')}
-    WHERE NOT EXISTS (SELECT 1 FROM diary_entries own WHERE own.user_id = $1 AND own.movie_id = m.id)
-      AND NOT EXISTS (SELECT 1 FROM discovery_hidden h WHERE h.user_id = $1 AND h.movie_id = m.id)
-      AND NOT EXISTS (SELECT 1 FROM saved_films s WHERE s.user_id = $1 AND s.movie_id = m.id)
-      AND NOT EXISTS (SELECT 1 FROM film_suggestions fs WHERE fs.recipient_id = $1 AND fs.movie_id = m.id)
-      AND m.poster_path IS NOT NULL
-    GROUP BY m.id ORDER BY responses DESC, m.id LIMIT $2`, [viewerId, limit]);
-  return { films: result.rows.map(({ responses: _responses, ...film }) => ({ ...film, id: Number(film.id) })) };
+  const films = await mostWritten();
+  // What the viewer has already dealt with, in one indexed read each.
+  const dealt = await pool.query<{ movie_id: number }>(`SELECT movie_id FROM diary_entries WHERE user_id = $1
+    UNION SELECT movie_id FROM discovery_hidden WHERE user_id = $1
+    UNION SELECT movie_id FROM saved_films WHERE user_id = $1
+    UNION SELECT movie_id FROM film_suggestions WHERE recipient_id = $1`, [viewerId]);
+  const skip = new Set(dealt.rows.map(row => Number(row.movie_id)));
+  let offered = films.filter(film => !skip.has(film.id)).slice(0, limit);
+  // A small or new community may not have written about enough films: fill the rest from the shelf.
+  if (offered.length < limit) {
+    const more = await pool.query<FilmCard>(`SELECT m.id, m.title, m.release_date::text, m.poster_path FROM movies m
+      WHERE m.poster_path IS NOT NULL AND NOT (m.id = ANY($1::int[])) ORDER BY m.id LIMIT $2`, [[...skip, ...offered.map(film => film.id)], limit - offered.length]);
+    offered = [...offered, ...more.rows.map(film => ({ ...film, id: Number(film.id), responses: 0 }))];
+  }
+  return { films: offered.map(({ responses: _responses, ...film }) => film) };
 }
 
 /** What the people the viewer has something in common with made of one film. */
 export async function voicesFor(viewerId: number, movieId: number) {
   const loaded = await loadCommunity(viewerId);
   const found = voices(loaded.community, movieId).slice(0, 12);
-  await complete(loaded, viewerId, found.flatMap(path => path.reason.kind === 'friend' ? path.reason.through : []), reasonFilms(found));
+  await complete(loaded, viewerId, found.flatMap(path => [path.personId, ...(path.reason.kind === 'friend' ? path.reason.through : [])]), reasonFilms(found), found.map(path => path.responseId));
   return { voices: found.map(path => ({ person: { id: path.personId, username: loaded.names.get(path.personId) ?? '' },
-    response: { id: path.responseId, note: loaded.rows.get(path.responseId)?.note ?? '', enjoyment: path.verdict, feelings: path.feelings }, reason: reasonOf(loaded, path.reason) })) };
+    response: { id: path.responseId, note: loaded.notes.get(path.responseId) ?? '', enjoyment: path.verdict, feelings: path.feelings }, reason: reasonOf(loaded, path.reason) })) };
 }
 
 /** What connects the viewer to one person: the closest film both responded to, friends in common, picks that landed either way. */
@@ -192,6 +247,19 @@ export async function tieFor(viewerId: number, username: string) {
     mutuals: (tie?.mutuals ?? []).filter(id => loaded.names.has(id)).map(id => ({ id, username: loaded.names.get(id)! })),
     landed: landed ? { film: filmOf(loaded, landed.filmId), enjoyment: landed.verdict } : null,
     returned: returned ? { film: filmOf(loaded, returned.filmId), enjoyment: returned.verdict } : null };
+}
+
+/**
+ * The people the viewer has a film in common with, closest first, each with how many films and the closest one's title.
+ * This is what orders the People list and names the film on a person's page.
+ */
+export async function sharedWith(viewerId: number | null) {
+  if (!viewerId) return [];
+  const loaded = await loadCommunity(viewerId);
+  const found = ties(loaded.community).filter(tie => tie.shared.length > 0).sort((a, b) => b.weight - a.weight || a.personId - b.personId);
+  const closest = (tie: (typeof found)[number]) => tie.shared.find(film => (film.match ?? 0) > 0) ?? tie.shared[0];
+  await complete(loaded, viewerId, [], found.map(tie => closest(tie).filmId));
+  return found.map(tie => ({ id: tie.personId, sharedFilms: tie.shared.length, sharedFilmTitle: loaded.filmCards.get(closest(tie).filmId)?.title ?? null }));
 }
 
 /** Films the viewer set aside, latest first, so a slip can be taken back later. */

@@ -44,3 +44,86 @@ describe('Account and request boundaries', () => {
     expect(response.headers['cache-control']).toBe('no-store');
   });
 });
+
+describe('Limits on how much one person or address can do', () => {
+  const { hashToken } = jest.requireActual('../src/services/sessionService') as typeof import('../src/services/sessionService');
+  const spend = (key: string, attempts: number, window = "5 minutes") => pool.query(
+    `INSERT INTO auth_attempts(key, attempts, expires_at) VALUES ($1, $2, CURRENT_TIMESTAMP + $3::interval)
+     ON CONFLICT (key) DO UPDATE SET attempts = EXCLUDED.attempts, expires_at = EXCLUDED.expires_at`, [hashToken(key), attempts, window]);
+  beforeEach(() => pool.query('DELETE FROM auth_attempts'));
+
+  it('counts inside a window, starts again when it ends, and keeps no address or session in the table', async () => {
+    const { countAgainst } = await import('../src/services/rateLimit');
+    expect([await countAgainst('test:someone', 60), await countAgainst('test:someone', 60), await countAgainst('test:other', 60)]).toEqual([1, 2, 1]);
+    await pool.query("UPDATE auth_attempts SET expires_at = CURRENT_TIMESTAMP - INTERVAL '1 second'");
+    expect(await countAgainst('test:someone', 60)).toBe(1);
+    const rows = (await pool.query('SELECT key, expires_at > CURRENT_TIMESTAMP AS open FROM auth_attempts ORDER BY key')).rows;
+    expect(rows.every(row => /^[a-f0-9]{64}$/.test(row.key))).toBe(true);
+    expect(rows.filter(row => row.open)).toHaveLength(1);
+  });
+
+  it('stops sign-in attempts against one account after twenty, whatever address they come from, without saying whether it exists', async () => {
+    const tryLogin = (identifier: string) => request(app).post('/api/auth/login').set('X-Moodie-Request', '1').send({ identifier, password: 'not-the-password' });
+    await spend('account:security', 20, '15 minutes');
+    const blocked = await tryLogin('security');
+    expect(blocked.status).toBe(429);
+    expect(blocked.headers['retry-after']).toBe('900');
+    await spend('account:nobody_by_this_name', 20, '15 minutes');
+    expect((await tryLogin('nobody_by_this_name')).status).toBe(429);
+    expect((await tryLogin('someone_else')).status).toBe(401);
+  });
+
+  it('stops a session that makes hundreds of changes in a few minutes, and leaves reading alone', async () => {
+    await spend(`writes:${cookie.split('=')[1]}`, 300);
+    const blocked = await post('/api/discovery/activity/seen');
+    expect(blocked.status).toBe(429);
+    expect(blocked.headers['retry-after']).toBe('300');
+    expect((await request(app).get('/api/auth/me').set('Cookie', cookie)).status).toBe(200);
+    await pool.query('DELETE FROM auth_attempts');
+    expect((await post('/api/discovery/activity/seen')).status).toBe(200);
+  });
+
+  it('stops one person following at a rate nobody does by hand', async () => {
+    const me = Number((await pool.query("SELECT id FROM users WHERE username = 'security'")).rows[0].id);
+    const other = Number((await pool.query("INSERT INTO users (email, username, password_hash) VALUES ('followed@example.test','followed','unused') RETURNING id")).rows[0].id);
+    await spend(`follows:${me}`, 60, '10 minutes');
+    expect((await post(`/api/discovery/people/${other}/follow`)).status).toBe(429);
+    await pool.query('DELETE FROM auth_attempts');
+    expect((await post(`/api/discovery/people/${other}/follow`)).status).toBe(201);
+  });
+
+  it('sends data that cannot be framed, run or loaded from another site', async () => {
+    const response = await request(app).get('/api/health');
+    expect(response.headers['content-security-policy']).toBe("default-src 'none'; frame-ancestors 'none'");
+    expect(response.headers['cross-origin-resource-policy']).toBe('same-origin');
+    expect(response.headers['x-content-type-options']).toBe('nosniff');
+    expect(response.headers['x-powered-by']).toBeUndefined();
+  });
+});
+
+describe('The shape of the database', () => {
+  it('has an index behind every column that points at a response, a recommendation or a person', async () => {
+    // Deleting an account or a response has to find everything that points at it. Without an index that is a read
+    // of the whole table. Columns that point at films are exempt: films are never deleted.
+    const unindexed = await pool.query(`SELECT c.conrelid::regclass::text AS tbl, a.attname AS col
+      FROM pg_constraint c JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1]
+      WHERE c.contype = 'f' AND c.connamespace = 'public'::regnamespace AND array_length(c.conkey, 1) = 1
+        AND c.confrelid::regclass::text IN ('users', 'diary_entries', 'film_suggestions')
+        AND NOT EXISTS (SELECT 1 FROM pg_index i WHERE i.indrelid = c.conrelid AND (i.indkey::int2[])[0] = c.conkey[1])
+      ORDER BY 1, 2`);
+    const legacy = new Set(['emotions', 'recommendations', 'user_movies', 'user_emotion_mappings', 'user_emotion_profiles']);
+    expect(unindexed.rows.filter(row => !legacy.has(row.tbl)).map(row => `${row.tbl}.${row.col}`)).toEqual([]);
+  });
+  it('cannot hold two accounts whose names differ only in case', async () => {
+    await pool.query("INSERT INTO users (email, username, password_hash) VALUES ('case@example.test','casename','unused')");
+    await expect(pool.query("INSERT INTO users (email, username, password_hash) VALUES ('other@example.test','CaseName','unused')")).rejects.toThrow();
+    await expect(pool.query("INSERT INTO users (email, username, password_hash) VALUES ('CASE@example.test','another','unused')")).rejects.toThrow();
+  });
+  it('works in UTC, in the server and in the database', async () => {
+    expect(process.env.TZ).toBe('UTC');
+    expect(new Date(2026, 0, 1).getTimezoneOffset()).toBe(0);
+    // Whatever the zone is called, it is no hours from UTC, in winter and in summer.
+    const offsets = (await pool.query("SELECT EXTRACT(TIMEZONE FROM TIMESTAMPTZ '2026-01-15 12:00+00')::int AS winter, EXTRACT(TIMEZONE FROM TIMESTAMPTZ '2026-07-15 12:00+00')::int AS summer")).rows[0];
+    expect(offsets).toEqual({ winter: 0, summer: 0 });
+  });
+});

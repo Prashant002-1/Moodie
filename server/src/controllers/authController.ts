@@ -4,6 +4,7 @@ import pool from '../config/database';
 import { AuthRequest } from '../middleware/auth';
 import { choose } from '../analytics/events';
 import { exportAccount } from '../services/accountExport';
+import { accountTriedTooOften, limitAuth } from '../services/rateLimit';
 import { clearSessionCookie, hashPassword, hashToken, makeRecoveryCode, newSession, readSessionToken, setSessionCookie, verifyPassword } from '../services/sessionService';
 
 const password = z.string().min(10, 'Use at least 10 characters.').max(128);
@@ -20,22 +21,7 @@ const failure = (error: unknown, res: Response, next: NextFunction) => {
   next(error);
 };
 
-export const rateLimitAuth = async (req: Request, res: Response, next: NextFunction) => {
-  try {
-    const key = hashToken(req.ip || req.socket.remoteAddress || 'unknown');
-    await pool.query('DELETE FROM auth_attempts WHERE expires_at < CURRENT_TIMESTAMP');
-    await pool.query('DELETE FROM sessions WHERE expires_at < CURRENT_TIMESTAMP');
-    const result = await pool.query(
-      `INSERT INTO auth_attempts (key, attempts, expires_at) VALUES ($1, 1, CURRENT_TIMESTAMP + INTERVAL '15 minutes')
-       ON CONFLICT (key) DO UPDATE SET attempts = auth_attempts.attempts + 1 RETURNING attempts`, [key],
-    );
-    if (result.rows[0].attempts > 40) {
-      res.setHeader('Retry-After', '900');
-      return res.status(429).json({ error: 'Too many attempts. Try again in 15 minutes.' });
-    }
-    next();
-  } catch (error) { next(error); }
-};
+export const rateLimitAuth = limitAuth;
 
 export const register = async (req: Request, res: Response, next: NextFunction) => {
   try {
@@ -60,6 +46,8 @@ export const login = async (req: Request, res: Response, next: NextFunction) => 
     const data = loginSchema.parse(req.body);
     const result = await pool.query('SELECT * FROM users WHERE LOWER(email) = $1 OR LOWER(username) = $1', [data.identifier]);
     const user = result.rows[0];
+    // Counted before the password is checked, and whether or not the account exists, so the answer says nothing about either.
+    if (await accountTriedTooOften(data.identifier)) { res.setHeader('Retry-After', '900'); return res.status(429).json({ error: 'Too many attempts. Try again in 15 minutes.' }); }
     if (!await verifyPassword(data.password, user?.password_hash)) return res.status(401).json({ error: 'Email, username, or password is incorrect.' });
     const token = await newSession(user.id);
     const oldToken = readSessionToken(req);

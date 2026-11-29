@@ -8,6 +8,7 @@ import { queueEmail } from '../notifications/outbox';
 import { notify, retract } from '../notifications/center';
 import { enjoymentSchema, highlightsSchema, linkSuggestion, loadSuggestion, loadSuggestions, requireSuggestion, SuggestionError, summarizeSuggestions } from '../services/suggestionService';
 
+import { overLimit } from '../services/rateLimit';
 const router = express.Router();
 router.use(authenticateToken);
 const idSchema = z.coerce.number().int().positive();
@@ -50,6 +51,7 @@ router.post('/', handle(async (req, res, user) => {
     z.object({ origin: z.literal('sent'), movieId: idSchema, recipientId: idSchema, reason: z.string().trim().min(1).max(1000), sourceEntryId: idSchema.optional() }),
     z.object({ origin: z.literal('discovered'), sourceEntryId: idSchema }),
   ]).parse(req.body);
+  if (data.origin === 'sent' && await overLimit('sends', user)) { res.setHeader('Retry-After', '600'); return res.status(429).json({ error: 'That is a lot of recommendations at once. Try again in a few minutes.' }); }
   if (data.origin === 'sent') await ensureMovie(data.movieId);
   const id = await pool.transaction(async client => {
     let sender = user, recipient = data.origin === 'sent' ? data.recipientId : user;

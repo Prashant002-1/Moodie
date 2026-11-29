@@ -8,6 +8,7 @@ import diaryRoutes from './routes/diary';
 import discoveryRoutes from './routes/discovery';
 import pathRoutes from './routes/paths';
 import todayRoutes from './routes/today';
+import { limitWrites } from './services/rateLimit';
 import usageRoutes from './routes/usage';
 import libraryRoutes from './routes/library';
 import safetyRoutes from './routes/safety';
@@ -23,7 +24,14 @@ app.use((_req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-  if (_req.path.startsWith('/api/')) res.setHeader('Cache-Control', 'no-store');
+  if (_req.path.startsWith('/api/')) {
+    res.setHeader('Cache-Control', 'no-store');
+    // The API answers with data, never a page: nothing it sends may be framed, run or loaded as a resource elsewhere.
+    res.setHeader('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'");
+    res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
+  }
+  // Browsers that have reached Moodie over HTTPS once keep to it. Sent only where HTTPS is how it is served.
+  if (process.env.NODE_ENV === 'production') res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
   next();
 });
 // Cross-origin forms cannot supply this header. CORS is deliberately not enabled.
@@ -34,6 +42,7 @@ app.use('/api', (req, res, next) => {
   next();
 });
 app.use(express.json({ limit: '3mb' }));
+app.use('/api', limitWrites);
 
 app.get('/api/health', async (_req, res) => {
   try { await database.query('SELECT 1'); } catch { return res.status(503).json({ status: 'unavailable', error: 'Database is unavailable' }); }

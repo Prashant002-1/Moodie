@@ -232,3 +232,25 @@ describe('streams of words', () => {
     expect((await get('/discovery/feed?kind=other', viewer.cookie)).status).toBe(400);
   });
 });
+
+describe('the films most people have written about', () => {
+  it('is counted once and kept for as long as asked, then counted again', async () => {
+    const { mostWritten } = await import('../src/discovery/service');
+    await pool.query('TRUNCATE users, movies RESTART IDENTITY CASCADE');
+    await pool.query(`INSERT INTO movies(id,title,poster_path,tmdb_data) VALUES(1,'Most','/a.jpg','{}'),(2,'Less','/b.jpg','{}'),(3,'No poster',NULL,'{}')`);
+    await pool.query(`INSERT INTO users(email,username,password_hash) VALUES('a@example.test','a','x'),('b@example.test','b','x'),('c@example.test','c','x')`);
+    await pool.query(`INSERT INTO diary_entries(user_id,movie_id,note,visibility,happy) VALUES(1,1,'x','public',1),(2,1,'x','public',1),(1,1,'again','public',1),(1,2,'x','public',1),(2,2,'x','private',1),(1,3,'x','public',1),(2,3,'x','public',1),(3,3,'x','public',1)`);
+    // Two people wrote about Most (one of them twice), one about Less in public; the film without a poster is not offered.
+    const start = Date.now() + 3_600_000;
+    await mostWritten(0, start - 1);
+    const first = await mostWritten(0, start);
+    expect(first.map(film => [film.title, film.responses])).toEqual([['Most', 2], ['Less', 1]]);
+    await pool.query(`INSERT INTO diary_entries(user_id,movie_id,note,visibility,happy) VALUES(2,2,'now public','public',1),(3,2,'x','public',1)`);
+    expect((await mostWritten(60_000, start + 30_000)).map(film => film.title)).toEqual(['Most', 'Less']);
+    expect((await mostWritten(60_000, start + 61_000)).map(film => [film.title, film.responses])).toEqual([['Less', 3], ['Most', 2]]);
+    // A restricted person's responses stop counting.
+    await pool.query(`INSERT INTO moderation_actions(target_kind,target_id,reason) VALUES('person',3,'x')`);
+    expect((await mostWritten(0, start + 120_000)).map(film => [film.title, film.responses])).toEqual([['Most', 2], ['Less', 2]]);
+    await pool.query('DELETE FROM moderation_actions');
+  });
+});

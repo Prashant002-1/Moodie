@@ -2,10 +2,11 @@ import { Response } from 'express';
 import { z } from 'zod';
 import pool from '../config/database';
 import { AuthRequest } from '../middleware/auth';
-import { buildRecommendationProfile } from '../services/recommendationEngine';
 
 import { visiblePerson, visibleResponse, visibleComment } from '../services/communitySafety';
+import { sharedWith } from '../discovery/service';
 import { notify, retract } from '../notifications/center';
+import { overLimit } from '../services/rateLimit';
 
 const commentBodySchema = z.object({ body: z.string().trim().min(1).max(1000) });
 const pageQuerySchema = z.object({ limit: z.coerce.number().int().min(1).max(100).optional(), offset: z.coerce.number().int().min(0).default(0) });
@@ -112,50 +113,47 @@ export const getFilmEntries = async (req: AuthRequest, res: Response) => {
   }
 };
 
+/** How many people a list returns when the caller does not say. Nobody is ever sent everyone. */
+const PEOPLE_PAGE = 60;
 export const loadPeople = async (viewerId: number | null, query: { limit?: number; offset?: number; q?: string; scope?: 'all' | 'following' | 'discover' } = {}) => {
-  const { matchedPeople } = await buildRecommendationProfile(viewerId || undefined);
+  const matchedPeople = await sharedWith(viewerId);
   const byId = new Map(matchedPeople.map(person => [person.id, person]));
   const term = (query.q ?? '').toLowerCase();
-  const matchingSharedFilms = matchedPeople.filter(person => person.sharedFilmTitle?.toLowerCase().includes(term)).map(person => person.id);
+  const matchingSharedFilms = term ? matchedPeople.filter(person => person.sharedFilmTitle?.toLowerCase().includes(term)).map(person => person.id) : [];
+  const notRemoved = `NOT EXISTS (SELECT 1 FROM moderation_actions removed WHERE removed.target_kind = 'response' AND removed.target_id = de.id)`;
+  // The page of people is chosen first; what is shown about each is then read for those people only.
+  // Before, every public response by everyone was read and grouped to produce thirty rows.
   const result = await pool.query(
-      `WITH latest_response AS (
-         SELECT DISTINCT ON (de.user_id)
-                de.user_id, de.movie_id AS latest_movie_id, de.note AS latest_note,
-                m.title AS latest_title, m.poster_path AS latest_poster_path
-         FROM diary_entries de
-         JOIN movies m ON m.id = de.movie_id
-         WHERE de.visibility = 'public' AND ${visibleResponse('$1')}
-         ORDER BY de.user_id, de.watched_on DESC, de.created_at DESC
-       )
-       SELECT u.id, u.username, u.bio,
-              COUNT(de.id)::int AS entries,
-              (SELECT COUNT(*)::int FROM follows followers WHERE followers.followed_id = u.id AND ${visiblePerson('$1', 'followers.follower_id')}) AS followers,
-              (SELECT COUNT(*)::int FROM follows following WHERE following.follower_id = u.id AND ${visiblePerson('$1', 'following.followed_id')}) AS following_count,
-              AVG(de.neutral)::float AS neutral, AVG(de.happy)::float AS happy,
-              AVG(de.sad)::float AS sad, AVG(de.angry)::float AS angry,
-              AVG(de.fearful)::float AS fearful, AVG(de.disgusted)::float AS disgusted,
-              AVG(de.surprised)::float AS surprised,
+      `WITH page AS (
+         SELECT u.id, u.username, u.bio, array_position($2::int[], u.id) AS closeness,
+                CASE WHEN $1::int IS NULL THEN FALSE ELSE EXISTS(SELECT 1 FROM follows f WHERE f.follower_id = $1 AND f.followed_id = u.id) END AS following,
+                CASE WHEN $1::int IS NULL THEN FALSE ELSE EXISTS(SELECT 1 FROM follows f WHERE f.follower_id = u.id AND f.followed_id = $1) END AS follows_you
+         FROM users u
+         WHERE ($1::int IS NULL OR u.id <> $1) AND ${visiblePerson('$1', 'u.id')}
+           AND ($6 = 'all'
+             OR ($6 = 'following' AND EXISTS(SELECT 1 FROM follows f WHERE f.follower_id=$1 AND f.followed_id=u.id))
+             OR ($6 = 'discover' AND NOT EXISTS(SELECT 1 FROM follows f WHERE f.follower_id=$1 AND f.followed_id=u.id)))
+           AND ($5 = '' OR POSITION($5 IN LOWER(u.username)) > 0 OR POSITION($5 IN LOWER(COALESCE(u.bio,''))) > 0 OR u.id=ANY($7::int[])
+             OR POSITION($5 IN LOWER(COALESCE((SELECT m.title FROM diary_entries de JOIN movies m ON m.id = de.movie_id
+               WHERE de.user_id = u.id AND de.visibility = 'public' AND ${notRemoved} ORDER BY de.watched_on DESC, de.created_at DESC LIMIT 1), ''))) > 0)
+         ORDER BY closeness ASC NULLS LAST, following DESC, LOWER(u.username), u.id
+         LIMIT $3 OFFSET $4)
+       SELECT page.id, page.username, page.bio, stats.entries,
+              (SELECT COUNT(*)::int FROM follows followers WHERE followers.followed_id = page.id AND ${visiblePerson('$1', 'followers.follower_id')}) AS followers,
+              (SELECT COUNT(*)::int FROM follows following WHERE following.follower_id = page.id AND ${visiblePerson('$1', 'following.followed_id')}) AS following_count,
+              stats.neutral, stats.happy, stats.sad, stats.angry, stats.fearful, stats.disgusted, stats.surprised,
               NULL::int AS shared_films, NULL::float AS pattern_overlap, NULL::text AS shared_film_title,
               latest.latest_movie_id, latest.latest_title, latest.latest_poster_path, latest.latest_note,
-              CASE WHEN $1::int IS NULL THEN FALSE ELSE EXISTS(
-                SELECT 1 FROM follows f WHERE f.follower_id = $1 AND f.followed_id = u.id
-              ) END AS following,
-              CASE WHEN $1::int IS NULL THEN FALSE ELSE EXISTS(
-                SELECT 1 FROM follows f WHERE f.follower_id = u.id AND f.followed_id = $1
-              ) END AS follows_you
-       FROM users u LEFT JOIN diary_entries de ON de.user_id = u.id AND de.visibility = 'public' AND ${visibleResponse('$1')}
-       LEFT JOIN latest_response latest ON latest.user_id = u.id
-       WHERE ($1::int IS NULL OR u.id <> $1) AND ${visiblePerson('$1', 'u.id')}
-         AND ($6 = 'all'
-           OR ($6 = 'following' AND EXISTS(SELECT 1 FROM follows f WHERE f.follower_id=$1 AND f.followed_id=u.id))
-           OR ($6 = 'discover' AND NOT EXISTS(SELECT 1 FROM follows f WHERE f.follower_id=$1 AND f.followed_id=u.id)))
-         AND ($5 = '' OR POSITION($5 IN LOWER(u.username)) > 0 OR POSITION($5 IN LOWER(COALESCE(u.bio,''))) > 0
-           OR POSITION($5 IN LOWER(COALESCE(latest.latest_title,''))) > 0 OR u.id=ANY($7::int[]))
-       GROUP BY u.id,
-                latest.latest_movie_id, latest.latest_title, latest.latest_poster_path, latest.latest_note
-       ORDER BY array_position($2::int[], u.id) ASC NULLS LAST, following DESC, LOWER(u.username), u.id
-       LIMIT $3 OFFSET $4`,
-    [viewerId, matchedPeople.map(person => person.id), query.limit ?? null, query.offset ?? 0, term, query.scope ?? 'all', matchingSharedFilms],
+              page.following, page.follows_you
+       FROM page
+       LEFT JOIN LATERAL (SELECT COUNT(de.id)::int AS entries, AVG(de.neutral)::float AS neutral, AVG(de.happy)::float AS happy, AVG(de.sad)::float AS sad,
+           AVG(de.angry)::float AS angry, AVG(de.fearful)::float AS fearful, AVG(de.disgusted)::float AS disgusted, AVG(de.surprised)::float AS surprised
+         FROM diary_entries de WHERE de.user_id = page.id AND de.visibility = 'public' AND ${notRemoved}) stats ON TRUE
+       LEFT JOIN LATERAL (SELECT de.movie_id AS latest_movie_id, de.note AS latest_note, m.title AS latest_title, m.poster_path AS latest_poster_path
+         FROM diary_entries de JOIN movies m ON m.id = de.movie_id WHERE de.user_id = page.id AND de.visibility = 'public' AND ${notRemoved}
+         ORDER BY de.watched_on DESC, de.created_at DESC LIMIT 1) latest ON TRUE
+       ORDER BY page.closeness ASC NULLS LAST, page.following DESC, LOWER(page.username), page.id`,
+    [viewerId, matchedPeople.map(person => person.id), query.limit ?? PEOPLE_PAGE, query.offset ?? 0, term, query.scope ?? 'all', matchingSharedFilms],
   );
   return result.rows.map(row => {
     const peer = byId.get(Number(row.id));
@@ -168,9 +166,9 @@ export const getPeople = async (req: AuthRequest, res: Response) => {
   try {
     const query = z.object({ limit: z.coerce.number().int().min(1).max(100).optional(), offset: z.coerce.number().int().min(0).default(0),
       q: z.string().trim().max(200).optional(), scope: z.enum(['all', 'following', 'discover']).default('all') }).parse(req.query);
-    const people = await loadPeople(req.user?.id || null, { ...query, limit: query.limit === undefined ? undefined : query.limit + 1 });
-    res.json({ people: query.limit === undefined ? people : people.slice(0, query.limit),
-      nextOffset: query.limit !== undefined && people.length > query.limit ? query.offset + query.limit : null });
+    const people = await loadPeople(req.user?.id || null, { ...query, limit: (query.limit ?? PEOPLE_PAGE) + 1 });
+    const size = query.limit ?? PEOPLE_PAGE;
+    res.json({ people: people.slice(0, size), nextOffset: people.length > size ? query.offset + size : null });
   } catch (error) {
     if (error instanceof z.ZodError) return res.status(400).json({ error: 'Invalid people query' });
     console.error('People discovery error:', error);
@@ -251,8 +249,7 @@ export const getPersonProfile = async (req: AuthRequest, res: Response) => {
       [person.rows[0].id, viewerId, limit ?? null],
     ) : { rows: [] };
 
-    const { matchedPeople } = await buildRecommendationProfile(viewerId || undefined);
-    person.rows[0].shared_film_title = matchedPeople.find(p => p.id === Number(person.rows[0].id))?.sharedFilmTitle ?? null;
+    person.rows[0].shared_film_title = (await sharedWith(viewerId)).find(p => p.id === Number(person.rows[0].id))?.sharedFilmTitle ?? null;
     res.json({ person: person.rows[0], entries: pageRows(entries.rows, limit), nextOffset: nextOffset(entries.rows, limit, offset), followers: followers.rows, following: following.rows });
   } catch (error) {
     if (error instanceof z.ZodError) return res.status(400).json({ error: 'Invalid member name' });
@@ -426,6 +423,7 @@ export const followPerson = async (req: AuthRequest, res: Response) => {
   try {
     const personId = z.coerce.number().int().positive().parse(req.params.personId);
     if (personId === req.user.id) return res.status(400).json({ error: 'You cannot follow yourself' });
+    if (await overLimit('follows', req.user.id)) { res.setHeader('Retry-After', '600'); return res.status(429).json({ error: 'That is a lot of follows at once. Try again in a few minutes.' }); }
     const exists = await pool.query(`SELECT 1 FROM users u WHERE u.id = $1 AND ${visiblePerson('$2', 'u.id')}`, [personId, req.user.id]);
     if (!exists.rowCount) return res.status(404).json({ error: 'Person not found' });
     const added = await pool.query('INSERT INTO follows (follower_id, followed_id) VALUES ($1, $2) ON CONFLICT DO NOTHING RETURNING followed_id', [req.user.id, personId]);

@@ -161,6 +161,9 @@ class HostedDatabase implements DatabaseClient {
       query_timeout: 12000,
       keepAlive: true,
       application_name: 'moodie-api',
+      // CURRENT_TIMESTAMP is written into columns that carry no zone, so the session must be in UTC
+      // whatever the server's own default is.
+      options: '-c timezone=UTC',
     });
     // An idle connection can disappear during maintenance. pg removes it and
     // reconnects on demand; handling this event prevents an uncaught exception.

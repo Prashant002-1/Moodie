@@ -1,6 +1,10 @@
 import path from 'path';
 import dotenv from 'dotenv';
 
+// Every time in the database is UTC, and most columns do not carry a zone. Reading them back correctly depends
+// on this process being in UTC too, so it is set here and not left to the machine it runs on.
+process.env.TZ = 'UTC';
+
 export const projectRoot = process.env.VERCEL
   ? process.cwd()
   : path.resolve(__dirname, '../../..');

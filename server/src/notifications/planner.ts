@@ -10,7 +10,7 @@
  * fourteen and thirty days, and after that Moodie stops until they return on their own.
  */
 import pool from '../config/database';
-import { filmsFor } from '../discovery/service';
+import { filmsFor, mostWritten } from '../discovery/service';
 import { visiblePerson, visibleResponse } from '../services/communitySafety';
 import { memoryFor } from '../services/daily';
 import { localDay, localHour, notify } from './center';
@@ -79,10 +79,9 @@ async function memory(userId: number, day: string): Promise<Candidate | null> {
   const found = await memoryFor(userId, day);
   return found ? { kind: 'memory', key: `memory:${found.entry.id}:${day}`, entryId: found.entry.id, movieId: found.entry.movie_id, data: { years: found.years, months: found.months } } : null;
 }
-async function start(userId: number): Promise<Candidate | null> {
-  const films = (await pool.query(`SELECT m.title FROM movies m JOIN diary_entries de ON de.movie_id = m.id AND de.visibility = 'public' AND de.user_id <> $1 AND ${visibleResponse('$1')}
-    GROUP BY m.id ORDER BY COUNT(DISTINCT de.user_id) DESC, m.id LIMIT 3`, [userId])).rows;
-  return { kind: 'start', key: 'start', data: { titles: films.map(row => row.title) } };
+async function start(): Promise<Candidate | null> {
+  // Only films people here have actually written about; someone with an empty diary has dealt with none of them.
+  return { kind: 'start', key: 'start', data: { titles: (await mostWritten()).slice(0, 3).map(film => film.title) } };
 }
 
 /**
@@ -123,7 +122,7 @@ export async function planFor(person: Person, now: Date, force = false): Promise
     await consider('return', () => waiting(person.id), () => circleResponse(person.id, since, false), () => questionAnswers(person.id, day), () => path(person.id));
   } else if (stage === 'new') {
     // A day after joining with nothing in the diary: where to start. Said once.
-    if (idleDays * 24 >= 20) await consider('return', () => start(person.id));
+    if (idleDays * 24 >= 20) await consider('return', () => start());
   } else {
     await consider('circle', () => questionAnswers(person.id, day), () => circleResponse(person.id, new Date(now.getTime() - DAY), true));
     await consider('for_you', () => memory(person.id, day));
