@@ -5,6 +5,7 @@ import { authenticateToken, AuthRequest } from '../middleware/auth';
 import { visiblePerson, visibleResponse } from '../services/communitySafety';
 import { ensureMovie } from '../services/movieCacheService';
 import { queueEmail } from '../notifications/outbox';
+import { notify, retract } from '../notifications/center';
 import { enjoymentSchema, highlightsSchema, linkSuggestion, loadSuggestion, loadSuggestions, requireSuggestion, SuggestionError, summarizeSuggestions } from '../services/suggestionService';
 
 const router = express.Router();
@@ -78,6 +79,7 @@ router.post('/', handle(async (req, res, user) => {
     } else if (result.rows[0]) {
       // The recipient hears about a film someone chose for them, once. Keeping a film through a public response emails no one.
       await queueEmail(client, 'recommendation', existing.id);
+      await notify(client, { userId: recipient, kind: 'recommendation', actorId: sender, suggestionId: existing.id, movieId: movie, key: `recommendation:${existing.id}` });
     }
     return existing.id;
   });
@@ -139,13 +141,19 @@ router.put('/:id/reply', handle(async (req, res, user) => {
     await client.query('UPDATE film_suggestions SET shared_at=COALESCE(shared_at,CURRENT_TIMESTAMP) WHERE id=$1', [id]);
     // The person who recommended the film hears how it landed, once: editing the reply does not email them again.
     await queueEmail(client, 'reply', id);
+    await notify(client, { userId: suggestion.sender_id, kind: 'reply', actorId: user, suggestionId: id, movieId: suggestion.movie_id, key: `reply:${id}` });
   });
   res.json({ suggestion: await loadSuggestion(user,id) });
 }));
 
 router.delete('/:id/reply', handle(async (req, res, user) => {
   const id = idSchema.parse(req.params.id);
-  await pool.transaction(async client => { await requireSuggestion(client,id,user,true); await client.query('DELETE FROM suggestion_replies WHERE suggestion_id=$1', [id]); });
+  await pool.transaction(async client => {
+    const suggestion = await requireSuggestion(client,id,user,true);
+    await client.query('DELETE FROM suggestion_replies WHERE suggestion_id=$1', [id]);
+    // A reply that was taken back is no longer something to tell its reader about.
+    await retract(client, suggestion.sender_id, `reply:${id}`);
+  });
   res.status(204).send();
 }));
 
@@ -173,6 +181,9 @@ router.post('/:id/messages', handle(async (req, res, user) => {
       return;
     }
     await client.query('INSERT INTO suggestion_messages(suggestion_id,user_id,client_request_id,body,contains_spoilers) VALUES($1,$2,$3,$4,$5)', [id,user,data.clientRequestId,data.body,data.containsSpoilers]);
+    // The other person in the conversation hears about it. Several messages in a row are one notification.
+    await notify(client, { userId: Number(suggestion.sender_id) === user ? suggestion.recipient_id : suggestion.sender_id, kind: 'message', actorId: user,
+      suggestionId: id, movieId: suggestion.movie_id, key: `message:${id}:${user}`, again: 'fresh' });
   });
   res.status(201).json({ sent: true });
 }));

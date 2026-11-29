@@ -2,8 +2,8 @@
   "openapi": "3.1.1",
   "info": {
     "title": "Moodie today",
-    "version": "1.0.0",
-    "description": "What there is to come back for: the daily question, what is waiting, what is new, a memory, and notifications on a phone. Nothing here counts days or keeps a streak."
+    "version": "1.1.0",
+    "description": "What there is to come back for: the daily question, what is waiting, what is new, a memory, and notifications, in a list and on a phone. Nothing here counts days or keeps a streak."
   },
   "servers": [
     {
@@ -242,6 +242,10 @@
                       "sandbox",
                       "production"
                     ]
+                  },
+                  "timezone": {
+                    "type": "string",
+                    "description": "IANA name of the phone's timezone."
                   }
                 }
               }
@@ -278,6 +282,223 @@
         "responses": {
           "204": {
             "description": "Forgotten"
+          },
+          "401": {
+            "description": "Authentication required"
+          }
+        }
+      }
+    },
+    "/api/notifications": {
+      "get": {
+        "operationId": "listNotifications",
+        "summary": "What the person has been told, newest first",
+        "description": "A notification whose person is blocked or whose response is no longer public is left out.",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 60,
+              "default": 30
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The list",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required"
+          }
+        }
+      }
+    },
+    "/api/notifications/read": {
+      "post": {
+        "operationId": "markNotificationsRead",
+        "summary": "Mark some or all as read",
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer"
+                    },
+                    "maxItems": 200,
+                    "description": "Omit to mark everything."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "What is still unread",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Unread"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required"
+          }
+        }
+      }
+    },
+    "/api/notifications/{id}/opened": {
+      "post": {
+        "operationId": "markNotificationOpened",
+        "summary": "The person came in through this notification",
+        "description": "Also marks it read. Whether notifications are opened decides how often Moodie sends that category.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What is still unread",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Unread"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not this person's notification"
+          },
+          "401": {
+            "description": "Authentication required"
+          }
+        }
+      }
+    },
+    "/api/notifications/preferences": {
+      "get": {
+        "operationId": "getNotificationPreferences",
+        "summary": "What may be sent to the phone, and when",
+        "responses": {
+          "200": {
+            "description": "Preferences",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationPreferences"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "setNotificationPreferences",
+        "summary": "Switch a category, set quiet hours, say where you are",
+        "description": "Switching a category off keeps it in the list and off the phone.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "categories": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "direct": {
+                        "type": "boolean"
+                      },
+                      "reactions": {
+                        "type": "boolean"
+                      },
+                      "circle": {
+                        "type": "boolean"
+                      },
+                      "for_you": {
+                        "type": "boolean"
+                      },
+                      "return": {
+                        "type": "boolean"
+                      }
+                    }
+                  },
+                  "quiet": {
+                    "type": "object",
+                    "required": [
+                      "start",
+                      "end"
+                    ],
+                    "properties": {
+                      "start": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 23
+                      },
+                      "end": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 23
+                      }
+                    },
+                    "description": "Hours of the person's own day in which nothing is sent to the phone. Equal values mean no quiet hours."
+                  },
+                  "timezone": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Preferences",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationPreferences"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
           },
           "401": {
             "description": "Authentication required"
@@ -634,7 +855,8 @@
           "memory",
           "film",
           "diary",
-          "connected"
+          "connected",
+          "notifications"
         ],
         "properties": {
           "day": {
@@ -708,6 +930,9 @@
           },
           "connected": {
             "type": "boolean"
+          },
+          "notifications": {
+            "$ref": "#/components/schemas/Unread"
           }
         }
       },
@@ -730,6 +955,278 @@
           },
           "unseenResponses": {
             "type": "integer"
+          }
+        }
+      },
+      "NotificationLink": {
+        "description": "Where the notification leads. A client opens the matching screen.",
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "kind",
+              "id"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "suggestion",
+                  "response",
+                  "film"
+                ]
+              },
+              "id": {
+                "type": "integer"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "kind",
+              "username"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "member"
+                ]
+              },
+              "username": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "kind",
+              "day"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "daily"
+                ]
+              },
+              "day": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "suggestions",
+                  "starter",
+                  "home"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "Notification": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "category",
+          "title",
+          "body",
+          "link",
+          "count",
+          "read",
+          "created_at",
+          "actor",
+          "film"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "recommendation",
+              "reply",
+              "message",
+              "reminder",
+              "follow",
+              "like",
+              "comment",
+              "circle_response",
+              "question_answers",
+              "path",
+              "memory",
+              "waiting",
+              "start"
+            ]
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "direct",
+              "reactions",
+              "circle",
+              "for_you",
+              "return"
+            ],
+            "description": "direct: addressed to you by a person, or a reminder you set. reactions: follows, likes, comments. circle: what people you follow did. for_you: a film through a person, a memory. return: sent after days away."
+          },
+          "title": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string",
+            "description": "Read from the source each time, so it is never older than what it describes."
+          },
+          "link": {
+            "$ref": "#/components/schemas/NotificationLink"
+          },
+          "count": {
+            "type": "integer",
+            "description": "How many things this one notification stands for."
+          },
+          "read": {
+            "type": "boolean"
+          },
+          "created_at": {
+            "type": "string",
+            "description": "When it last became new."
+          },
+          "actor": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "film": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Film"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "NotificationList": {
+        "type": "object",
+        "required": [
+          "notifications",
+          "next",
+          "unread"
+        ],
+        "properties": {
+          "notifications": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Notification"
+            }
+          },
+          "next": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Pass as `before` for the next page."
+          },
+          "unread": {
+            "type": "integer"
+          }
+        }
+      },
+      "Unread": {
+        "type": "object",
+        "required": [
+          "unread"
+        ],
+        "properties": {
+          "unread": {
+            "type": "integer"
+          }
+        }
+      },
+      "NotificationPreferences": {
+        "type": "object",
+        "required": [
+          "push",
+          "categories",
+          "quiet",
+          "timezone"
+        ],
+        "properties": {
+          "push": {
+            "type": "boolean",
+            "description": "The account-wide switch (PATCH /api/auth/me)."
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "key",
+                "push"
+              ],
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "enum": [
+                    "direct",
+                    "reactions",
+                    "circle",
+                    "for_you",
+                    "return"
+                  ]
+                },
+                "push": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "quiet": {
+            "type": "object",
+            "required": [
+              "start",
+              "end"
+            ],
+            "properties": {
+              "start": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 23
+              },
+              "end": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 23
+              }
+            },
+            "description": "Hours of the person's own day in which nothing is sent to the phone. Equal values mean no quiet hours."
+          },
+          "timezone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "IANA name. Until it is known, nothing is held for the night and nothing is planned."
           }
         }
       }

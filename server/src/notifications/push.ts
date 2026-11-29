@@ -1,20 +1,32 @@
 /**
  * Notifications on a person's phone, behind a port like email.
  *
- * Only the three moments that already have an email are pushed: someone sent
- * you a film, a reminder you set came due, someone told you how your pick
- * landed. Each comes from a person or from the person themselves; Moodie never
- * pushes a promotion or a nudge of its own. The same outbox row is used, read
- * again at delivery, so a block or a retracted reply stops it.
+ * What is sent comes from the notifications table (see center.ts), and whether and when it is sent is the
+ * policy's decision (policy.ts): a category switched off, the person being in the app, a daily cap, something
+ * they keep ignoring, or quiet hours each stop or delay it. Every notification is made of something real:
+ * a person, a film, or something the person asked for.
  */
 import { createPrivateKey, sign } from 'crypto';
 import http2 from 'http2';
 import pool from '../config/database';
-import type { EmailKind } from './emails';
+import { rendered, unread } from './center';
 import { NO_LONGER_APPLIES } from './mailer';
-import { emailSource } from './outbox';
+import { situationFor } from './planner';
+import { Category, Kind, decide } from './policy';
 
-export type PushMessage = { token: string; environment: 'sandbox' | 'production'; title: string; body: string; thread: string; data: Record<string, string | number> };
+export type PushMessage = {
+  token: string; environment: 'sandbox' | 'production'; title: string; body: string;
+  /** Notifications about the same thing share a thread, so the phone groups them and a newer one replaces an older. */
+  thread: string;
+  /** Carried to the app untouched: which notification this is and where it leads. */
+  data: Record<string, unknown>;
+  /** The number on the app's icon: how much is unread. */
+  badge?: number;
+  /** active lights the screen. passive goes to the list quietly. */
+  interruption?: 'active' | 'passive';
+  /** 0 to 1. The system uses it to order a summary. */
+  relevance?: number;
+};
 export type PushResult = { status: 'sent' } | { status: 'skipped'; reason: string } | { status: 'gone' };
 export interface Pusher {
   /** `gone` means the device no longer accepts notifications and should be forgotten. Throw when the provider failed. */
@@ -24,18 +36,6 @@ export interface Pusher {
 export const NO_PUSH_PROVIDER = 'no push provider connected';
 export const NO_DEVICE = 'no device';
 export const unconnectedPusher: Pusher = { send: async () => ({ status: 'skipped', reason: NO_PUSH_PROVIDER }) };
-
-const enjoyed: Record<string, string> = { loved: 'Loved it', liked: 'Liked it', mixed: 'Mixed', not_for_me: 'Not for me' };
-const clip = (text: string, length = 140) => { const flat = text.replace(/\s+/g, ' ').trim(); return flat.length > length ? `${flat.slice(0, length - 1).trimEnd()}…` : flat; };
-
-/** What the notification says. The person and the film always lead; a reply marked as a spoiler keeps its words back. */
-export function pushText(kind: EmailKind, data: { from: string; title: string; words?: string | null; enjoyment?: string | null; containsSpoilers?: boolean }) {
-  const words = data.words ? clip(data.words) : '';
-  if (kind === 'recommendation') return { title: `${data.from} thought of you`, body: words ? `${data.title}. ${words}` : data.title };
-  if (kind === 'reminder') return { title: `You asked to be reminded: ${data.title}`, body: words ? `From ${data.from}. ${words}` : `From ${data.from}.` };
-  const verdict = data.enjoyment ? enjoyed[data.enjoyment] ?? '' : '';
-  return { title: `${data.from} told you how ${data.title} landed`, body: [verdict, data.containsSpoilers ? '' : words].filter(Boolean).join('. ') || 'Open to read their reply.' };
-}
 
 export interface ApnsConfig { key: string; keyId: string; teamId: string; bundleId: string; origins?: { sandbox: string; production: string } }
 
@@ -64,10 +64,15 @@ export function apnsPusher(config: ApnsConfig): Pusher {
   };
   return {
     send: message => new Promise<PushResult>((resolve, reject) => {
-      const payload = JSON.stringify({ aps: { alert: { title: message.title, body: message.body }, sound: 'default', 'thread-id': message.thread }, ...message.data });
+      const quiet = message.interruption === 'passive';
+      const payload = JSON.stringify({ aps: { alert: { title: message.title, body: message.body }, ...(quiet ? {} : { sound: 'default' }), 'thread-id': message.thread,
+        ...(message.badge === undefined ? {} : { badge: message.badge }), 'interruption-level': message.interruption ?? 'active',
+        ...(message.relevance === undefined ? {} : { 'relevance-score': message.relevance }) }, moodie: message.data });
       const request = session(origins[message.environment]).request({
         ':method': 'POST', ':path': `/3/device/${message.token}`, authorization: `bearer ${bearer()}`,
-        'apns-topic': config.bundleId, 'apns-push-type': 'alert', 'apns-priority': '10', 'apns-collapse-id': message.thread, 'content-type': 'application/json',
+        // A quiet notification is sent at the lower priority, which lets the phone deliver it when it is awake anyway.
+        'apns-topic': config.bundleId, 'apns-push-type': 'alert', 'apns-priority': quiet ? '5' : '10', 'apns-collapse-id': message.thread,
+        'apns-expiration': String(Math.floor(Date.now() / 1000) + 86_400), 'content-type': 'application/json',
       });
       let status = 0, text = '';
       request.setTimeout(15_000, () => request.close(http2.constants.NGHTTP2_CANCEL));
@@ -93,34 +98,46 @@ export function configuredPusher(source: NodeJS.ProcessEnv = process.env): Pushe
 }
 
 /**
- * Hand pending rows to the pusher, oldest first, one notification per device. Mirrors email delivery:
- * rows are claimed for ten minutes, read again, and skipped when they no longer apply.
+ * Send what is due to people's phones, oldest first. Each notification is read again and put to the policy:
+ * it is sent, held until quiet hours end, or skipped with the reason recorded. A row is claimed for ten minutes
+ * first, so two runs at once never send the same thing twice.
  */
-export async function deliverPendingPushes(pusher: Pusher = unconnectedPusher, limit = 100) {
-  const claimed = await pool.query(`UPDATE notification_outbox SET push_claimed_at = CURRENT_TIMESTAMP
-    WHERE id IN (SELECT id FROM notification_outbox WHERE push_status = 'pending'
+export async function deliverNotifications(pusher: Pusher = unconnectedPusher, now = new Date(), limit = 200) {
+  const claimed = await pool.query(`UPDATE notifications SET push_claimed_at = CURRENT_TIMESTAMP
+    WHERE id IN (SELECT id FROM notifications WHERE push_state IN ('pending', 'held') AND (push_after IS NULL OR push_after <= $2)
       AND (push_claimed_at IS NULL OR push_claimed_at < CURRENT_TIMESTAMP - INTERVAL '10 minutes') ORDER BY id LIMIT $1 FOR UPDATE SKIP LOCKED)
-    RETURNING id, kind, suggestion_id`, [limit]);
-  const counts = { sent: 0, skipped: 0, failed: 0 };
+    RETURNING id, user_id, kind, category, read_at`, [limit, now]);
+  const counts = { sent: 0, held: 0, skipped: 0, failed: 0 };
   for (const row of [...claimed.rows].sort((a, b) => Number(a.id) - Number(b.id))) {
-    let status: keyof typeof counts = 'skipped', reason: string | null = null;
+    let state: keyof typeof counts = 'skipped', reason: string | null = null, after: Date | null = null;
     try {
-      const live = (await pool.query(`SELECT x.recipient_id, x.data FROM (${emailSource(row.kind, 'push')} AND s.id = $1) x`, [row.suggestion_id])).rows[0];
-      if (!live) reason = NO_LONGER_APPLIES;
+      const userId = Number(row.user_id);
+      const user = (await pool.query('SELECT push_notifications FROM users WHERE id = $1', [userId])).rows[0];
+      const devices = await pool.query<{ token: string; environment: 'sandbox' | 'production' }>('SELECT token, environment FROM push_devices WHERE user_id = $1 ORDER BY seen_at DESC LIMIT 10', [userId]);
+      const said = await rendered(Number(row.id));
+      if (!said) reason = NO_LONGER_APPLIES;
+      else if (row.read_at) reason = 'already read';
+      else if (!user?.push_notifications) reason = 'notifications off';
+      else if (!devices.rowCount) reason = NO_DEVICE;
       else {
-        const devices = await pool.query<{ token: string; environment: 'sandbox' | 'production' }>('SELECT token, environment FROM push_devices WHERE user_id = $1 ORDER BY seen_at DESC LIMIT 10', [live.recipient_id]);
-        if (!devices.rowCount) reason = NO_DEVICE;
-        for (const device of devices.rows) {
-          const result = await pusher.send({ ...device, ...pushText(row.kind, live.data), thread: `suggestion-${row.suggestion_id}`, data: { kind: row.kind, suggestionId: Number(row.suggestion_id) } });
-          if (result.status === 'sent') status = 'sent';
-          else if (result.status === 'gone') { await pool.query('DELETE FROM push_devices WHERE token = $1', [device.token]); reason ??= NO_DEVICE; }
-          else reason ??= result.reason;
+        const decision = decide(row.kind as Kind, row.category as Category, await situationFor(userId, now));
+        if (decision.action === 'skip') reason = decision.reason;
+        else if (decision.action === 'hold') { state = 'held'; reason = decision.reason; after = new Date(decision.until); }
+        else {
+          const badge = await unread(userId);
+          for (const device of devices.rows) {
+            const result = await pusher.send({ ...device, title: said.title, body: said.body, thread: `moodie-${row.id}`, badge,
+              interruption: decision.interruption, relevance: decision.relevance, data: { id: Number(row.id), kind: row.kind, link: said.link } });
+            if (result.status === 'sent') state = 'sent';
+            else if (result.status === 'gone') { await pool.query('DELETE FROM push_devices WHERE token = $1', [device.token]); reason ??= NO_DEVICE; }
+            else reason ??= result.reason;
+          }
         }
       }
-    } catch (error) { status = 'failed'; reason = String((error as Error)?.message ?? error).slice(0, 500); }
-    await pool.query(`UPDATE notification_outbox SET push_status = $2::text, push_error = $3, push_claimed_at = NULL,
-      push_sent_at = CASE WHEN $2::text = 'sent' THEN CURRENT_TIMESTAMP ELSE NULL END WHERE id = $1`, [row.id, status, status === 'sent' ? null : reason]);
-    counts[status]++;
+    } catch (error) { state = 'failed'; reason = String((error as Error)?.message ?? error).slice(0, 500); }
+    await pool.query(`UPDATE notifications SET push_state = $2::text, push_reason = $3, push_after = $4, push_claimed_at = NULL,
+      push_sent_at = CASE WHEN $2::text = 'sent' THEN $5::timestamp ELSE push_sent_at END WHERE id = $1`, [row.id, state, state === 'sent' ? null : reason, after, now]);
+    counts[state]++;
   }
   return counts;
 }

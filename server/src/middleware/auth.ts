@@ -1,6 +1,8 @@
 import { Request, Response, NextFunction } from 'express';
 import pool from '../config/database';
 import { clearSessionCookie, hashToken, readSessionToken } from '../services/sessionService';
+import { localHour } from '../notifications/center';
+import { noteHour } from '../notifications/policy';
 
 export interface AuthRequest extends Request {
   user?: { id: number; email: string; username: string; bio: string; ai_mode: 'on' | 'off' | null; email_notifications: boolean; push_notifications: boolean };
@@ -14,14 +16,28 @@ const authenticate = (required: boolean) => async (req: AuthRequest, res: Respon
   }
   try {
     const result = await pool.query(
-      `SELECT u.id, u.email, u.username, u.bio, u.ai_mode, u.email_notifications, u.push_notifications FROM sessions s JOIN users u ON u.id = s.user_id
+      `SELECT u.id, u.email, u.username, u.bio, u.ai_mode, u.email_notifications, u.push_notifications, u.timezone, u.active_hours,
+         (u.last_active_at IS NULL OR u.last_active_at < CURRENT_TIMESTAMP - INTERVAL '5 minutes') AS stale,
+         (u.last_active_at IS NULL OR u.last_active_at < CURRENT_TIMESTAMP - INTERVAL '30 minutes') AS arriving
+       FROM sessions s JOIN users u ON u.id = s.user_id
        WHERE s.token_hash = $1 AND s.expires_at > CURRENT_TIMESTAMP`, [hashToken(token)],
     );
     if (!result.rowCount) {
       clearSessionCookie(res);
       return res.status(401).json({ error: 'Your session has expired. Sign in again.' });
     }
-    req.user = result.rows[0];
+    const { timezone, active_hours, stale, arriving, ...user } = result.rows[0];
+    req.user = user;
+    // When they were last here, noted at most every five minutes. Each time they arrive after half an hour away,
+    // the hour of their own day is counted, which is how Moodie learns when they usually open it.
+    // Not awaited: a request never waits on it or fails because of it.
+    if (stale) {
+      const hour = arriving ? localHour(timezone, new Date()) : null;
+      const noted = hour === null ? null : noteHour(active_hours, hour);
+      void (noted
+        ? pool.query('UPDATE users SET last_active_at = CURRENT_TIMESTAMP, active_hours = $2::smallint[], usual_hour = $3 WHERE id = $1', [user.id, noted.hours, noted.usual])
+        : pool.query('UPDATE users SET last_active_at = CURRENT_TIMESTAMP WHERE id = $1', [user.id])).catch(() => undefined);
+    }
     if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && !req.originalUrl.startsWith('/api/auth/')) {
       const restricted = await pool.query("SELECT 1 FROM moderation_actions WHERE target_kind = 'person' AND target_id = $1", [req.user!.id]);
       if (restricted.rowCount) return res.status(403).json({ error: 'This account is restricted. You can still manage or delete your account.' });

@@ -4,6 +4,8 @@ import pool from '../config/database';
 import { activitySeen } from '../controllers/discoveryController';
 import { filmsFor } from '../discovery/service';
 import { AuthRequest, authenticateToken } from '../middleware/auth';
+import { inbox, markOpened, markRead, preferencesFor, setPreferences, unread, validTimezone } from '../notifications/center';
+import { categories } from '../notifications/policy';
 import { DailyError, answerDaily, clearDaily, dailyFor, dayBefore, defaultDay, memoryFor } from '../services/daily';
 import { enjoymentSchema, summarizeSuggestions } from '../services/suggestionService';
 
@@ -38,12 +40,13 @@ router.delete('/daily/answer', authenticateToken, handle(async (req, res, user) 
 
 router.get('/today', authenticateToken, handle(async (req, res, user) => {
   const day = dayOf(req.query.day);
-  const [daily, waiting, activity, memory, paths] = await Promise.all([dailyFor(user, day), summarizeSuggestions(user), activitySeen(user), memoryFor(user, day), filmsFor(user, 1, 0)]);
+  const [daily, waiting, activity, memory, paths, unreadCount] = await Promise.all([dailyFor(user, day), summarizeSuggestions(user), activitySeen(user), memoryFor(user, day), filmsFor(user, 1, 0), unread(user)]);
   res.json({
     day,
     question: { id: daily.question.id, prompt: daily.question.prompt, answered: Boolean(daily.mine), mine: daily.mine, friends: daily.answered.following, total: daily.answered.total },
     waiting: { to_watch: waiting.received_new, reminders_due: waiting.reminders_due, to_reply: waiting.received_to_reply },
     activity: { unseen: activity.unseen, new_responses: activity.unseenResponses, seen_at: activity.seenAt },
+    notifications: { unread: unreadCount },
     memory,
     film: paths.films[0] ?? null,
     diary: paths.diary,
@@ -51,10 +54,37 @@ router.get('/today', authenticateToken, handle(async (req, res, user) => {
   });
 }));
 
+// The person's notifications: the list, what is unread, and what they have switched off.
+const timezone = z.string().min(1).max(64).refine(validTimezone, 'Unknown timezone');
+router.get('/notifications', authenticateToken, handle(async (req, res, user) => {
+  const query = z.object({ limit: z.coerce.number().int().min(1).max(60).default(30), before: z.coerce.number().int().positive().optional() }).parse(req.query);
+  res.json(await inbox(user, query.limit, query.before));
+}));
+router.post('/notifications/read', authenticateToken, handle(async (req, res, user) => {
+  const body = z.object({ ids: z.array(z.number().int().positive()).min(1).max(200).optional() }).parse(req.body ?? {});
+  res.json({ unread: await markRead(user, body.ids) });
+}));
+router.post('/notifications/:id/opened', authenticateToken, handle(async (req, res, user) => {
+  const kind = await markOpened(user, z.coerce.number().int().positive().parse(req.params.id));
+  if (!kind) return res.status(404).json({ error: 'Notification not found' });
+  res.json({ unread: await unread(user) });
+}));
+router.get('/notifications/preferences', authenticateToken, handle(async (_req, res, user) => {
+  res.json(await preferencesFor(user));
+}));
+router.patch('/notifications/preferences', authenticateToken, handle(async (req, res, user) => {
+  const hour = z.number().int().min(0).max(23);
+  const body = z.object({ categories: z.record(z.enum(categories as [string, ...string[]]), z.boolean()).optional(),
+    quiet: z.object({ start: hour, end: hour }).optional(), timezone: timezone.optional() }).strict().parse(req.body);
+  res.json(await setPreferences(user, body));
+}));
+
 // A phone that wants notifications. A token moves to whoever signed in on that phone last.
 const tokenSchema = z.string().regex(/^[0-9a-f]{64,200}$/);
 router.put('/devices', authenticateToken, handle(async (req, res, user) => {
-  const body = z.object({ token: tokenSchema, environment: z.enum(['sandbox', 'production']) }).parse(req.body);
+  const body = z.object({ token: tokenSchema, environment: z.enum(['sandbox', 'production']), timezone: timezone.optional() }).parse(req.body);
+  // The phone knows where the person is; that is what keeps a notification out of their night.
+  if (body.timezone) await pool.query('UPDATE users SET timezone = $2 WHERE id = $1', [user, body.timezone]);
   await pool.query(`INSERT INTO push_devices(token, user_id, environment) VALUES ($1, $2, $3)
     ON CONFLICT (token) DO UPDATE SET user_id = EXCLUDED.user_id, environment = EXCLUDED.environment, seen_at = CURRENT_TIMESTAMP`, [body.token, user, body.environment]);
   res.status(204).end();

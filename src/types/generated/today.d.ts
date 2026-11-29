@@ -116,6 +116,84 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the person has been told, newest first
+         * @description A notification whose person is blocked or whose response is no longer public is left out.
+         */
+        get: operations["listNotifications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notifications/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark some or all as read */
+        post: operations["markNotificationsRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notifications/{id}/opened": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The person came in through this notification
+         * @description Also marks it read. Whether notifications are opened decides how often Moodie sends that category.
+         */
+        post: operations["markNotificationOpened"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notifications/preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What may be sent to the phone, and when */
+        get: operations["getNotificationPreferences"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Switch a category, set quiet hours, say where you are
+         * @description Switching a category off keeps it in the list and off the phone.
+         */
+        patch: operations["setNotificationPreferences"];
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -216,11 +294,75 @@ export interface components {
             film: Record<string, never> | null;
             diary: number;
             connected: boolean;
+            notifications: components["schemas"]["Unread"];
         };
         ActivitySeen: {
             seenAt: string | null;
             unseen: number;
             unseenResponses: number;
+        };
+        /** @description Where the notification leads. A client opens the matching screen. */
+        NotificationLink: {
+            /** @enum {string} */
+            kind: "suggestion" | "response" | "film";
+            id: number;
+        } | {
+            /** @enum {string} */
+            kind: "member";
+            username: string;
+        } | {
+            /** @enum {string} */
+            kind: "daily";
+            day: string;
+        } | {
+            /** @enum {string} */
+            kind: "suggestions" | "starter" | "home";
+        };
+        Notification: {
+            id: number;
+            /** @enum {string} */
+            kind: "recommendation" | "reply" | "message" | "reminder" | "follow" | "like" | "comment" | "circle_response" | "question_answers" | "path" | "memory" | "waiting" | "start";
+            /**
+             * @description direct: addressed to you by a person, or a reminder you set. reactions: follows, likes, comments. circle: what people you follow did. for_you: a film through a person, a memory. return: sent after days away.
+             * @enum {string}
+             */
+            category: "direct" | "reactions" | "circle" | "for_you" | "return";
+            title: string;
+            /** @description Read from the source each time, so it is never older than what it describes. */
+            body: string;
+            link: components["schemas"]["NotificationLink"];
+            /** @description How many things this one notification stands for. */
+            count: number;
+            read: boolean;
+            /** @description When it last became new. */
+            created_at: string;
+            actor: components["schemas"]["PersonRef"] | null;
+            film: components["schemas"]["Film"] | null;
+        };
+        NotificationList: {
+            notifications: components["schemas"]["Notification"][];
+            /** @description Pass as `before` for the next page. */
+            next: number | null;
+            unread: number;
+        };
+        Unread: {
+            unread: number;
+        };
+        NotificationPreferences: {
+            /** @description The account-wide switch (PATCH /api/auth/me). */
+            push: boolean;
+            categories: {
+                /** @enum {string} */
+                key: "direct" | "reactions" | "circle" | "for_you" | "return";
+                push: boolean;
+            }[];
+            /** @description Hours of the person's own day in which nothing is sent to the phone. Equal values mean no quiet hours. */
+            quiet: {
+                start: number;
+                end: number;
+            };
+            /** @description IANA name. Until it is known, nothing is held for the night and nothing is planned. */
+            timezone: string | null;
         };
     };
     responses: never;
@@ -447,6 +589,8 @@ export interface operations {
                     token: string;
                     /** @enum {string} */
                     environment: "sandbox" | "production";
+                    /** @description IANA name of the phone's timezone. */
+                    timezone?: string;
                 };
             };
         };
@@ -487,6 +631,185 @@ export interface operations {
         responses: {
             /** @description Forgotten */
             204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listNotifications: {
+        parameters: {
+            query?: {
+                limit?: number;
+                before?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The list */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationList"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    markNotificationsRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @description Omit to mark everything. */
+                    ids?: number[];
+                };
+            };
+        };
+        responses: {
+            /** @description What is still unread */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Unread"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    markNotificationOpened: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What is still unread */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Unread"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not this person's notification */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getNotificationPreferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Preferences */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationPreferences"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    setNotificationPreferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    categories?: {
+                        direct?: boolean;
+                        reactions?: boolean;
+                        circle?: boolean;
+                        for_you?: boolean;
+                        return?: boolean;
+                    };
+                    /** @description Hours of the person's own day in which nothing is sent to the phone. Equal values mean no quiet hours. */
+                    quiet?: {
+                        start: number;
+                        end: number;
+                    };
+                    timezone?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Preferences */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationPreferences"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };

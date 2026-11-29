@@ -4,8 +4,7 @@ import { AddressInfo } from 'net';
 import request from 'supertest';
 import app from '../src/app';
 import pool from '../src/config/database';
-import { deliverPending } from '../src/notifications/mailer';
-import { NO_DEVICE, NO_PUSH_PROVIDER, PushMessage, Pusher, apnsPusher, deliverPendingPushes, pushText, unconnectedPusher } from '../src/notifications/push';
+import { apnsPusher } from '../src/notifications/push';
 import { questionFor } from '../src/services/daily';
 
 type Person = { id: number; username: string; cookie: string };
@@ -140,61 +139,14 @@ describe('phones', () => {
     await send('/devices', leaving, { token: token('e5'), environment: 'production' }, 'put');
     await send('/discovery/for-you/11/hidden', leaving, {}, 'put');
     expect((await send('/auth/account', leaving, { password: 'daily-test-password' }, 'delete')).status).toBe(204);
-    for (const table of ['daily_answers', 'push_devices', 'discovery_hidden']) {
+    await send('/discovery/people/' + staying.id + '/follow', leaving);
+    for (const table of ['daily_answers', 'push_devices', 'discovery_hidden', 'notifications', 'notification_preferences']) {
       expect((await pool.query(`SELECT COUNT(*)::int AS n FROM ${table} WHERE user_id = $1`, [leaving.id])).rows[0].n).toBe(0);
     }
+    // The follow they made, and the notification it raised for someone else, go with them.
+    expect((await pool.query('SELECT COUNT(*)::int AS n FROM notifications')).rows[0].n).toBe(0);
     const remaining = await get(`/daily?day=${today}`, staying);
     expect(remaining.body.answers).toEqual([expect.objectContaining({ you: true, people: [] })]);
-  });
-
-  it('pushes a recommendation to the recipient with the person and the film, once, and sends nothing with no provider', async () => {
-    const sender = await register('ananya'), recipient = await register('reader');
-    await follow(recipient, sender);
-    await send('/devices', recipient, { token: token('b2'), environment: 'sandbox' }, 'put');
-    const sent = await send('/suggestions', sender, { origin: 'sent', movieId: 10, recipientId: recipient.id, reason: 'The quiet ending made me think of you.' });
-    expect(sent.status).toBe(201);
-    expect(await deliverPendingPushes(unconnectedPusher)).toEqual({ sent: 0, skipped: 1, failed: 0 });
-    expect((await pool.query('SELECT push_status, push_error FROM notification_outbox')).rows).toEqual([{ push_status: 'skipped', push_error: NO_PUSH_PROVIDER }]);
-    await pool.query("UPDATE notification_outbox SET push_status = 'pending', push_error = NULL");
-    const handed: PushMessage[] = [];
-    const pusher: Pusher = { send: async message => { handed.push(message); return { status: 'sent' }; } };
-    expect(await deliverPendingPushes(pusher)).toEqual({ sent: 1, skipped: 0, failed: 0 });
-    expect(await deliverPendingPushes(pusher)).toEqual({ sent: 0, skipped: 0, failed: 0 });
-    expect(handed).toEqual([{ token: token('b2'), environment: 'sandbox', title: 'ananya thought of you', body: 'First. The quiet ending made me think of you.',
-      thread: `suggestion-${sent.body.suggestion.id}`, data: { kind: 'recommendation', suggestionId: sent.body.suggestion.id } }]);
-    // Email delivery is tracked apart and is untouched by the push.
-    expect((await pool.query('SELECT status, push_status FROM notification_outbox')).rows).toEqual([{ status: 'pending', push_status: 'sent' }]);
-    await deliverPending();
-  });
-
-  it('forgets a device Apple says is gone, respects notifications turned off, and never pushes across a block', async () => {
-    const sender = await register('hiro'), recipient = await register('quiet');
-    await follow(recipient, sender);
-    await send('/devices', recipient, { token: token('c3'), environment: 'production' }, 'put');
-    await send('/suggestions', sender, { origin: 'sent', movieId: 10, recipientId: recipient.id, reason: 'This one.' });
-    expect(await deliverPendingPushes({ send: async () => ({ status: 'gone' }) })).toEqual({ sent: 0, skipped: 1, failed: 0 });
-    expect((await pool.query('SELECT COUNT(*)::int AS n FROM push_devices')).rows[0].n).toBe(0);
-    expect((await pool.query('SELECT push_error FROM notification_outbox')).rows[0].push_error).toBe(NO_DEVICE);
-    // Both channels off and no device: nothing is queued at all.
-    await send('/auth/preferences', recipient, { pushNotifications: false, emailNotifications: false }, 'patch');
-    await send('/devices', recipient, { token: token('d4'), environment: 'production' }, 'put');
-    await send('/suggestions', sender, { origin: 'sent', movieId: 11, recipientId: recipient.id, reason: 'And this.' });
-    expect((await pool.query('SELECT COUNT(*)::int AS n FROM notification_outbox')).rows[0].n).toBe(1);
-    expect((await get('/auth/me', recipient)).body.user).toMatchObject({ push_notifications: false, email_notifications: false });
-    // Turned back on, then blocked before delivery: the row is read again and skipped.
-    await send('/auth/preferences', recipient, { pushNotifications: true }, 'patch');
-    await send('/suggestions', sender, { origin: 'sent', movieId: 12, recipientId: recipient.id, reason: 'Last one.' });
-    await pool.query('INSERT INTO user_blocks(blocker_id,blocked_id) VALUES($1,$2)', [recipient.id, sender.id]);
-    const handed: PushMessage[] = [];
-    await deliverPendingPushes({ send: async message => { handed.push(message); return { status: 'sent' }; } });
-    expect(handed).toEqual([]);
-  });
-
-  it('writes each notification from the person and the film, and keeps a spoiler reply’s words back', () => {
-    expect(pushText('reminder', { from: 'ananya', title: 'Scream', words: 'You said you wanted to laugh.' })).toEqual({ title: 'You asked to be reminded: Scream', body: 'From ananya. You said you wanted to laugh.' });
-    expect(pushText('reply', { from: 'hiro', title: 'Whiplash', words: 'He dies at the end.', enjoyment: 'loved', containsSpoilers: true })).toEqual({ title: 'hiro told you how Whiplash landed', body: 'Loved it' });
-    expect(pushText('reply', { from: 'hiro', title: 'Whiplash', words: 'A win and a loss at once.', enjoyment: 'mixed' }).body).toBe('Mixed. A win and a loss at once.');
-    expect(pushText('recommendation', { from: 'a', title: 'T', words: 'x'.repeat(400) }).body.length).toBeLessThanOrEqual(143);
   });
 
   it('speaks Apple’s protocol: a signed provider token, the app as topic, the device in the path, and gone for a dead token', async () => {
@@ -215,12 +167,20 @@ describe('phones', () => {
     const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
     const pusher = apnsPusher({ key: privateKey.export({ type: 'pkcs8', format: 'pem' }).toString(), keyId: 'KEY123', teamId: 'TEAM456', bundleId: 'app.moodie.test', origins: { sandbox: origin, production: origin } });
     try {
-      const message = { token: 'abc123', environment: 'sandbox' as const, title: 'ananya thought of you', body: 'Scream', thread: 'suggestion-7', data: { kind: 'recommendation', suggestionId: 7 } };
+      const message = { token: 'abc123', environment: 'sandbox' as const, title: 'ananya thought of you', body: 'Scream', thread: 'moodie-7', badge: 2, relevance: 1,
+        data: { id: 7, kind: 'recommendation', link: { kind: 'suggestion', id: 3 } } };
       expect(await pusher.send(message)).toEqual({ status: 'sent' });
       expect(await pusher.send({ ...message, token: 'dead' })).toEqual({ status: 'gone' });
-      const [first] = received;
-      expect(first.headers).toMatchObject({ ':method': 'POST', ':path': '/3/device/abc123', 'apns-topic': 'app.moodie.test', 'apns-push-type': 'alert', 'apns-collapse-id': 'suggestion-7' });
-      expect(JSON.parse(first.body)).toEqual({ aps: { alert: { title: 'ananya thought of you', body: 'Scream' }, sound: 'default', 'thread-id': 'suggestion-7' }, kind: 'recommendation', suggestionId: 7 });
+      // Something Moodie planned on its own goes quietly: no sound, the lower priority.
+      expect(await pusher.send({ ...message, token: 'quiet1', interruption: 'passive', relevance: 0.3 })).toEqual({ status: 'sent' });
+      const [first, , quiet] = received;
+      expect(first.headers).toMatchObject({ ':method': 'POST', ':path': '/3/device/abc123', 'apns-topic': 'app.moodie.test', 'apns-push-type': 'alert', 'apns-collapse-id': 'moodie-7', 'apns-priority': '10' });
+      expect(Number(first.headers['apns-expiration'])).toBeGreaterThan(Date.now() / 1000);
+      expect(JSON.parse(first.body)).toEqual({ aps: { alert: { title: 'ananya thought of you', body: 'Scream' }, sound: 'default', 'thread-id': 'moodie-7', badge: 2, 'interruption-level': 'active', 'relevance-score': 1 },
+        moodie: { id: 7, kind: 'recommendation', link: { kind: 'suggestion', id: 3 } } });
+      expect(quiet.headers['apns-priority']).toBe('5');
+      expect(JSON.parse(quiet.body).aps).toMatchObject({ 'interruption-level': 'passive', 'relevance-score': 0.3 });
+      expect(JSON.parse(quiet.body).aps.sound).toBeUndefined();
       const [head, claims, signature] = String(first.headers.authorization).replace('bearer ', '').split('.');
       expect(JSON.parse(Buffer.from(head, 'base64url').toString())).toEqual({ alg: 'ES256', kid: 'KEY123' });
       expect(JSON.parse(Buffer.from(claims, 'base64url').toString()).iss).toBe('TEAM456');

@@ -5,6 +5,7 @@ import { AuthRequest } from '../middleware/auth';
 import { buildRecommendationProfile } from '../services/recommendationEngine';
 
 import { visiblePerson, visibleResponse, visibleComment } from '../services/communitySafety';
+import { notify, retract } from '../notifications/center';
 
 const commentBodySchema = z.object({ body: z.string().trim().min(1).max(1000) });
 const pageQuerySchema = z.object({ limit: z.coerce.number().int().min(1).max(100).optional(), offset: z.coerce.number().int().min(0).default(0) });
@@ -427,7 +428,13 @@ export const followPerson = async (req: AuthRequest, res: Response) => {
     if (personId === req.user.id) return res.status(400).json({ error: 'You cannot follow yourself' });
     const exists = await pool.query(`SELECT 1 FROM users u WHERE u.id = $1 AND ${visiblePerson('$2', 'u.id')}`, [personId, req.user.id]);
     if (!exists.rowCount) return res.status(404).json({ error: 'Person not found' });
-    await pool.query('INSERT INTO follows (follower_id, followed_id) VALUES ($1, $2) ON CONFLICT DO NOTHING', [req.user.id, personId]);
+    const added = await pool.query('INSERT INTO follows (follower_id, followed_id) VALUES ($1, $2) ON CONFLICT DO NOTHING RETURNING followed_id', [req.user.id, personId]);
+    if (added.rowCount) {
+      // A film both have written about in public says more than "follows you" alone.
+      const shared = await pool.query(`SELECT m.title FROM diary_entries mine JOIN diary_entries theirs ON theirs.movie_id = mine.movie_id AND theirs.user_id = $2 AND theirs.visibility = 'public'
+        JOIN movies m ON m.id = mine.movie_id WHERE mine.user_id = $1 AND mine.visibility = 'public' ORDER BY theirs.created_at DESC LIMIT 1`, [req.user.id, personId]);
+      await notify(pool, { userId: personId, kind: 'follow', actorId: req.user.id, key: `follow:${req.user.id}`, data: shared.rows[0] ? { shared: shared.rows[0].title } : {} });
+    }
     res.status(201).json({ following: true });
   } catch (error) {
     if (error instanceof z.ZodError) return res.status(400).json({ error: 'Invalid person ID' });
@@ -440,6 +447,7 @@ export const unfollowPerson = async (req: AuthRequest, res: Response) => {
   try {
     const personId = z.coerce.number().int().positive().parse(req.params.personId);
     await pool.query('DELETE FROM follows WHERE follower_id = $1 AND followed_id = $2', [req.user.id, personId]);
+    await retract(pool, personId, `follow:${req.user.id}`);
     res.status(204).send();
   } catch (error) {
     if (error instanceof z.ZodError) return res.status(400).json({ error: 'Invalid person ID' });
@@ -451,9 +459,10 @@ export const likeEntry = async (req: AuthRequest, res: Response) => {
   if (!req.user) return res.status(401).json({ error: 'Authentication required' });
   try {
     const entryId = z.coerce.number().int().positive().parse(req.params.entryId);
-    const entry = await pool.query(`SELECT 1 FROM diary_entries de WHERE de.id = $1 AND de.visibility = 'public' AND ${visibleResponse('$2')}`, [entryId, req.user?.id || null]);
+    const entry = await pool.query(`SELECT de.user_id FROM diary_entries de WHERE de.id = $1 AND de.visibility = 'public' AND ${visibleResponse('$2')}`, [entryId, req.user?.id || null]);
     if (!entry.rowCount) return res.status(404).json({ error: 'Entry not found' });
-    await pool.query('INSERT INTO entry_reactions (user_id, entry_id) VALUES ($1, $2) ON CONFLICT DO NOTHING', [req.user.id, entryId]);
+    const added = await pool.query('INSERT INTO entry_reactions (user_id, entry_id) VALUES ($1, $2) ON CONFLICT DO NOTHING RETURNING entry_id', [req.user.id, entryId]);
+    if (added.rowCount) await notify(pool, { userId: Number(entry.rows[0].user_id), kind: 'like', actorId: req.user.id, entryId, key: `like:${entryId}`, again: 'count' });
     res.status(201).json({ liked: true });
   } catch (error) {
     if (error instanceof z.ZodError) return res.status(400).json({ error: 'Invalid entry ID' });
@@ -465,7 +474,14 @@ export const removeLike = async (req: AuthRequest, res: Response) => {
   if (!req.user) return res.status(401).json({ error: 'Authentication required' });
   try {
     const entryId = z.coerce.number().int().positive().parse(req.params.entryId);
-    await pool.query('DELETE FROM entry_reactions WHERE user_id = $1 AND entry_id = $2', [req.user.id, entryId]);
+    const removed = await pool.query(`DELETE FROM entry_reactions er USING diary_entries de WHERE er.user_id = $1 AND er.entry_id = $2 AND de.id = er.entry_id RETURNING de.user_id`, [req.user.id, entryId]);
+    const owner = removed.rowCount ? Number(removed.rows[0].user_id) : null;
+    if (owner && owner !== req.user.id) {
+      await retract(pool, owner, `like:${entryId}`, 'count');
+      // If others still like it, the notification names the most recent of them, not the person who left.
+      await pool.query(`UPDATE notifications SET actor_id = (SELECT er.user_id FROM entry_reactions er WHERE er.entry_id = $2 AND er.user_id <> $1 ORDER BY er.created_at DESC LIMIT 1)
+        WHERE user_id = $1 AND dedupe_key = $3 AND actor_id = $4`, [owner, entryId, `like:${entryId}`, req.user.id]);
+    }
     res.status(204).send();
   } catch (error) {
     if (error instanceof z.ZodError) return res.status(400).json({ error: 'Invalid entry ID' });
@@ -478,7 +494,7 @@ export const getEntryComments = async (req: AuthRequest, res: Response) => {
     const entryId = z.coerce.number().int().positive().parse(req.params.entryId);
     const viewerId = req.user?.id || null;
     const { limit, offset } = pageQuerySchema.parse(req.query);
-    const entry = await pool.query(`SELECT 1 FROM diary_entries de WHERE de.id = $1 AND de.visibility = 'public' AND ${visibleResponse('$2')}`, [entryId, req.user?.id || null]);
+    const entry = await pool.query(`SELECT de.user_id FROM diary_entries de WHERE de.id = $1 AND de.visibility = 'public' AND ${visibleResponse('$2')}`, [entryId, req.user?.id || null]);
     if (!entry.rowCount) return res.status(404).json({ error: 'Response not found' });
     const comments = await pool.query(
       `SELECT ec.id, ec.entry_id, ec.user_id, ec.body, ec.created_at,
@@ -502,7 +518,7 @@ export const addEntryComment = async (req: AuthRequest, res: Response) => {
   try {
     const entryId = z.coerce.number().int().positive().parse(req.params.entryId);
     const { body } = commentBodySchema.parse(req.body);
-    const entry = await pool.query(`SELECT 1 FROM diary_entries de WHERE de.id = $1 AND de.visibility = 'public' AND ${visibleResponse('$2')}`, [entryId, req.user?.id || null]);
+    const entry = await pool.query(`SELECT de.user_id FROM diary_entries de WHERE de.id = $1 AND de.visibility = 'public' AND ${visibleResponse('$2')}`, [entryId, req.user?.id || null]);
     if (!entry.rowCount) return res.status(404).json({ error: 'Response not found' });
     const created = await pool.query(
       `WITH inserted AS (
@@ -514,6 +530,7 @@ export const addEntryComment = async (req: AuthRequest, res: Response) => {
        FROM inserted JOIN users u ON u.id = inserted.user_id`,
       [req.user.id, entryId, body],
     );
+    await notify(pool, { userId: Number(entry.rows[0].user_id), kind: 'comment', actorId: req.user.id, entryId, key: `comment:${entryId}`, again: 'fresh' });
     res.status(201).json({ comment: created.rows[0] });
   } catch (error) {
     if (error instanceof z.ZodError) return res.status(400).json({ error: 'Write a comment between 1 and 1000 characters' });
@@ -525,8 +542,19 @@ export const deleteEntryComment = async (req: AuthRequest, res: Response) => {
   if (!req.user) return res.status(401).json({ error: 'Authentication required' });
   try {
     const commentId = z.coerce.number().int().positive().parse(req.params.commentId);
-    const deleted = await pool.query('DELETE FROM entry_comments WHERE id = $1 AND user_id = $2 RETURNING id', [commentId, req.user.id]);
+    const deleted = await pool.query(`DELETE FROM entry_comments ec USING diary_entries de WHERE ec.id = $1 AND ec.user_id = $2 AND de.id = ec.entry_id
+      RETURNING ec.entry_id, de.user_id AS owner_id`, [commentId, req.user.id]);
     if (!deleted.rowCount) return res.status(404).json({ error: 'Comment not found' });
+    const entryId = Number(deleted.rows[0].entry_id), owner = Number(deleted.rows[0].owner_id);
+    if (owner !== req.user.id) {
+      await retract(pool, owner, `comment:${entryId}`, 'count');
+      await pool.query(`UPDATE notifications n SET actor_id = latest.user_id FROM (SELECT ec.user_id FROM entry_comments ec WHERE ec.entry_id = $2 AND ec.user_id <> $1 ORDER BY ec.id DESC LIMIT 1) latest
+        WHERE n.user_id = $1 AND n.dedupe_key = $3 AND n.actor_id = $4 AND NOT EXISTS (SELECT 1 FROM entry_comments mine WHERE mine.entry_id = $2 AND mine.user_id = $4)`,
+      [owner, entryId, `comment:${entryId}`, req.user.id]);
+      // Nobody else has commented and this person's comments are gone: nothing is left to tell.
+      await pool.query(`DELETE FROM notifications n WHERE n.user_id = $1 AND n.dedupe_key = $2 AND n.actor_id = $3
+        AND NOT EXISTS (SELECT 1 FROM entry_comments ec WHERE ec.entry_id = $4 AND ec.user_id = $3)`, [owner, `comment:${entryId}`, req.user.id, entryId]);
+    }
     res.status(204).send();
   } catch (error) {
     if (error instanceof z.ZodError) return res.status(400).json({ error: 'Invalid comment ID' });
