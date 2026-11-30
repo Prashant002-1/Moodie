@@ -1,0 +1,79 @@
+# Everything that is checked by hand before a commit, checked again on every push.
+# The last job builds the iPhone app on a Mac, which cannot be done where most of this code is written.
+name: CI
+on:
+  push:
+  pull_request:
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+
+jobs:
+  web-and-server:
+    name: Web, server (embedded database), production smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+      - run: npm test
+      - run: npm --workspace server test
+      - run: npm run test:production
+      # A known advisory in a package that ships to people fails the build once it is critical.
+      - run: npm audit --omit=dev --audit-level=critical
+
+  server-postgres:
+    name: Server on PostgreSQL
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_PASSWORD: postgres, POSTGRES_DB: moodie_test_ci }
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      MOODIE_TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/moodie_test_ci
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm --workspace server test -- --runInBand
+
+  iphone-core:
+    name: iPhone core (Linux), live against the server
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: swift --version
+      - run: npm run test:native
+
+  iphone-app:
+    name: iPhone app builds (macOS)
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - run: xcodebuild -version
+      - run: python3 ios/scripts/generate_project.py && git diff --exit-code -- ios/Moodie.xcodeproj
+      - name: Build for the simulator, without signing
+        run: |
+          set -o pipefail
+          xcodebuild -project ios/Moodie.xcodeproj -scheme Moodie -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build 2>&1 \
+            | tee build.log | grep -E "error:|warning: unre|BUILD (SUCCEEDED|FAILED)|\*\* " || true
+          grep -q "BUILD SUCCEEDED" build.log
+      - if: failure()
+        run: grep -E "error:" build.log | sort -u | head -80 || true
