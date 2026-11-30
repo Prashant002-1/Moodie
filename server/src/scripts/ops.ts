@@ -31,7 +31,7 @@ async function call(path: string, body?: unknown) {
     headers: { Authorization: `Bearer ${token}`, 'X-Moodie-Request': '1', ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
   const data = await response.json().catch(() => ({})) as Record<string, any>;
-  if (response.status === 404 && !path.startsWith('/responses/') && !path.startsWith('/people') && !path.startsWith('/reports/') && !path.startsWith('/feedback/') && !path.startsWith('/restore') && !path.startsWith('/jobs/')) {
+  if (response.status === 404 && !path.startsWith('/responses/') && !path.startsWith('/people') && !path.startsWith('/links/') && !path.startsWith('/reports/') && !path.startsWith('/feedback/') && !path.startsWith('/restore') && !path.startsWith('/jobs/')) {
     throw new Error('The server has no operator console. Set OPERATOR_TOKEN (32 characters or more) on the server and restart it.');
   }
   if (!response.ok) throw new Error(data.error || `The server answered ${response.status}.`);
