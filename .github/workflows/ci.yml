@@ -78,3 +78,38 @@ jobs:
           grep -q "BUILD SUCCEEDED" build.log
       - if: failure()
         run: grep -E "error:" build.log | sort -u | head -80 || true
+
+  iphone-ui:
+    name: iPhone app runs its journey on a simulator (macOS)
+    # The only place the app itself is run. It does not block the rest: a simulator on a shared runner is slower
+    # and less steady than a Mac on a desk, so a failure here is read, not assumed.
+    continue-on-error: true
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: Start the disposable API the tests sign in to
+        run: |
+          nohup node --import tsx ios/scripts/start-fixture.ts > fixture.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:3101/api/health > /dev/null && break; sleep 1; done
+          curl -sf http://127.0.0.1:3101/api/health
+      - name: Choose an iPhone simulator that is installed
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k in sorted(d, reverse=True) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone')))")
+          echo "SIMULATOR=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl list devices available | grep "$UDID"
+      - name: Run the journey
+        run: |
+          set -o pipefail
+          xcodebuild -project ios/Moodie.xcodeproj -scheme Moodie -configuration Debug \
+            -destination "platform=iOS Simulator,id=$SIMULATOR" -derivedDataPath build/derived \
+            MOODIE_API_URL=http://127.0.0.1:3101/api -collect-test-diagnostics never test 2>&1 \
+            | tee test.log | grep -E "error:|Test Case|XCTAssert|failed|passed|TEST (SUCCEEDED|FAILED)|\*\* " || true
+          grep -q "TEST SUCCEEDED" test.log
+      - if: failure()
+        run: |
+          grep -E "error:|XCTAssert|failed" test.log | sort -u | head -60 || true
+          tail -30 fixture.log || true

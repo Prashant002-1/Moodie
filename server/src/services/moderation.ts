@@ -3,6 +3,7 @@
  * Removing hides a thing everywhere other people could see it; nothing is physically deleted, so it can be undone.
  */
 import pool from '../config/database';
+import { notify } from '../notifications/center';
 
 export async function openReports(limit = 100) {
   return (await pool.query(`SELECT r.id, r.target_kind, r.target_id, r.reason, r.details, r.created_at, reporter.username AS reporter,
@@ -29,7 +30,11 @@ export async function resolveReport(id: number, action: 'remove' | 'dismiss', re
         ON CONFLICT (target_kind,target_id) DO UPDATE SET reason = EXCLUDED.reason`, [target.target_kind, target.target_id, reason]);
     }
     const settled = await client.query(`UPDATE moderation_reports SET status = $1, resolved_at = CURRENT_TIMESTAMP
-      WHERE target_kind = $2 AND target_id = $3 AND status = 'open' RETURNING id`, [action === 'remove' ? 'removed' : 'dismissed', target.target_kind, target.target_id]);
+      WHERE target_kind = $2 AND target_id = $3 AND status = 'open' RETURNING id, reporter_id`, [action === 'remove' ? 'removed' : 'dismissed', target.target_kind, target.target_id]);
+    // Everyone who reported it is told what was decided. A report that vanishes without a word teaches people not to bother.
+    for (const row of settled.rows) {
+      await notify(client, { userId: Number(row.reporter_id), kind: 'report_outcome', key: `report:${row.id}`, data: { outcome: action === 'remove' ? 'removed' : 'kept' } });
+    }
     return { kind: target.target_kind, id: Number(target.target_id), settled: settled.rows.length };
   });
 }

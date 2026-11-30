@@ -12,7 +12,7 @@
  */
 export type Category = 'direct' | 'reactions' | 'circle' | 'for_you' | 'return';
 export type Kind = 'recommendation' | 'reply' | 'message' | 'reminder' | 'follow' | 'like' | 'comment'
-  | 'circle_response' | 'question_answers' | 'path' | 'memory' | 'waiting' | 'start';
+  | 'circle_response' | 'question_answers' | 'path' | 'memory' | 'waiting' | 'start' | 'report_outcome';
 
 export const categoryOf: Record<Kind, Category> = {
   recommendation: 'direct', reply: 'direct', message: 'direct', reminder: 'direct',
@@ -21,6 +21,8 @@ export const categoryOf: Record<Kind, Category> = {
   path: 'for_you', memory: 'for_you',
   // What Moodie sends someone who has been away, or who has only just arrived.
   waiting: 'return', start: 'return',
+  // What became of something the person reported. Addressed to them, and quiet.
+  report_outcome: 'direct',
 };
 export const categories: Category[] = ['direct', 'reactions', 'circle', 'for_you', 'return'];
 /** Categories Moodie plans on its own, as opposed to ones another person's action causes. */
@@ -81,7 +83,7 @@ export function decide(kind: Kind, category: Category, situation: Situation): De
     // Held to the top of the hour quiet ends, measured from the start of this hour.
     return { action: 'hold', until: now - (now % HOUR) + hours * HOUR, reason: 'quiet hours' };
   }
-  return { action: 'send', interruption: category === 'direct' || kind === 'follow' || kind === 'comment' ? 'active' : 'passive',
+  return { action: 'send', interruption: (category === 'direct' && kind !== 'report_outcome') || kind === 'follow' || kind === 'comment' ? 'active' : 'passive',
     relevance: { direct: 1, reactions: 0.6, circle: 0.5, for_you: 0.4, return: 0.3 }[category] };
 }
 

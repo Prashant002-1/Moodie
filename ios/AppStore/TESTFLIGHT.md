@@ -34,7 +34,7 @@ TestFlight testers' phones need HTTPS. The AWS stack in `infra/` exists and has 
 - [ ] A public HTTPS address. The current stack has no inbound access by design.
 - [x] Scheduled work (notifications every five minutes, upkeep once a day) is done by the server itself. Nothing to set up ([RUNBOOK.md](../../docs/RUNBOOK.md)).
 - [ ] Set `OPERATOR_TOKEN` (32 characters or more) and `ALERT_WEBHOOK_URL`, so reports can be acted on within a day and you are told when one arrives.
-- [ ] Apply `202612030001-operations.sql` with the other migrations.
+- [ ] Apply `202612030001-operations.sql` and `202612030002-report-outcome.sql` with the other migrations.
 
 ## 3. Apple (you; needs the paid developer programme)
 

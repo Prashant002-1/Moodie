@@ -41,7 +41,7 @@ Written 2026-11-30. One person is building what a company would staff with a doz
 | Limits on how much one person can do | Has | T | [DATABASE.md](DATABASE.md) |
 | **A way to see and act on reports while the app is running** | This round | T | Before: a script that needed the server stopped. Apple expects reports acted on within 24 hours. |
 | Being told when a report arrives | This round | T | An alert to a webhook the owner sets. |
-| Telling the reporter what happened | Missing | P | |
+| Telling the reporter what happened | This round | T | A quiet notification saying what was decided, and nothing about who or what. |
 | Screening text or photos before they are shown | Missing | P | Nothing is screened. Photos especially need it before strangers can post them. |
 | An appeal for someone restricted | Missing | P | They can still write to support. |
 
@@ -71,7 +71,7 @@ Written 2026-11-30. One person is building what a company would staff with a doz
 | Backups, and a restore that has been tried | Partly | T | Restore from a snapshot was tried on AWS in October. Not since the schema grew. |
 | A written procedure for when things go wrong | This round | T | [RUNBOOK.md](RUNBOOK.md) |
 | A second environment to try changes in | Missing | P | |
-| Uptime checks from outside, a status page | Missing | P | |
+| Uptime checks from outside, a status page | Partly (this round) | P | A GitHub workflow asks the health address every fifteen minutes once `MOODIE_HEALTH_URL` is set. No status page. |
 | Cost alarms | Missing | T | One setting in AWS. |
 | Email delivery | Missing | P | Everything up to the provider is built. |
 | Object storage for photos | Missing | P | Photos travel inside lists today. |
@@ -111,7 +111,8 @@ Written 2026-11-30. One person is building what a company would staff with a doz
 | | State | | Notes |
 | --- | --- | --- | --- |
 | Automated tests: server, web, iPhone core | Has | T | |
-| The iPhone screens compiled and run | Missing | T | **The largest open risk.** Screens written since 2026-11-29 have only been syntax-checked. CI now tries to build them. |
+| The iPhone screens compiled | This round | T | CI builds the app on a Mac (Xcode 26.6) on every push. The first build found one screen the compiler could not type-check; it was split up and the build now succeeds. |
+| The iPhone app run | Partly | T | **Still the largest open risk.** CI tries the journey test on a simulator; see [TESTFLIGHT.md](../ios/AppStore/TESTFLIGHT.md) for what it found. Nobody has used these screens. |
 | Tests on a real phone | Missing | T | |
 | Accessibility | Partly | P | Labels and focus were reviewed on the web. Not audited on the phone. |
 | Other languages | Missing | L | English only; words are in the code. |

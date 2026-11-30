@@ -44,7 +44,7 @@ While developing: `npm --workspace server run ops -- overview`. It talks to the 
 ## Each day
 
 1. `ops overview`. If it says "Nothing needs you", you are done.
-2. **Reports first.** Apple expects a report to be acted on within 24 hours. `ops reports`, then `resolve` each one. Remove what breaks the guidelines; dismiss what does not. For a person who keeps doing it, `restrict`.
+2. **Reports first.** Apple expects a report to be acted on within 24 hours. `ops reports`, then `resolve` each one. Remove what breaks the guidelines; dismiss what does not. Everyone who reported it is told what was decided, without being told who or what. For a person who keeps doing it, `restrict`.
 3. `ops feedback`, and `close` what you have read.
 
 With `ALERT_WEBHOOK_URL` set you are told when a report arrives, so step 2 does not wait for you to look.
@@ -92,9 +92,8 @@ With more than one server, each asks the database before starting and only one r
 
 ## Not done
 
-- Nobody is told the outcome of their report.
 - Nothing screens words or photos before they are shown.
-- No check from outside that the server is up, and no status page.
+- The only check from outside is a GitHub workflow that asks the health address every fifteen minutes, once the repository variable `MOODIE_HEALTH_URL` is set. No status page.
 - No second environment to try a release in.
 - The console is a terminal tool. There are no charts.
 - What the operator did is recorded without saying who, because there is one operator and one token.

@@ -321,7 +321,7 @@ export interface components {
         Notification: {
             id: number;
             /** @enum {string} */
-            kind: "recommendation" | "reply" | "message" | "reminder" | "follow" | "like" | "comment" | "circle_response" | "question_answers" | "path" | "memory" | "waiting" | "start";
+            kind: "recommendation" | "reply" | "message" | "reminder" | "follow" | "like" | "comment" | "circle_response" | "question_answers" | "path" | "memory" | "waiting" | "start" | "report_outcome";
             /**
              * @description direct: addressed to you by a person, or a reminder you set. reactions: follows, likes, comments. circle: what people you follow did. for_you: a film through a person, a memory. return: sent after days away.
              * @enum {string}

@@ -231,6 +231,11 @@ describe('the operator console', () => {
     expect((await ops('post', `/reports/${reports[0].id}/resolve`).send({ action: 'remove', reason: 'no' })).status).toBe(400);
     expect((await ops('post', `/reports/${reports[0].id}/resolve`).send({ action: 'remove', reason: 'Harassment of a named person.' })).body).toEqual({ kind: 'response', id: entry, settled: 1 });
     expect((await api('get', `/discovery/entries/${entry}`, reader.cookie)).status).toBe(404);
+    // The person who reported it is told what was decided, and nothing about who or what.
+    const told = (await api('get', '/notifications', reader.cookie)).body.notifications;
+    expect(told).toEqual([expect.objectContaining({ kind: 'report_outcome', category: 'direct', title: 'Thank you for your report',
+      body: 'It was reviewed, and what you reported has been removed.', link: { kind: 'home' }, actor: null })]);
+    expect(JSON.stringify(told)).not.toMatch(/author|unkind/);
     expect((await ops('post', `/reports/${reports[0].id}/resolve`).send({ action: 'dismiss', reason: 'Already handled.' })).status).toBe(404);
     // A removal can be undone.
     expect((await ops('post', '/restore').send({ kind: 'response', id: entry, reason: 'Removed by mistake.' })).body).toEqual({ restored: true });

@@ -146,6 +146,10 @@ export function render(row: Row): { title: string; body: string; link: Link } {
       const names = row.data.names as string[] | undefined ?? [];
       return { title: row.count === 1 ? `${film} is waiting for you` : `${row.count} films are waiting for you`, body: names.length ? `From ${listed(names.slice(0, 2), names.length - 2)}.` : '', link: { kind: 'suggestions' } };
     }
+    // Says what was decided, never who was reported or what they wrote.
+    case 'report_outcome': return row.data.outcome === 'removed'
+      ? { title: 'Thank you for your report', body: 'It was reviewed, and what you reported has been removed.', link: { kind: 'home' } }
+      : { title: 'Thank you for your report', body: 'It was reviewed and left in place: it does not break the guidelines. You can block the person if you would rather not see them.', link: { kind: 'home' } };
     case 'start': {
       const titles = row.data.titles as string[] | undefined ?? [];
       return { title: 'Seen any of these?', body: titles.length ? `${listed(titles)}. Say how they were and Moodie has somewhere to start.` : 'Say how a few films were and Moodie has somewhere to start.', link: { kind: 'starter' } };
