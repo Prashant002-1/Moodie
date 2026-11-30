@@ -180,6 +180,9 @@ private struct TonightDeck: View {
     let films: [TonightCandidate]
     @Binding var at: Int
     private let width: CGFloat = 188
+    /// The front film's still stands behind the top of the deck. Without one, the deck starts where the page does.
+    private var hasStill: Bool { at < films.count && Artwork.url(path: films[at].film.backdropPath) != nil }
+    private var lift: CGFloat { hasStill ? 44 : 0 }
     var body: some View {
         ZStack(alignment: .topLeading) {
             if at < films.count { TonightStill(path: films[at].film.backdropPath, height: 224).id(films[at].id).transition(.opacity) }
@@ -187,10 +190,10 @@ private struct TonightDeck: View {
                 ForEach(Array(films.enumerated()), id: \.element.id) { index, item in
                     card(item, index: index)
                 }
-            }.padding(.top, 44).padding(.leading, 16)
+            }.padding(.top, lift).padding(.leading, hasStill ? 16 : 0)
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
-        .frame(height: 44 + width * 1.5, alignment: .top)
+        .frame(height: lift + width * 1.5, alignment: .top)
     }
     private func card(_ item: TonightCandidate, index: Int) -> some View {
         let place = max(-1, min(3, index - at))
@@ -220,7 +223,7 @@ private struct TonightDots: View {
             ForEach(0..<count, id: \.self) { index in
                 Circle().fill(index == at ? MoodieTheme.ink : MoodieTheme.rule).frame(width: index == at ? 8 : 6, height: index == at ? 8 : 6)
             }
-        }.padding(.leading, 16).accessibilityElement().accessibilityLabel("Film \(at + 1) of \(count)")
+        }.accessibilityElement().accessibilityLabel("Film \(at + 1) of \(count)")
     }
 }
 

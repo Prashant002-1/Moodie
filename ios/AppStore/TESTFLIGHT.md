@@ -8,15 +8,16 @@ Updated 2026-11-30. Every push is now built and run on a Mac by GitHub Actions (
 
 | Part | State | Checked how |
 | --- | --- | --- |
-| `MoodieCore` (models, API client, drafts, sentences) | Builds and passes 36 tests, including a live pass through the real server | `npm run test:native`, on macOS or Linux; CI job "iPhone core" |
+| `MoodieCore` (models, API client, drafts, sentences) | Builds and passes 39 tests, including a live pass through the real server | `npm run test:native`, on macOS or Linux; CI job "iPhone core" |
 | The app, with every screen written since 2026-11-29 | **Compiles.** The first Mac build stopped on one form the compiler could not type-check in reasonable time (the response composer); it was split into sections. Nothing else needed changing. | CI job "iPhone app builds" |
 | The six journeys that existed (account, feelings search, the response journey, people and film continuity, recommendation and reply, sending a recommendation) | **Run on a simulator against a real server.** On the first run five of the six passed; the sixth failed on an expectation about Home that was written without seeing the screen. With that corrected, all six pass. | CI job "iPhone app runs its journey" |
 | The new screens: the notification list and where it leads, notification settings, Your data, feedback, where you are signed in | **Run on a simulator, and pass**: the bell opens the list, an entry says who sent the film, settings show the switches, opening an entry goes to its conversation; Your data offers the download; feedback is sent and thanked; the session list shows this one. | The same job, `NewScreensTests` |
 | Sign-up with the terms and age | **Partly run, and that part passes.** On a simulator the button is disabled, the two switches start off and turn on, and the terms open from the form. Completing sign-up is not exercised: the simulator's new-password field takes only one typed character from a test. **Sign up once by hand.** | `NewScreensTests` |
 | The update and maintenance screen, the measuring question on Home, opening the app from a tapped notification | Compile. **Not run**: no test drives them, and a tapped notification needs Apple's service. | |
-| How any of it looks | **Not seen.** CI reads what is on the screen, not how it is drawn. | |
+| How any of it looks | **Seen, in pictures.** A test walks the app on a simulator and photographs each screen; CI keeps them as the `iphone-screens` artifact of every run. The first set showed the app in light with the system's typefaces, nothing like the web. It now starts dark, in Cormorant and Jost, with Tonight in its tabs, and the second set shows that. | `ios/MoodieUITests/ScreenGalleryTests.swift`; download the artifact from the run's page |
+| Tonight, the set-aside list, Appearance in Account | Compile and run on a simulator as part of the picture walk (Tonight) or compile only (the other two). | |
 
-So the first job on a Mac is no longer a build. It is to use the app for ten minutes and look at it.
+So the first job on a Mac is no longer a build, and no longer a first look either. It is to use the app for ten minutes with a hand on it: pictures show how a screen is drawn, not how it moves or feels under a thumb.
 
 ## 1. Look at it once (you, on a Mac; about half an hour)
 

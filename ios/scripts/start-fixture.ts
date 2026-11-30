@@ -68,6 +68,18 @@ await pool.query(`INSERT INTO suggestion_replies(suggestion_id,entry_id,enjoymen
   (4,2,'loved','{music,ending}','It felt like a win and a loss at once. I have not stopped thinking about his face.',CURRENT_TIMESTAMP - INTERVAL '1 day',CURRENT_TIMESTAMP - INTERVAL '1 day')`);
 // The web preview adds a larger community, so discovery has people to go through. Phone QA keeps the four above.
 if (process.env.MOODIE_SAMPLE_WORLD === '1') await (await import('../../server/src/scripts/sampleWorld')).addSampleWorld(hash);
+else {
+  // Phone QA: two more films the viewer saved a while ago, so Tonight has a hand to deal and not a single card.
+  const waiting = [
+    [80, 'Before Sunset', 'Nine years later, Jesse and Celine meet again in Paris, with an afternoon before his flight.', '2004-06-16', '/4sW5XH9ZfYXpvFzev00S1IGAEbg.jpg', '/tcZi0LQc5iu2u6i5aOWyj9NBBvl.jpg', 80],
+    [749004, 'Petite Maman', 'After her grandmother dies, eight-year-old Nelly meets a strangely familiar girl her own age in the woods.', '2021-06-02', '/fxl2ARZO2vRfUGDfqSz2bostauE.jpg', '/yuXZXuS4RCTnCYScrRWBCNz2ywB.jpg', 72],
+  ] as const;
+  for (const [id,title,overview,release,poster,backdrop,runtime] of waiting) {
+    const tmdb = {id,title,overview,release_date:release,poster_path:poster,backdrop_path:backdrop,runtime,genre_ids:[],genres:[],popularity:0,vote_average:0,vote_count:0};
+    await pool.query('INSERT INTO movies(id,title,overview,release_date,poster_path,backdrop_path,tmdb_data,runtime) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)',[id,title,overview,release,poster,backdrop,JSON.stringify(tmdb),runtime]);
+    await pool.query("INSERT INTO saved_films(user_id,movie_id,created_at) VALUES (1,$1,CURRENT_TIMESTAMP - INTERVAL '40 days')",[id]);
+  }
+}
 // Cached-only search/details keep QA deterministic and avoid remote catalog requests.
 const server = app.listen(3101,'127.0.0.1');
 server.on('listening',()=>console.log('Native QA API ready at http://127.0.0.1:3101; account ios_viewer; disposable data '+process.env.DATABASE_PATH));
