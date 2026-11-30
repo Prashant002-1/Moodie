@@ -19,9 +19,10 @@ async function stop() {
   await exited;
   child = undefined;
 }
+const operatorToken = 'smoke-test-operator-token-0123456789abcdef';
 async function start(dataPath = databasePath) {
   child = spawn(process.execPath, ['server/dist/index.js'], {
-    cwd: process.cwd(), env: { ...process.env, NODE_ENV: 'production', DATABASE_DRIVER: 'embedded', COOKIE_SECURE: 'false', DATABASE_PATH: dataPath, DATABASE_SNAPSHOT_PATH: '', TMDB_API_KEY: '', PORT: '0', VERCEL: '' },
+    cwd: process.cwd(), env: { ...process.env, NODE_ENV: 'production', DATABASE_DRIVER: 'embedded', COOKIE_SECURE: 'false', DATABASE_PATH: dataPath, DATABASE_SNAPSHOT_PATH: '', TMDB_API_KEY: '', PORT: '0', VERCEL: '', OPERATOR_TOKEN: operatorToken },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   base = await new Promise((resolve, reject) => {
@@ -67,6 +68,27 @@ try {
   assert.equal((await api('/diary', { cookie })).data.entries[0].note, 'Kept after restart');
   // What a phone reads on opening: the day's question (kept in source, so the built server carries it),
   // an answer that survives, discovery, and a device that can be registered and forgotten.
+  // Running it alone: the operator console and the scheduled work exist in the built server, behind the token.
+  const operator = async (route, body) => {
+    const response = await fetch(`${base}/api/operator${route}`, { method: body ? 'POST' : 'GET', headers: { Authorization: `Bearer ${operatorToken}`, 'X-Moodie-Request': '1', 'Content-Type': 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}) });
+    return { status: response.status, data: await response.json() };
+  };
+  assert.equal((await fetch(`${base}/api/operator/overview`)).status, 401);
+  assert.equal((await api('/feedback', { method: 'POST', cookie, body: { kind: 'idea', message: 'Sent by the production smoke test.' } })).status, 201);
+  const overview = await operator('/overview');
+  assert.equal(overview.status, 200); assert.equal(overview.data.accounts.total, 1); assert.equal(overview.data.feedback.open, 1);
+  const ran = await operator('/jobs/upkeep/run', {});
+  assert.equal(ran.data.ok, true, ran.data.error);
+  const delivered = await operator('/jobs/notifications/run', {});
+  assert.equal(delivered.data.ok, true, delivered.data.error);
+  // The terminal client is part of the build too, and works against the running server.
+  const console_ = spawn(process.execPath, ['server/dist/scripts/ops.js', 'overview'], { env: { ...process.env, OPERATOR_TOKEN: operatorToken, MOODIE_API: `${base}/api` }, stdio: 'pipe' });
+  let printed = ''; console_.stdout.on('data', chunk => { printed += chunk; });
+  const [consoleCode] = await once(console_, 'exit');
+  assert.equal(consoleCode, 0); assert.match(printed, /Accounts 1 /); assert.match(printed, /1 piece of feedback unread/);
+  // Nothing anyone wrote is readable without signing in, and every answer carries a reference.
+  const outside = await fetch(`${base}/api/discovery/feed`);
+  assert.equal(outside.status, 401); assert.match(outside.headers.get('x-request-id') ?? '', /^[a-f0-9]{12}$/);
   const day = new Date().toISOString().slice(0, 10);
   const today = await api(`/today?day=${day}`, { cookie });
   assert.equal(today.status, 200); assert.ok(today.data.question.prompt.length > 5);
@@ -96,7 +118,7 @@ try {
   await api('/auth/logout', { method: 'POST', cookie });
   await stop(); await start(restoredPath);
   assert.equal((await api('/auth/me', { cookie })).status, 401);
-  console.log('PASS: production routes, account/session persistence, diary/saved persistence, today and the daily question, discovery, devices, exclusive database access, backup restore, durable deletion, and logout revocation.');
+  console.log('PASS: production routes, account/session persistence, diary/saved persistence, today and the daily question, discovery, devices, the operator console and scheduled jobs, exclusive database access, backup restore, durable deletion, and logout revocation.');
 } finally {
   await stop();
   await rm(directory, { recursive: true, force: true });
