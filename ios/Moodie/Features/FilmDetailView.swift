@@ -8,21 +8,17 @@ struct FilmDetailView: View {
     @State private var details: Film?
     @State private var responses: [FilmResponse] = []
     @State private var related: [Film] = []
-    @State private var section = "Responses"
     @State private var loading = true
-    @State private var scope = "Everyone"
     @State private var offset: Int?
-    @State private var total: Int?
     @State private var request = UUID()
     @State private var loadedKey = ""
     @State private var catalogError: String?
-    private var responseKey: String { "\(film.id):\(state.revision):\(scope)" }
+    private var responseKey: String { "\(film.id):\(state.revision)" }
     @State private var error: String?
-    @State private var relatedLoading = false
-    @State private var relatedError: String?
-    @State private var relatedLoaded = false
     @State private var aboutExpanded = false
     private var current: Film { details ?? film }
+    /// People you follow come first; within each group the order is the server's.
+    private var ordered: [FilmResponse] { responses.filter { $0.following == true } + responses.filter { $0.following != true } }
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 22) {
@@ -70,34 +66,24 @@ struct FilmDetailView: View {
                     }
                 }
                 FilmVoicesLine(filmId: film.id)
-                ReadingTabs(choices: ["Responses", "Related films"], selection: $section)
-                if section == "Responses" {
-                    ReadingTabs(choices: ["Everyone", "Following"], selection: $scope)
-                    if let total { Text("\(total) \(total == 1 ? "response" : "responses")").font(.text(.caption)).foregroundStyle(MoodieTheme.secondary) }
-                    if let error { InlineError(message: error) { Task { await load() } } }
-                    if loading && responses.isEmpty { ProgressView().frame(maxWidth: .infinity) }
-                    ForEach(responses) { ResponseCard(response: $0, showsFilm: false); Divider() }
-                    if offset != nil { Button("More responses") { Task { await load(more: true) } }.disabled(loading) }
-                    if responses.isEmpty && !loading && error == nil {
-                        ContentUnavailableView("What did it leave with you?", systemImage: "text.bubble", description: Text("Be the first to share a response to this film."))
-                    }
-                } else {
-                    if let relatedError { InlineError(message: relatedError) { Task { await loadRelated() } } }
-                    if relatedLoading { ProgressView().frame(maxWidth: .infinity) }
-                    ForEach(related) { relatedFilm in
-                        NavigationLink(value: relatedFilm) { FilmRow(film: relatedFilm) }.buttonStyle(.plain)
-                        Divider()
-                    }
-                    if related.isEmpty && relatedLoaded && relatedError == nil { Text("No related films are available yet.").font(.text(.subheadline)).foregroundStyle(MoodieTheme.secondary) }
+                // No tabs and no filter: what people said, the people you follow first, then where to go from here.
+                if let error { InlineError(message: error) { Task { await load() } } }
+                if loading && responses.isEmpty { ProgressView().frame(maxWidth: .infinity) }
+                ForEach(ordered) { ResponseCard(response: $0, showsFilm: false); Divider() }
+                if offset != nil { Button("More responses") { Task { await load(more: true) } }.disabled(loading) }
+                if responses.isEmpty && !loading && error == nil {
+                    ContentUnavailableView("What did it leave with you?", systemImage: "text.bubble", description: Text("Be the first to share a response to this film."))
                 }
+                // Says nothing while it loads and nothing when there is nothing.
+                if !related.isEmpty { FilmShelf(title: "More films", films: related) }
                 Text("Film information and artwork from TMDB.").font(.text(.caption2)).foregroundStyle(MoodieTheme.secondary).padding(.top, 8)
             }.padding(.horizontal, 20).padding(.bottom, 30).frame(maxWidth: 680).frame(maxWidth: .infinity)
         }.moodieScreen().navigationTitle("Film").navigationBarTitleDisplayMode(.inline)
             .task(id: responseKey) { await load() }
             .task(id: film.id) { await loadCatalog() }
             .task(id: "saved-\(state.revision)") { await state.loadSavedStatus([film.id]) }
-            .task(id: section) { if section == "Related films" && !relatedLoaded { await loadRelated() } }
-            .refreshable { if section == "Related films" { await loadRelated() } else { await load() } }
+            .task(id: "related-\(film.id)") { await loadRelated() }
+            .refreshable { await load() }
             .toolbar { ToolbarItem(placement: .topBarTrailing) {
                 NavigationLink(value: FilmHistoryRoute(film: current)) {
                     Label("Your viewings of this film", systemImage: "clock.arrow.circlepath").labelStyle(.iconOnly)
@@ -123,21 +109,18 @@ struct FilmDetailView: View {
     }
     private func load(more: Bool = false) async {
         let key = responseKey, token = UUID(); request = token
-        if loadedKey != key { responses = []; offset = nil; total = nil; loadedKey = key }
+        if loadedKey != key { responses = []; offset = nil; loadedKey = key }
         loading = true; error = nil; defer { if request == token { loading = false } }
         do {
-            let result: ResponsesResult = try await state.api.get("discovery/films/\(film.id)", query: ["scope": scope.lowercased(), "limit": "30", "offset": String(more ? offset ?? 0 : 0)])
+            let result: ResponsesResult = try await state.api.get("discovery/films/\(film.id)", query: ["scope": "everyone", "limit": "30", "offset": String(more ? offset ?? 0 : 0)])
             try Task.checkCancellation(); guard request == token, key == responseKey else { return }
             if more { let ids = Set(responses.map(\.id)); responses += result.entries.filter { !ids.contains($0.id) } } else { responses = result.entries }
-            offset = result.nextOffset; total = result.summary?.total
-        } catch { if !Task.isCancelled && request == token && key == responseKey { responses = []; offset = nil; total = nil; self.error = error.localizedDescription } }
+            offset = result.nextOffset
+        } catch { if !Task.isCancelled && request == token && key == responseKey { responses = []; offset = nil; self.error = error.localizedDescription } }
     }
     private func loadRelated() async {
-        relatedLoading = true; relatedError = nil; defer { relatedLoading = false }
-        do {
-            let result: FilmPage = try await state.api.get("catalog/movies/\(film.id)/related")
-            try Task.checkCancellation(); related = result.results; relatedLoaded = true
-        } catch { if !Task.isCancelled { relatedError = error.localizedDescription } }
+        guard let result: FilmPage = try? await state.api.get("catalog/movies/\(film.id)/related"), !Task.isCancelled else { return }
+        related = Array(result.results.prefix(12))
     }
 }
 

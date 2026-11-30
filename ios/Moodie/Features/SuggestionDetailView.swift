@@ -27,7 +27,6 @@ struct SuggestionDetailView: View {
                     if item.recipientId == state.user?.id { recipientActions(item) }
                     if let reply = item.reply { replyContent(reply, item: item); Divider() }
                     if item.canConverse { conversation(item) }
-                    RecommendFilmButton(title: "Recommend this to someone", film: item.film)
                 }
                 if loading { ProgressView().frame(maxWidth: .infinity) }
                 if let error { InlineError(message: error) { Task { await load() } } }
@@ -56,6 +55,12 @@ struct SuggestionDetailView: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
                         if item.recipientId == state.user?.id {
+                            if item.linkedEntryId == nil {
+                                Button(state.isSaved(item.movieId) ? "Saved for later" : "Save for later", systemImage: state.isSaved(item.movieId) ? "bookmark.fill" : "bookmark") {
+                                    Task { await update("save") }
+                                }.disabled(state.savedStatus[item.movieId] == nil || state.isSaved(item.movieId))
+                                Button("Link an existing viewing", systemImage: "link") { choosingViewing = true }
+                            }
                             Button(item.archived ? "Restore recommendation" : "Archive recommendation", systemImage: item.archived ? "tray.and.arrow.up" : "archivebox") {
                                 Task { await update(item.archived ? "restore" : "archive") }
                             }
@@ -99,12 +104,10 @@ struct SuggestionDetailView: View {
             if item.origin == "discovered" && !item.canConverse {
                 Text("Kept from their response. Only you can see this.").font(.text(.caption)).foregroundStyle(MoodieTheme.secondary)
             }
-            HStack(alignment: .firstTextBaseline) {
-                Text(item.archived ? "Archived" : item.statusTitle).font(.text(.caption)).foregroundStyle(MoodieTheme.secondary)
-                Spacer(minLength: 8)
-                if let source = item.sourceEntryId {
-                    NavigationLink("Their response", value: ActivityResponseRoute(id: source)).font(.text(.caption, weight: .medium)).frame(minHeight: 44)
-                }
+            // Where it stands is said only when it is not plain from the page: here, that it was put away.
+            if item.archived { Text("Archived").font(.text(.caption)).foregroundStyle(MoodieTheme.secondary) }
+            if let source = item.sourceEntryId {
+                NavigationLink("Their response", value: ActivityResponseRoute(id: source)).font(.text(.caption, weight: .medium)).frame(minHeight: 44)
             }
         }
     }
@@ -119,21 +122,12 @@ struct SuggestionDetailView: View {
                 }.buttonStyle(MoodieActionStyle()).disabled(busy).accessibilityIdentifier("reply-to-recommendation")
                 if item.reply == nil { Text("Your viewing is private to you here until you choose what to send.").font(.text(.caption)).foregroundStyle(MoodieTheme.secondary) }
             } else {
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 12) { viewingButtons(item) }
-                    VStack(alignment: .leading, spacing: 12) { viewingButtons(item) }
-                }
-                Button("Link an existing viewing") { choosingViewing = true }.font(.text(.subheadline)).frame(minHeight: 44)
+                // One thing to do. Saving it, or pointing at a viewing already written, is under the options at the top.
+                SavedStatusRecovery(ids: [item.movieId])
+                Button("I watched it", systemImage: "square.and.pencil") { state.composer = ComposerRequest(film: item.film, suggestion: item) }
+                    .buttonStyle(MoodieActionStyle()).accessibilityIdentifier("watch-suggestion")
             }
         }
-    }
-    @ViewBuilder private func viewingButtons(_ item: FilmSuggestion) -> some View {
-        SavedStatusRecovery(ids: [item.movieId])
-        Button("I watched it", systemImage: "square.and.pencil") { state.composer = ComposerRequest(film: item.film, suggestion: item) }
-            .buttonStyle(MoodieActionStyle()).accessibilityIdentifier("watch-suggestion")
-        Button(state.savedStatus[item.movieId] == nil ? "Checking saved films" : state.isSaved(item.movieId) ? "Saved for later" : "Save for later", systemImage: state.isSaved(item.movieId) ? "bookmark.fill" : "bookmark") {
-            Task { await update("save") }
-        }.buttonStyle(MoodieActionStyle(primary: false)).disabled(busy || state.savedStatus[item.movieId] == nil || state.isSaved(item.movieId))
     }
 
     private func replyContent(_ reply: SuggestionReply, item: FilmSuggestion) -> some View {

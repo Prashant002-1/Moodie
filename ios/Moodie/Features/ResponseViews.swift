@@ -60,13 +60,13 @@ struct ResponseCard: View {
             (typeSize.isAccessibilitySize ? AnyLayout(WrappingLayout(spacing: 16)) : AnyLayout(HStackLayout(spacing: 20))) {
                 if response.visibility != "private" {
                     Button { Task { await toggleLike() } } label: {
-                        Label(count > 0 ? "\(count)" : "Like", systemImage: liked ? "heart.fill" : "heart")
+                        Label("Like", systemImage: liked ? "heart.fill" : "heart").labelStyle(.iconOnly)
                             .foregroundStyle(liked ? MoodieTheme.accent : MoodieTheme.secondary)
                             .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
                     }.disabled(busy).accessibilityLabel(liked ? "Unlike response" : "Like response")
                     if !expanded {
                         NavigationLink(value: ResponseRoute(response: response)) {
-                            Label((response.commentCount ?? 0) > 0 ? "\(response.commentCount ?? 0)" : "Comment", systemImage: "bubble")
+                            Label("Comment", systemImage: (response.commentCount ?? 0) > 0 ? "bubble.fill" : "bubble").labelStyle(.iconOnly)
                                 .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
                         }.foregroundStyle(MoodieTheme.secondary).accessibilityLabel("Read response and comments")
                     }

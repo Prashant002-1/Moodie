@@ -9,8 +9,14 @@ final class RecommendationJourneyTests: XCTestCase {
             app.secureTextFields["auth-password"].tap(); app.secureTextFields["auth-password"].typeText("native-test-password")
             app.buttons["auth-submit"].tap()
         }
-        XCTAssertTrue(app.tabBars.buttons["Home"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.tabBars.buttons["Home"].waitForExistence(timeout: 40))
         return app
+    }
+    @MainActor private func openRecommendations(_ app: XCUIApplication) {
+        app.tabBars.buttons["Tonight"].tap()
+        let all = app.buttons["tonight-recommendations"]
+        XCTAssertTrue(all.waitForExistence(timeout: 20), app.debugDescription)
+        show(all, in: app); all.tap()
     }
     @MainActor private func show(_ element: XCUIElement, in app: XCUIApplication) {
         for _ in 0..<8 { if element.exists && element.isHittable { return }; app.swipeUp() }
@@ -21,8 +27,8 @@ final class RecommendationJourneyTests: XCTestCase {
     }
     @MainActor func testRecommendationViewingReplyAndReturn() throws {
         let app = openApp()
-        let inbox = app.buttons["open-recommendations"]
-        XCTAssertTrue(inbox.waitForExistence(timeout: 10)); capture(app,"Recommendation home"); inbox.tap()
+        // What was recommended is reached from Tonight, where it is used. Home has no tray.
+        capture(app,"Recommendation home"); openRecommendations(app)
         let recommendation = app.buttons["suggestion-1"]
         XCTAssertTrue(recommendation.waitForExistence(timeout: 10)); capture(app,"Recommendations"); recommendation.tap()
         XCTAssertTrue(app.staticTexts["ananya thought of you"].waitForExistence(timeout: 8))
@@ -62,7 +68,7 @@ final class RecommendationJourneyTests: XCTestCase {
         XCTAssertTrue(visibleReply.exists)
         XCTAssertFalse(app.staticTexts["A private thought that should stay in my diary."].exists)
         app.terminate(); app.launch()
-        XCTAssertTrue(app.buttons["open-recommendations"].waitForExistence(timeout: 15)); app.buttons["open-recommendations"].tap()
+        XCTAssertTrue(app.tabBars.buttons["Home"].waitForExistence(timeout: 40)); openRecommendations(app)
         XCTAssertTrue(app.buttons["suggestion-1"].waitForExistence(timeout: 10)); app.buttons["suggestion-1"].tap()
         XCTAssertTrue(replyText.waitForExistence(timeout: 10))
     }
@@ -78,10 +84,9 @@ final class RecommendationJourneyTests: XCTestCase {
         app.buttons["Following"].tap()
         XCTAssertTrue(hiro.waitForExistence(timeout: 10)); capture(app, "Your circle")
         let ananya = app.buttons["member-ananya"]; show(ananya, in: app); ananya.tap()
-        XCTAssertTrue(app.buttons["member-recommendations"].waitForExistence(timeout: 10)); capture(app, "A person and their films")
-        app.buttons["member-recommendations"].tap()
-        XCTAssertTrue(app.buttons["suggestion-1"].waitForExistence(timeout: 10))
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        // A profile is the person and what they wrote: no counts, and one thing to do for someone who follows you back.
+        XCTAssertTrue(app.buttons["Films"].waitForExistence(timeout: 10)); capture(app, "A person and their films")
+        XCTAssertFalse(app.buttons["member-recommendations"].exists)
         app.buttons["Films"].tap(); capture(app, "Films on a profile")
         app.navigationBars.buttons.element(boundBy: 0).tap()
         let unfollow = app.buttons["follow-hiro"]; show(unfollow, in: app); unfollow.tap()

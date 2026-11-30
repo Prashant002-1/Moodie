@@ -35,7 +35,7 @@ Colors, spacing and radii come from `design/tokens.json`. Run `npm run tokens` a
 ## Implemented journeys
 
 - Sign in, individual sign-up, one-time recovery code presentation, recovery, secure persistent sessions, profile, password rotation, sign-out, and permanent account deletion.
-- Home with For you, Following, and Everyone, circle responses, connected people, and saved films. Real recommendation provenance links the person, shared film, both feeling mixes, and exact source responses. Cursor-based feed pagination.
+- Home with tonight's film, the day's question and what people are saying, with one filter for whose (see FEATURES.md, quiet screens). Real recommendation provenance links the person, shared film, both feeling mixes, and exact source responses. Cursor-based feed pagination.
 - Search across films, desired feelings, and people. Saved and community films are available before typing, including in the composer. Film details, related films, community responses, and saved-film actions.
 - A native composer with film selection, a first-person note, independent feeling intensities, viewing date, per-response visibility, rewatches, and an optional system photo picker. Photos are resized and re-encoded without source metadata before upload.
 - Account-scoped, atomic, file-protected local drafts, kept out of backup. Private is the default. Failed writes retain the form. Saving confirms the response and offers a real next-film path. Diary supports reading, month groups, complete-history search, recent feelings, per-film rewatch history, editing and deletion. Saved films have a separate view.

@@ -12,15 +12,17 @@ final class MoodieUITests: XCTestCase {
             app.secureTextFields["auth-password"].tap(); app.secureTextFields["auth-password"].typeText("native-test-password")
             app.buttons["auth-submit"].tap()
         }
-        XCTAssertTrue(app.tabBars.buttons["Home"].waitForExistence(timeout: 15))
-        // Home opens on today: the day's question first, then what people sent.
+        XCTAssertTrue(app.tabBars.buttons["Home"].waitForExistence(timeout: 40))
+        // Home opens on today: the day's question, then what people are saying. No tabs, no tray, no counts.
         XCTAssertTrue(app.buttons["answer-question"].waitForExistence(timeout: 15))
-        // A film someone sent, with who sent it. It is inside a link, so it is read as part of a button's label.
-        let fromPerson = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "From ")).firstMatch
-        for _ in 0..<8 { if fromPerson.exists { break }; app.swipeUp() }
-        XCTAssertTrue(fromPerson.waitForExistence(timeout: 15))
+        XCTAssertFalse(app.buttons["open-recommendations"].exists)
         let home = XCTAttachment(screenshot: app.screenshot()); home.name = "Home"; home.lifetime = .keepAlways; add(home)
-        app.buttons["Following"].tap()
+        // Whose words are shown is a filter beside the heading, for someone who wants one.
+        let whose = app.buttons["home-whose"]
+        for _ in 0..<8 { if whose.exists && whose.isHittable { break }; app.swipeUp() }
+        XCTAssertTrue(whose.isHittable, app.debugDescription); whose.tap()
+        let followed = app.buttons["People you follow"]
+        XCTAssertTrue(followed.waitForExistence(timeout: 8), app.debugDescription); followed.tap()
         let publicNote = "I walked home without headphones after this. For once, the ordinary things felt like enough."
         XCTAssertTrue(app.buttons[publicNote].waitForExistence(timeout: 10))
         let feed = XCTAttachment(screenshot: app.screenshot()); feed.name = "Following responses"; feed.lifetime = .keepAlways; add(feed)

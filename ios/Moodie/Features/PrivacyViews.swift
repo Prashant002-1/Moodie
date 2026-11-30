@@ -1,29 +1,6 @@
 import SwiftUI
 import MoodieCore
 
-/// One plain question, asked once on Home after a few films, with two answers of equal weight.
-/// Nothing depends on the answer, and it can be changed in Account.
-struct UsageAskCard: View {
-    @Environment(AppState.self) private var state
-    @State private var busy = false
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("May Moodie measure how you use it?").font(.text(.headline))
-            Text("Which screens are opened and what gets used, so we can see what works. Never your words, the films you choose, or anyone you know. Not used for advertising, and not shared with anyone.")
-                .font(.text(.subheadline)).foregroundStyle(MoodieTheme.secondary).fixedSize(horizontal: false, vertical: true)
-            HStack(spacing: 12) {
-                Button("Yes") { Task { await answer(.on) } }.buttonStyle(.bordered).accessibilityIdentifier("usage-yes")
-                Button("No") { Task { await answer(.off) } }.buttonStyle(.bordered).accessibilityIdentifier("usage-no")
-            }.disabled(busy)
-            Text("You can change this in Account, Your data.").font(.text(.caption)).foregroundStyle(MoodieTheme.secondary)
-        }.accessibilityElement(children: .contain).accessibilityIdentifier("usage-ask")
-    }
-    private func answer(_ choice: UsageChoice) async {
-        busy = true; defer { busy = false }
-        do { try await state.setUsage(choice) } catch { state.handle(error) }
-    }
-}
-
 /// Account, Your data: what is measured, and a copy of everything held.
 struct PrivacyChoicesView: View {
     @Environment(AppState.self) private var state

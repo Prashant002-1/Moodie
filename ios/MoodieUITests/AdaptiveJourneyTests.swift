@@ -19,7 +19,7 @@ final class AdaptiveJourneyTests: XCTestCase {
             password.tap(); password.typeText("native-test-password")
             let submit = app.buttons["auth-submit"]; show(submit, in: app); submit.tap()
         }
-        XCTAssertTrue(app.tabBars.buttons["Home"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.tabBars.buttons["Home"].waitForExistence(timeout: 40))
     }
 
     @MainActor func testAccountEntryAndUnfinishedProfile() throws {

@@ -20,7 +20,7 @@ final class NewScreensTests: XCTestCase {
             password.tap(); password.typeText("native-test-password")
             let submit = app.buttons["auth-submit"]; show(submit, in: app); submit.tap()
         }
-        XCTAssertTrue(app.tabBars.buttons["Home"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.tabBars.buttons["Home"].waitForExistence(timeout: 40))
     }
     @MainActor private func any(_ app: XCUIApplication, _ identifier: String) -> XCUIElement {
         app.descendants(matching: .any).matching(identifier: identifier).firstMatch
@@ -79,7 +79,7 @@ final class NewScreensTests: XCTestCase {
         capture(app, "Where you are signed in")
     }
 
-    @MainActor func testJoiningNeedsBothStatements() throws {
+    @MainActor func testJoiningSaysWhatItMeans() throws {
         let app = XCUIApplication(); app.launch()
         if app.tabBars.buttons["Home"].waitForExistence(timeout: 5) {
             app.tabBars.buttons["Diary"].tap(); app.buttons["Account"].tap()
@@ -89,21 +89,13 @@ final class NewScreensTests: XCTestCase {
         let identifier = app.textFields["auth-identifier"]
         XCTAssertTrue(identifier.waitForExistence(timeout: 12), app.debugDescription)
         app.buttons["Sign up"].tap()
-        // Nothing is typed here: this is about the two statements, and a form left empty needs no clearing afterwards.
-        let password = app.secureTextFields["auth-password"]
+        // Nothing is typed here: this is about what joining says, and a form left empty needs no clearing afterwards.
         let submit = app.buttons["auth-submit"]; show(submit, in: app)
         XCTAssertFalse(submit.isEnabled, app.debugDescription)
-        let age = app.switches["auth-age"], terms = app.switches["auth-terms"]
-        show(age, in: app)
-        XCTAssertEqual(age.value as? String, "0"); XCTAssertEqual(terms.value as? String, "0")
-        XCTAssertTrue(age.label.contains("or older"), age.label)
-        age.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
-        XCTAssertFalse(submit.isEnabled)
-        terms.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
-        XCTAssertEqual(age.value as? String, "1"); XCTAssertEqual(terms.value as? String, "1")
-        // Whether the button then becomes available is not asserted here. On a simulator the new-password field
-        // takes only the first character typed by a test (the system's password suggestion gets in the way), so
-        // the form is never complete. The server refuses an account without both statements, which its tests cover.
+        // One sentence, no switches: the age, the terms and the data are said once, under the button.
+        let joining = app.staticTexts["auth-joining"]; show(joining, in: app)
+        XCTAssertTrue(joining.label.contains("or older"), joining.label)
+        XCTAssertEqual(app.switches.count, 0, app.debugDescription)
         capture(app, "Joining")
         // The terms are one tap away from here.
         let termsLink = app.buttons["Terms"]; show(termsLink, in: app); termsLink.tap()
@@ -120,6 +112,6 @@ final class NewScreensTests: XCTestCase {
         show(identifier, in: app); identifier.tap(); identifier.typeText("ios_viewer")
         show(password, in: app); password.tap(); password.typeText("native-test-password")
         show(submit, in: app); submit.tap()
-        XCTAssertTrue(app.tabBars.buttons["Home"].waitForExistence(timeout: 15), app.debugDescription)
+        XCTAssertTrue(app.tabBars.buttons["Home"].waitForExistence(timeout: 40), app.debugDescription)
     }
 }

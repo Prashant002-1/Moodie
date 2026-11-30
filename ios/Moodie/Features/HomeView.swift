@@ -1,43 +1,49 @@
 import SwiftUI
 import MoodieCore
 
+/// Home: tonight's film, the day's question, and what people are saying.
+/// Nothing here is a count, a status or a prompt (PHILOSOPHY.md, 12). What is waiting is in Tonight.
 struct HomeView: View {
     @Environment(AppState.self) private var state
-    @State private var scope = "For you"
+    /// Whose words are shown: the one choice on this screen, kept between openings.
+    @AppStorage("home.whose") private var scope = "everyone"
     @State private var responses: [FilmResponse] = []
     @State private var cursor: String?
     @State private var loading = false
     @State private var error: String?
     @State private var request = UUID()
-    @State private var responseHeading = "Recent responses"
-    @State private var feedScope = "everyone"
     @State private var loadedScope: String?
     private var requestKey: String { "\(scope)-\(state.revision)" }
+    private var following: Bool { scope == "following" }
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 24) {
-                ReadingTabs(choices: ["For you", "Following", "Everyone"], selection: $scope).padding(.top, 4)
-                if scope == "For you" {
-                    TodaySection()
-                    SuggestionsHomeSection()
+                TodaySection().padding(.top, 8)
+                HStack(alignment: .firstTextBaseline) {
+                    Text("What people are saying").font(.display(.title2))
+                    Spacer(minLength: 12)
+                    // A filter, for someone who wants it. Not a row of tabs across the top of the screen.
+                    Menu {
+                        Picker("Whose responses", selection: $scope) {
+                            Text("Everyone").tag("everyone")
+                            Text("People you follow").tag("following")
+                        }
+                    } label: {
+                        HStack(spacing: 4) {
+                            Text(following ? "People you follow" : "Everyone")
+                            Image(systemName: "chevron.down").font(.text(.caption2, weight: .semibold))
+                        }.font(.text(.subheadline)).foregroundStyle(MoodieTheme.secondary).frame(minHeight: 44).contentShape(Rectangle())
+                    }.accessibilityIdentifier("home-whose")
                 }
-                if scope == "For you", !responses.isEmpty { Text(responseHeading).font(.display(.title2)) }
                 ForEach(responses) { response in ResponseCard(response: response); Divider() }
                 if loading && responses.isEmpty { ProgressView().frame(maxWidth: .infinity).padding(24) }
                 if let error { InlineError(message: error) { Task { await load() } } }
-                if scope != "For you" && !loading && error == nil && responses.isEmpty {
-                    ContentUnavailableView(scope == "Following" ? "Your people, here" : "A place for what stayed",
-                        systemImage: scope == "Following" ? "person.2" : "text.bubble",
-                        description: Text(scope == "Following" ? "Follow someone to see their latest responses." : "The first response can be yours."))
+                if !loading && error == nil && responses.isEmpty {
+                    ContentUnavailableView(following ? "Your people, here" : "A place for what stayed",
+                        systemImage: following ? "person.2" : "text.bubble",
+                        description: Text(following ? "Follow someone to see what they wrote." : "The first response can be yours."))
                 }
-                if cursor != nil {
-                    if scope == "For you" { Button(feedScope == "following" ? "More from your circle" : "More from the community") { scope = feedScope == "following" ? "Following" : "Everyone" } }
-                    else { Button("Load more responses") { Task { await loadMore() } }.frame(maxWidth: .infinity).disabled(loading) }
-                }
-                if scope == "For you" {
-                    IntroductionsSection()
-                    if !state.saved.isEmpty { FilmShelf(title: "Saved for another night", films: Array(state.saved.prefix(8)).map(\.film)) }
-                }
+                if cursor != nil { Button("Older responses") { Task { await loadMore() } }.frame(maxWidth: .infinity).disabled(loading) }
             }.padding(.horizontal, 20).padding(.bottom, 24).frame(maxWidth: 680).frame(maxWidth: .infinity)
         }.moodieScreen().refreshable { await load() }.task(id: requestKey) { await load() }
             .task(id: state.revision) { await state.refreshUnread() }
@@ -48,13 +54,11 @@ struct HomeView: View {
                     Text("Moodie").font(.display(.title2, weight: .medium))
                 }
                 ToolbarItem(placement: .topBarLeading) {
-                    NavigationLink(value: NotificationsRoute()) { Label(state.unread > 0 ? "Notifications, \(state.unread) unread" : "Notifications", systemImage: state.unread > 0 ? "bell.badge" : "bell").labelStyle(.iconOnly) }
+                    // The bell says that something is new, never how many.
+                    NavigationLink(value: NotificationsRoute()) { Label(state.unread > 0 ? "Notifications, something new" : "Notifications", systemImage: state.unread > 0 ? "bell.badge" : "bell").labelStyle(.iconOnly) }
                         .accessibilityIdentifier("open-notifications")
                 }
-                ToolbarItemGroup(placement: .topBarTrailing) {
-                    NavigationLink(value: SuggestionsRoute()) { Label("Recommendations", systemImage: "tray").labelStyle(.iconOnly) }.accessibilityIdentifier("open-recommendations")
-                    AddResponseButton()
-                }
+                ToolbarItem(placement: .topBarTrailing) { AddResponseButton() }
             }
     }
     private func load() async {
@@ -62,32 +66,19 @@ struct HomeView: View {
         loading = true; error = nil
         if loadedScope != scope { cursor = nil; responses = [] }
         defer { if request == token { loading = false } }
-        await loadFeed(key: key, token: token)
-        if request == token && key == requestKey { loadedScope = scope }
-    }
-    private func isCurrent(_ key: String, _ token: UUID) -> Bool { !Task.isCancelled && requestKey == key && request == token }
-    private func loadFeed(key: String, token: UUID) async {
-        let selected = scope
         do {
-            let initialScope = selected == "Everyone" ? "everyone" : "following"
-            let limit = selected == "For you" ? "3" : "24"
-            var page: FeedPage = try await state.api.get("discovery/feed", query: ["scope": initialScope, "limit": limit])
-            var nextFeedScope = initialScope, nextHeading = "From your circle"
-            if selected == "For you" && page.entries.isEmpty {
-                page = try await state.api.get("discovery/feed", query: ["scope": "everyone", "limit": limit])
-                nextFeedScope = "everyone"; nextHeading = "From the community"
-            }
+            let page: FeedPage = try await state.api.get("discovery/feed", query: ["scope": scope, "limit": "20", "kind": "written"])
             guard isCurrent(key, token) else { return }
-            responses = page.entries; cursor = page.nextCursor
-            feedScope = nextFeedScope; responseHeading = nextHeading
+            responses = page.entries; cursor = page.nextCursor; loadedScope = scope
         } catch { if isCurrent(key, token) { responses = []; cursor = nil; self.error = error.localizedDescription } }
     }
+    private func isCurrent(_ key: String, _ token: UUID) -> Bool { !Task.isCancelled && requestKey == key && request == token }
     private func loadMore() async {
         guard let cursor, !loading else { return }
         let key = requestKey, token = request
         loading = true; defer { if isCurrent(key, token) { loading = false } }
         do {
-            let page: FeedPage = try await state.api.get("discovery/feed", query: ["scope": feedScope, "limit": "24", "cursor": cursor])
+            let page: FeedPage = try await state.api.get("discovery/feed", query: ["scope": scope, "limit": "20", "kind": "written", "cursor": cursor])
             guard isCurrent(key, token) else { return }
             let ids = Set(responses.map(\.id)); responses += page.entries.filter { !ids.contains($0.id) }; self.cursor = page.nextCursor
         } catch { state.handle(error) }

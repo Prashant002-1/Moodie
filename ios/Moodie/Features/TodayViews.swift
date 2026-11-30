@@ -3,8 +3,8 @@ import MoodieCore
 
 struct DailyRoute: Hashable { let day: String }
 
-/// The top of Home: today's question, what is waiting, a memory, and one film through people.
-/// One read. Nothing here counts days.
+/// The top of Home: tonight's film, today's question and a memory. One read.
+/// Nothing here counts days, and nothing says what is waiting: that is Tonight's to deal.
 struct TodaySection: View {
     @Environment(AppState.self) private var state
     @State private var today: Today?
@@ -15,30 +15,8 @@ struct TodaySection: View {
             if let today {
                 if let tonight = today.tonight { TonightHomeCard(choices: tonight) }
                 question(today)
-                if !today.waiting.isEmpty {
-                    NavigationLink(value: SuggestionsRoute()) {
-                        HStack(alignment: .firstTextBaseline) {
-                            Text(Phrase.listed(today.waiting.lines).capitalizedSentence + ".").font(.text(.subheadline, weight: .medium))
-                                .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-                            Image(systemName: "chevron.right").font(.text(.caption2, weight: .semibold)).foregroundStyle(MoodieTheme.secondary)
-                        }.frame(minHeight: 44).contentShape(Rectangle())
-                    }.buttonStyle(.plain).accessibilityIdentifier("today-waiting")
-                }
                 if let memory = today.memory { MemoryRow(memory: memory) }
                 if today.diary < 4 { StarterFilmsSection() }
-                if let film = today.film, !film.paths.isEmpty {
-                    VStack(alignment: .leading, spacing: 14) {
-                        HStack {
-                            Text("Through people").font(.display(.title2))
-                            Spacer()
-                            NavigationLink("See all", value: PathsRoute()).font(.text(.caption, weight: .medium)).frame(minHeight: 44)
-                                .accessibilityIdentifier("open-paths")
-                        }
-                        PathCard(item: film)
-                    }
-                }
-                // Asked once, after a few films, and never in the way of anything.
-                if today.diary >= 3, UsageChoice(state.user?.usageAnalytics) == .unset { UsageAskCard() }
             }
             if let error { InlineError(message: error) { Task { await load() } } }
         }
@@ -79,11 +57,6 @@ struct TodaySection: View {
         do { today = try await state.api.get("today", query: ["day": Day.local()]); error = nil }
         catch { if !(error is CancellationError) && today == nil { self.error = "Today couldn’t be loaded." } }
     }
-}
-
-private extension String {
-    /// "1 reminder is due and 2 films…" reads as a sentence once its first letter is a capital.
-    var capitalizedSentence: String { prefix(1).uppercased() + dropFirst() }
 }
 
 /// "A year ago today": a viewing from your own diary, shown only to you.

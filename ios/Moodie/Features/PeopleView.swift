@@ -16,6 +16,8 @@ struct PeopleView: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 20) {
                 ReadingTabs(choices: ["Discover", "Following"], selection: $section).padding(.top, 4)
+                // People with a reason to meet them come before the rest, as on the web.
+                if section == "Discover" && query.isEmpty { IntroductionsSection(limit: 4) }
                 ForEach(people) { PersonRow(person: $0); Divider() }
                 if offset != nil { Button("More people") { Task { await load(more: true) } }.disabled(loading) }
                 if loading { ProgressView().frame(maxWidth: .infinity) }
@@ -33,9 +35,6 @@ struct PeopleView: View {
             }.padding(.horizontal, 20).padding(.bottom, 24).frame(maxWidth: 680).frame(maxWidth: .infinity)
         }.moodieScreen().navigationTitle("People").navigationBarTitleDisplayMode(.inline).task(id: requestKey) { await load() }.refreshable { await load() }
             .searchable(text: $query, prompt: "Name or bio")
-            .toolbar { ToolbarItem(placement: .topBarTrailing) {
-                NavigationLink(value: SuggestionsRoute()) { Label("Recommendations", systemImage: "tray").labelStyle(.iconOnly) }
-            } }
     }
     private func load(more: Bool = false) async {
         let key = requestKey, token = UUID(); request = token
@@ -138,8 +137,6 @@ struct MemberView: View {
     @State private var report = false
     @State private var blocking = false
     @State private var blockBusy = false
-    private var followerCount: Int { profile?.person.followers ?? profile?.followers?.count ?? 0 }
-    private var followingCount: Int { profile?.person.followingCount ?? profile?.following?.count ?? 0 }
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 22) {
@@ -157,10 +154,10 @@ struct MemberView: View {
                         }
                         WrappingLayout(spacing: 16, rowSpacing: 4) {
                             FollowButton(person: profile.person)
-                            NavigationLink("\(followerCount) \(followerCount == 1 ? "follower" : "followers")") {
+                            NavigationLink("Followers") {
                                 MemberConnectionsView(username: username, kind: .followers)
                             }.frame(minHeight: 44)
-                            NavigationLink("\(followingCount) following") {
+                            NavigationLink("Following") {
                                 MemberConnectionsView(username: username, kind: .following)
                             }.frame(minHeight: 44)
                         }.font(.text(.caption)).foregroundStyle(MoodieTheme.secondary)
@@ -168,22 +165,11 @@ struct MemberView: View {
                         if let shared = profile.person.sharedFilmTitle {
                             Text("You both watched \(shared)").font(.text(.subheadline)).foregroundStyle(MoodieTheme.secondary)
                         }
-                        if profile.person.id != state.user?.id {
-                            HStack(spacing: 16) {
-                                NavigationLink(value: SuggestionsRoute(personId: profile.person.id, personName: profile.person.username)) {
-                                    VStack(alignment: .leading, spacing: 4) {
-                                        Text("Between you").font(.text(.subheadline, weight: .medium))
-                                        Text("Recommendations and replies").font(.text(.caption)).foregroundStyle(MoodieTheme.secondary)
-                                    }.frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
-                                }.buttonStyle(.plain).accessibilityIdentifier("member-recommendations")
-                                if profile.person.followsYou == true {
-                                    RecommendFilmButton(title: "Recommend to \(profile.person.username)", recipient: profile.person, iconOnly: true)
-                                        .accessibilityIdentifier("recommend-to-member")
-                                } else { Image(systemName: "chevron.right").font(.text(.caption2)).foregroundStyle(MoodieTheme.secondary) }
-                            }.padding(14).background(MoodieTheme.surface, in: RoundedRectangle(cornerRadius: 12))
+                        // One thing to do for someone who follows you back: send them a film. Nothing else is offered here.
+                        if profile.person.id != state.user?.id, profile.person.followsYou == true {
+                            RecommendFilmButton(title: "Recommend a film", recipient: profile.person).accessibilityIdentifier("recommend-to-member")
                         }
                     }.padding(.top, 8)
-                    Text("\(profile.person.films ?? 0) films").font(.text(.caption)).foregroundStyle(MoodieTheme.secondary)
                     ReadingTabs(choices: ["Responses", "Films"], selection: $section)
                     if section == "Responses" {
                         ForEach(entries) { ResponseCard(response: $0, showsAuthor: false); Divider() }

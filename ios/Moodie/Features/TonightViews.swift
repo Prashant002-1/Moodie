@@ -85,11 +85,8 @@ struct TonightView: View {
                 if pick.told {
                     Text("\(person.username) knows it is tonight.").font(.text(.subheadline)).foregroundStyle(MoodieTheme.secondary)
                 } else {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Button("Tell \(person.username) it’s tonight") { Task { await tell(pick) } }
-                            .buttonStyle(MoodieActionStyle(primary: false)).disabled(busy).accessibilityIdentifier("tonight-tell")
-                        Text("Nobody is told unless you say so.").font(.text(.caption)).foregroundStyle(MoodieTheme.secondary)
-                    }
+                    Button("Tell \(person.username) it’s tonight") { Task { await tell(pick) } }
+                        .buttonStyle(MoodieActionStyle(primary: false)).disabled(busy).accessibilityIdentifier("tonight-tell")
                 }
             }
             HStack(spacing: 16) {
@@ -263,10 +260,6 @@ private struct TonightWords: View {
             HStack(spacing: 8) {
                 if let person = item.person { Avatar(name: person.username, size: 24) }
                 Text(item.through).font(.text(.subheadline))
-                if item.due {
-                    Text("Reminder due").font(.text(.caption2, weight: .semibold)).padding(.horizontal, 8).padding(.vertical, 3)
-                        .background(MoodieTheme.surface, in: Capsule())
-                }
             }
             NavigationLink(value: item.film) {
                 Text(item.film.title).font(.display(.largeTitle)).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
@@ -284,11 +277,10 @@ private struct TonightWords: View {
     }
 }
 
-/// Everything the hand was drawn from, one step away.
+/// Everything the hand was drawn from, one step away. Two plain rows, no heading and no counts.
 private struct TonightEverything: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            QuietLabel(text: "Everything waiting").padding(.bottom, 6)
             NavigationLink(value: SuggestionsRoute()) { row("Recommended to you") }.buttonStyle(.plain).accessibilityIdentifier("tonight-recommendations")
             NavigationLink(value: PathsRoute()) { row("Through people") }.buttonStyle(.plain).accessibilityIdentifier("tonight-paths")
         }.padding(.top, 12)

@@ -45,6 +45,24 @@ Built and run on a simulator in CI (`iphone-app`, `iphone-ui`); the pictures of 
 
 Not done here: swiping the front card away (a drag inside a scrolling page needs a device to get right), and the poster growing into the film's page.
 
+## November 30: quiet screens
+
+After the owner's word that statuses, counts and extra buttons get in the way ([PHILOSOPHY.md, 12](../docs/PHILOSOPHY.md)). Where a row below disagrees with an older section of this file, this one is current. Checked by syntax here and by the simulator journeys in CI.
+
+| Area | Interface and behavior |
+| --- | --- |
+| Home | Tonight's film, the day's question, a memory, first films for a nearly empty diary, then "What people are saying". One filter beside that heading, Everyone or People you follow, kept between openings. No tabs, no line saying what is waiting, no recommended-to-you card, no film through people, no people to meet, no saved shelf, no question about measuring. |
+| Top of Home | The bell and the add button. The bell shows a mark when something is new and never a number. The tray is gone: what was recommended to you is reached from the foot of Tonight, where it is used. |
+| Responses | A heart and a bubble, without numbers beside them. |
+| Tonight | No "Reminder due" label and no line under "Tell them". Two plain rows at the foot: Recommended to you, Through people. |
+| Recommendations | A filter in the top bar (For you, From you, Reminders, Archived) instead of tabs. A row is a person, a film and their words, with the reply if there is one; no status line. |
+| A recommendation | One action, "I watched it". Save for later, Link an existing viewing and Archive are under the options at the top. No status line unless it is archived. |
+| Film | Responses, people you follow first, then "More films" when there are some. No tabs, no Everyone/Following filter, no count. |
+| Person | No follower, following or film counts; Followers and Following are plain links. "Recommend a film" for someone who follows you back. The "Between you" card is gone. |
+| People | People to meet, each with the reason, at the top of Discover. No tray in the top bar. |
+| Diary | No "viewings in the past 30 days" row. |
+| Joining | One sentence under the button says what joining means (the age, the terms, the data). No switches. |
+
 ## November 29: today, discovery through people, ordered feelings
 
 Written without a Mac. The core is compiled and tested (`npm run test:native`); the screens pass a syntax check only and have not been built. See [AppStore/TESTFLIGHT.md](AppStore/TESTFLIGHT.md).

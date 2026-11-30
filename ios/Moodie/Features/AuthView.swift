@@ -13,8 +13,6 @@ struct AuthView: View {
     @State private var error: String?
     @FocusState private var focused: Field?
     // The two things a person says when they join. Neither is switched on for them.
-    @State private var oldEnough = false
-    @State private var acceptedTerms = false
     @State private var minimumAge = 16
     enum Mode: String, CaseIterable { case signIn = "Sign in", register = "Sign up", recover = "Recover account" }
     enum Field { case identifier, username, password, confirmation, recovery }
@@ -23,7 +21,6 @@ struct AuthView: View {
             && (mode != .register || (username.count >= 3 && password.count >= 10 && identifier.contains("@")))
             && (mode != .recover || (!recovery.isEmpty && password.count >= 10))
             && (mode == .signIn || password == confirmation)
-            && (mode != .register || (oldEnough && acceptedTerms))
     }
     var body: some View {
         NavigationStack {
@@ -87,11 +84,11 @@ struct AuthView: View {
                                     .accessibilityIdentifier("auth-password-confirmation")
                             }
                         }
-                        if mode == .register { joiningStatements }
                         if let error { InlineError(message: error).accessibilityIdentifier("auth-error") }
                         Button { Task { await submit() } } label: {
                             HStack { Spacer(); if busy { ProgressView().tint(MoodieTheme.canvas) }; Text(mode.rawValue); Spacer() }
                         }.buttonStyle(MoodieActionStyle()).disabled(!valid || busy).accessibilityIdentifier("auth-submit")
+                        if mode == .register { joiningStatement }
                         if mode == .signIn {
                             Button("Forgot your password?") { mode = .recover; error = nil; password = "" }
                                 .font(.text(.subheadline)).frame(minHeight: 44).disabled(busy)
@@ -118,12 +115,11 @@ struct AuthView: View {
             }
         }
     }
-    private var joiningStatements: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Toggle("I am \(minimumAge) or older", isOn: $oldEnough).accessibilityIdentifier("auth-age")
-            Toggle("I accept the terms of use", isOn: $acceptedTerms).accessibilityIdentifier("auth-terms")
-            Text("The terms and how Moodie handles your data are linked below.").font(.text(.caption)).foregroundStyle(MoodieTheme.secondary)
-        }.font(.text(.subheadline)).disabled(busy)
+    /// One sentence under the button says what joining means, in place of switches to turn on.
+    private var joiningStatement: some View {
+        Text("By joining you say you are \(minimumAge) or older, and you accept the terms and how Moodie handles your data, both linked below.")
+            .font(.text(.caption)).foregroundStyle(MoodieTheme.secondary).fixedSize(horizontal: false, vertical: true)
+            .accessibilityIdentifier("auth-joining")
             .task {
                 // The age is the server's to say. If it cannot be asked, the app's own number stands.
                 if let needs: JoinRequirements = try? await state.api.get("auth/requirements") { minimumAge = needs.minimumAge }
@@ -145,7 +141,7 @@ struct AuthView: View {
             let result: AuthResult
             switch mode {
             case .signIn: result = try await state.api.send("auth/login", body: SignInInput(identifier: identifier, password: password))
-            case .register: result = try await state.api.send("auth/register", body: RegisterInput(email: identifier, username: username, password: password, acceptTerms: acceptedTerms, confirmAge: oldEnough))
+            case .register: result = try await state.api.send("auth/register", body: RegisterInput(email: identifier, username: username, password: password, acceptTerms: true, confirmAge: true))
             case .recover: result = try await state.api.send("auth/recover", body: RecoverInput(identifier: identifier, recoveryCode: recovery, password: password))
             }
             password = ""; confirmation = ""; recovery = ""; await state.accept(result)

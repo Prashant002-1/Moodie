@@ -7,12 +7,10 @@ struct DiaryView: View {
     @State private var filter = "All"
     @State private var query = ""
     @State private var responses: [FilmResponse] = []
-    @State private var summary: DiarySummary?
     @State private var offset: Int?
     @State private var loading = false
     @State private var error: String?
     @State private var deleting: FilmResponse?
-    @State private var recentExpanded = false
     @State private var loadedCriteria: String?
     private var criteria: String { "\(query)-\(filter)" }
     private var requestKey: String { "\(section)-\(query)-\(filter)-\(state.revision)" }
@@ -36,14 +34,6 @@ struct DiaryView: View {
                 }.listRowSeparator(.hidden)
             }.listRowBackground(Color.clear)
             if section == "Viewings" {
-                if query.isEmpty, filter == "All", let recent = summary?.recent, recent.entries > 0 {
-                    DisclosureGroup(isExpanded: $recentExpanded) {
-                        FeelingTrace(feelings: recent.feelings).padding(.vertical, 8)
-                    } label: {
-                        Text("\(recent.entries) \(recent.entries == 1 ? "viewing" : "viewings") in the past 30 days")
-                            .font(.text(.subheadline)).foregroundStyle(MoodieTheme.secondary)
-                    }.listRowBackground(Color.clear).listRowSeparator(.hidden)
-                }
                 if filter != "All" {
                     HStack {
                         Label("\(filter) viewings", systemImage: filter == "Private" ? "lock" : "globe")
@@ -116,11 +106,9 @@ struct DiaryView: View {
         defer { if key == requestKey { loading = false } }
         do {
             try await Task.sleep(for: .milliseconds(200))
-            async let page: DiaryPage = state.api.get("diary", query: parameters())
-            async let counts: DiarySummary = state.api.get("diary/summary")
-            let result = try await (page, counts); try Task.checkCancellation()
+            let page: DiaryPage = try await state.api.get("diary", query: parameters()); try Task.checkCancellation()
             guard key == requestKey else { return }
-            responses = result.0.entries; offset = result.0.nextOffset; summary = result.1; loadedCriteria = criteria
+            responses = page.entries; offset = page.nextOffset; loadedCriteria = criteria
         } catch {
             guard !Task.isCancelled, key == requestKey else { return }
             self.error = error.localizedDescription

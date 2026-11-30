@@ -135,6 +135,8 @@ public struct FilmResponse: Codable, Identifiable, Hashable, Sendable {
     public var liked: Bool?
     public let commentCount: Int?
     public let viewingCount: Int?
+    /// Whether the person reading follows whoever wrote this. Used to put those people first, never shown as a label.
+    public let following: Bool?
     public let enjoyment: Enjoyment?
     public let highlights: [ResponseHighlight]?
     public let neutral: Double

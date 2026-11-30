@@ -43,16 +43,6 @@ final class ScreenGalleryTests: XCTestCase {
             let cancel = app.buttons["Cancel"]; if cancel.exists { cancel.tap() } else { app.swipeDown(velocity: .fast) }
             sleep(1)
         }
-        if tap(app.buttons["open-recommendations"]) {
-            sleep(2); snap(app, "\(scheme)-recommendations")
-            let first = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "thought of you")).firstMatch
-            if tap(first, wait: 3) { sleep(2); snap(app, "\(scheme)-recommendation"); app.swipeUp(); sleep(1); snap(app, "\(scheme)-recommendation-2"); back(app) }
-            back(app)
-        }
-        let paths = app.buttons["open-paths"]
-        for _ in 0..<5 where !(paths.exists && paths.isHittable) { app.swipeUp() }
-        if tap(paths, wait: 2) { sleep(2); snap(app, "\(scheme)-paths"); back(app) }
-
         app.tabBars.buttons["Tonight"].tap(); sleep(4); snap(app, "\(scheme)-tonight")
         if tap(app.buttons["tonight-pass"], wait: 3) { sleep(2); snap(app, "\(scheme)-tonight-second") }
         if tap(app.buttons["tonight-pass"], wait: 3) { sleep(2); snap(app, "\(scheme)-tonight-third") }
@@ -63,6 +53,19 @@ final class ScreenGalleryTests: XCTestCase {
             app.tabBars.buttons["Tonight"].tap(); sleep(2)
             if tap(app.buttons["tonight-clear"], wait: 3) { sleep(2) }
         }
+        // What was recommended, and the films through people, are reached from the foot of Tonight.
+        let everything = app.buttons["tonight-recommendations"]
+        for _ in 0..<6 where !(everything.exists && everything.isHittable) { app.swipeUp() }
+        if tap(everything, wait: 3) {
+            sleep(2); snap(app, "\(scheme)-recommendations")
+            let first = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "suggestion-")).firstMatch
+            if tap(first, wait: 3) { sleep(2); snap(app, "\(scheme)-recommendation"); app.swipeUp(); sleep(1); snap(app, "\(scheme)-recommendation-2"); back(app) }
+            if tap(app.buttons["recommendations-show"], wait: 3) { sleep(1); snap(app, "\(scheme)-recommendations-filter"); app.buttons["For you"].firstMatch.tap(); sleep(1) }
+            back(app)
+        }
+        let paths = app.buttons["tonight-paths"]
+        for _ in 0..<4 where !(paths.exists && paths.isHittable) { app.swipeUp() }
+        if tap(paths, wait: 3) { sleep(2); snap(app, "\(scheme)-paths"); back(app) }
 
         app.tabBars.buttons["Search"].tap(); sleep(2); snap(app, "\(scheme)-search")
         let field = app.searchFields.firstMatch
