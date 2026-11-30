@@ -79,7 +79,7 @@ struct PersonRow: View {
                         VStack(alignment: .leading, spacing: 8) {
                             Text(title).font(.display(.headline))
                             if let note = person.latestNote, !note.isEmpty {
-                                Text(note).font(.display(.callout)).lineSpacing(3).lineLimit(3)
+                                Text(note).font(.words(.callout)).lineSpacing(3).lineLimit(3)
                             }
                         }.frame(maxWidth: .infinity, alignment: .leading)
                         Poster(path: person.latestPosterPath, width: 44, title: title)
@@ -289,7 +289,7 @@ struct ActivityView: View {
                             Text(activityDescription(event))
                                 .font(.text(.subheadline)).foregroundStyle(MoodieTheme.secondary)
                             if let body = event.commentBody { Text(body).font(.text(.subheadline)).lineLimit(3) }
-                            else if event.kind == "response", let note = event.note { Text(note).font(.display(.callout)).lineLimit(3) }
+                            else if event.kind == "response", let note = event.note { Text(note).font(.words(.callout)).lineLimit(3) }
                         }
                     }.padding(.vertical, 6)
                 }.listRowBackground(Color.clear)

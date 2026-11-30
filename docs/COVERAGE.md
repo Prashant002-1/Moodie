@@ -56,7 +56,7 @@ Written 2026-11-30. One person is building what a company would staff with a doz
 | Privacy text in the app | Has | T | Describes what the code does. |
 | **A public privacy policy at a web address** | Missing | T | The App Store requires the address. Text has to be the owner's. |
 | **Terms of use, accepted at sign-up** | This round (draft) | T | Apple requires agreement to terms for apps with content from other people. The words are a draft for the owner to review. |
-| **Minimum age, confirmed at sign-up** | This round | T | Set to 16 in configuration; the owner's decision. |
+| **Minimum age, confirmed at sign-up** | Has | T | 16, confirmed by the owner on 2026-11-30. `MINIMUM_AGE` in configuration. |
 | Community guidelines | Has | T | |
 | Copyright complaints (a contact and a process) | Missing | P | People upload photos. |
 | TMDB attribution | Has | T | Terms of use to be confirmed for a public release. |
@@ -154,6 +154,6 @@ Not a goal now. Nothing is built: no payments, no advertising. If it becomes one
 
 - Approve the upload to AWS and choose the public address.
 - The Apple developer account, the app record, signing.
-- The words of the privacy policy and the terms, and the minimum age.
+- The words of the privacy policy and the terms. (The minimum age is settled: 16, confirmed 2026-11-30.)
 - A support address and a domain.
 - The name, and the feeling vocabulary.

@@ -43,11 +43,11 @@ struct ResponseCard: View {
             }
             if !response.note.isEmpty {
                 if expanded {
-                    Text(response.note).font(.display(.title3, weight: .medium)).lineSpacing(5).textSelection(.enabled)
+                    Text(response.note).font(.words(.title3)).lineSpacing(5).textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 } else {
                     NavigationLink(value: ResponseRoute(response: response)) {
-                        Text(response.note).font(.display(.body)).lineSpacing(4).lineLimit(5)
+                        Text(response.note).font(.words(.body)).lineSpacing(4).lineLimit(5)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }.buttonStyle(.plain).accessibilityIdentifier("read-response-\(response.id)")
                 }

@@ -1,24 +1,24 @@
 import SwiftUI
 import UIKit
 
-/// Moodie's two voices, the same as on the web. Cormorant for film titles, page titles and what people
-/// wrote; Jost for everything the interface says. Both are bundled (SIL Open Font License) and scale
-/// with the person's text size. A face that fails to load falls back to the system's.
+/// Moodie's type, the same as on the web. Fraunces, a sturdy serif used heavy, for film titles, page
+/// titles and the few lines Moodie says large. Geist for everything else, including what people wrote.
+/// Nothing is italic and nothing is lighter than regular. Both are bundled (SIL Open Font License) and
+/// scale with the person's text size. A face that fails to load falls back to the system's.
 enum Typeface {
-    static func display(_ weight: Font.Weight, italic: Bool = false) -> String {
-        if italic { return weight == .regular || weight == .medium ? "Cormorant-MediumItalic" : "Cormorant-SemiBoldItalic" }
+    static func display(_ weight: Font.Weight) -> String {
         switch weight {
-        case .bold, .heavy, .black: return "Cormorant-Bold"
-        case .regular, .medium, .light, .thin, .ultraLight: return "Cormorant-Medium"
-        default: return "Cormorant-SemiBold"
+        case .bold, .heavy, .black: return "Fraunces-Bold"
+        case .regular, .medium, .light, .thin, .ultraLight: return "Fraunces-Medium"
+        default: return "Fraunces-SemiBold"
         }
     }
     static func text(_ weight: Font.Weight) -> String {
         switch weight {
-        case .bold, .heavy, .black: return "Jost-Bold"
-        case .semibold: return "Jost-SemiBold"
-        case .medium: return "Jost-Medium"
-        default: return "Jost-Regular"
+        case .bold, .heavy, .black: return "Geist-Bold"
+        case .semibold: return "Geist-SemiBold"
+        case .medium: return "Geist-Medium"
+        default: return "Geist-Regular"
         }
     }
     /// The size each text style has at the default text size.
@@ -37,18 +37,13 @@ enum Typeface {
         @unknown default: return 17
         }
     }
-    static func isTitle(_ style: Font.TextStyle) -> Bool {
-        style == .largeTitle || style == .title || style == .title2 || style == .title3 || style == .headline
-    }
-    /// The serif is drawn small for its size, so it is set a little larger to sit level with the sans.
-    static let displayScale: CGFloat = 1.2
 
     /// Bars are drawn by the system: give them the same two faces.
     @MainActor static func applyToBars() {
         let ink = UIColor(named: "Ink") ?? .label
         let bar = UINavigationBar.appearance()
-        if let large = UIFont(name: display(.semibold), size: 36) { bar.largeTitleTextAttributes = [.font: UIFontMetrics(forTextStyle: .largeTitle).scaledFont(for: large), .foregroundColor: ink] }
-        if let inline = UIFont(name: display(.semibold), size: 21) { bar.titleTextAttributes = [.font: UIFontMetrics(forTextStyle: .headline).scaledFont(for: inline), .foregroundColor: ink] }
+        if let large = UIFont(name: display(.semibold), size: 34) { bar.largeTitleTextAttributes = [.font: UIFontMetrics(forTextStyle: .largeTitle).scaledFont(for: large), .foregroundColor: ink] }
+        if let inline = UIFont(name: display(.semibold), size: 18) { bar.titleTextAttributes = [.font: UIFontMetrics(forTextStyle: .headline).scaledFont(for: inline), .foregroundColor: ink] }
         if let item = UIFont(name: text(.medium), size: 17) {
             UIBarButtonItem.appearance().setTitleTextAttributes([.font: item], for: .normal)
             UIBarButtonItem.appearance().setTitleTextAttributes([.font: item], for: .highlighted)
@@ -61,15 +56,18 @@ enum Typeface {
 }
 
 extension Font {
-    /// Cormorant: a film's title, a page's title, a person's words. Titles are heavy; words are not.
-    static func display(_ style: Font.TextStyle, weight: Font.Weight? = nil, italic: Bool = false) -> Font {
-        let chosen = weight ?? (Typeface.isTitle(style) ? Font.Weight.semibold : Font.Weight.medium)
-        return .custom(Typeface.display(chosen, italic: italic), size: (Typeface.size(style) * Typeface.displayScale).rounded(), relativeTo: style)
+    /// Fraunces, heavy: a film's title, a page's title, a line Moodie says large.
+    static func display(_ style: Font.TextStyle, weight: Font.Weight? = nil) -> Font {
+        .custom(Typeface.display(weight ?? Font.Weight.semibold), size: Typeface.size(style), relativeTo: style)
     }
-    /// Jost: everything the interface says.
+    /// Geist: everything the interface says.
     static func text(_ style: Font.TextStyle, weight: Font.Weight? = nil) -> Font {
         let chosen = weight ?? (style == .headline ? Font.Weight.semibold : Font.Weight.regular)
         return .custom(Typeface.text(chosen), size: Typeface.size(style), relativeTo: style)
+    }
+    /// What a person wrote: Geist, regular and upright, at a reading size. `.title3` is the size for words read on their own screen.
+    static func words(_ style: Font.TextStyle = .body) -> Font {
+        .custom(Typeface.text(.regular), size: style == .title3 ? 18 : Typeface.size(style), relativeTo: style)
     }
 }
 

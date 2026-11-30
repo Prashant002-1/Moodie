@@ -42,7 +42,7 @@
 .starter__who .tabs { margin: 0; }
 
 /* An answer pressed onto a poster, the way a ticket is stamped. */
-.stamp { position: absolute; inset: 0; display: grid; place-items: center; padding: 6px; text-align: center; font-family: var(--m-font-display); font-style: italic; font-weight: 600; font-size: 1.375rem; line-height: 1.1; color: var(--m-color-ink); transform: rotate(-7deg); animation: stamp var(--m-motion-base) var(--m-ease-out) both; }
+.stamp { position: absolute; inset: 0; display: grid; place-items: center; padding: 6px; text-align: center; font-family: var(--m-font-display); font-weight: 700; font-size: 1.1875rem; line-height: 1.1; letter-spacing: -0.01em; color: var(--m-color-ink); transform: rotate(-7deg); animation: stamp var(--m-motion-base) var(--m-ease-out) both; }
 @keyframes stamp { from { opacity: 0; transform: rotate(-7deg) scale(1.5); } }
 
 /* ---- Drawn marks and small motions ---------------------------------------- */
@@ -61,7 +61,7 @@
 @keyframes fly { from { opacity: 0; transform: translate(-28px, 14px) rotate(-14deg); } }
 /* What someone made of a film, pressed onto its poster as a tag. */
 .poster-stamped { position: relative; display: block; flex: none; align-self: start; }
-.stamp.stamp--tag { inset: auto auto 10px -8px; display: inline-block; padding: 4px 12px; border-radius: var(--m-radius-pill); background: var(--m-color-accent); color: var(--m-color-on-accent); font-size: 1.125rem; white-space: nowrap; }
+.stamp.stamp--tag { inset: auto auto 10px -8px; display: inline-block; padding: 4px 12px; border-radius: var(--m-radius-pill); background: var(--m-color-accent); color: var(--m-color-on-accent); font-size: 1rem; white-space: nowrap; }
 
 /* ---- One film, one person ------------------------------------------------- */
 /* What the people you know made of this film: their faces, then a sentence. */

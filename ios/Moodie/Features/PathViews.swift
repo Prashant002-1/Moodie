@@ -46,7 +46,7 @@ struct PathCard: View {
                     }
                     if !lead.response.note.isEmpty {
                         NavigationLink(value: ActivityResponseRoute(id: lead.response.id)) {
-                            Text(lead.response.note).font(.display(.body)).lineSpacing(3).lineLimit(3).frame(maxWidth: .infinity, alignment: .leading)
+                            Text(lead.response.note).font(.words(.body)).lineSpacing(3).lineLimit(3).frame(maxWidth: .infinity, alignment: .leading)
                         }.buttonStyle(.plain)
                     }
                     if let why = lead.reason.sentence(person: lead.person.username) {
@@ -239,7 +239,7 @@ struct StarterFilmsSection: View {
                                     .opacity(answers[film.id] == nil ? 1 : 0.3)
                                     .overlay {
                                         if let given = answers[film.id] {
-                                            Text(given.title).font(.display(.headline, weight: .medium, italic: true)).multilineTextAlignment(.center)
+                                            Text(given.title).font(.display(.headline)).multilineTextAlignment(.center)
                                                 .rotationEffect(.degrees(-7)).padding(6)
                                         }
                                     }

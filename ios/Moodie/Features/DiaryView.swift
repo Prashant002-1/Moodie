@@ -172,7 +172,7 @@ struct DiaryEntryRow: View {
                     }.frame(maxWidth: .infinity, alignment: .leading)
                     Poster(path: response.posterPath, width: 42, title: response.title)
                 }
-                if !response.note.isEmpty { Text(response.note).font(.display(.callout)).lineSpacing(3).lineLimit(3) }
+                if !response.note.isEmpty { Text(response.note).font(.words(.callout)).lineSpacing(3).lineLimit(3) }
                 FeelingTrace(feelings: response.feelings)
             }
         }.foregroundStyle(MoodieTheme.ink).padding(.vertical, 12)

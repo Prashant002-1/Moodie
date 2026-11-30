@@ -37,15 +37,13 @@
 	</dict>
 	<key>UIAppFonts</key>
 	<array>
-		<string>Cormorant-Bold.ttf</string>
-		<string>Cormorant-Medium.ttf</string>
-		<string>Cormorant-MediumItalic.ttf</string>
-		<string>Cormorant-SemiBold.ttf</string>
-		<string>Cormorant-SemiBoldItalic.ttf</string>
-		<string>Jost-Bold.ttf</string>
-		<string>Jost-Medium.ttf</string>
-		<string>Jost-Regular.ttf</string>
-		<string>Jost-SemiBold.ttf</string>
+		<string>Fraunces-Bold.ttf</string>
+		<string>Fraunces-Medium.ttf</string>
+		<string>Fraunces-SemiBold.ttf</string>
+		<string>Geist-Bold.ttf</string>
+		<string>Geist-Medium.ttf</string>
+		<string>Geist-Regular.ttf</string>
+		<string>Geist-SemiBold.ttf</string>
 	</array>
 	<key>UIApplicationSceneManifest</key>
 	<dict>

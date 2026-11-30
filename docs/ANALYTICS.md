@@ -89,7 +89,7 @@ It is not a goal. It would be a separate purpose with its own yes, and none of t
 ## Not done, and not known
 
 - **The apps do not send events yet.** The iPhone app has the question, the switch and the sender written; none of it has been compiled. The web has the switch and the download.
-- **Children.** Sign-up does not ask age. US law requires a parent's consent before collecting from under-13s ([FTC rule](https://www.federalregister.gov/documents/2025/04/22/2025-05904/childrens-online-privacy-protection-rule)). Decide the minimum age and say it in the terms before a public release.
+- **Children.** Settled on 2026-11-30: the minimum age is 16, which a person confirms at sign-up, so nothing is knowingly collected from anyone younger. US law requires a parent's consent before collecting from under-13s ([FTC rule](https://www.federalregister.gov/documents/2025/04/22/2025-05904/childrens-online-privacy-protection-rule)); 16 is also the default age of consent to data processing under EU law. The terms still have to say it in words a lawyer has read.
 - **A privacy policy** in words for people. This file is the map it should be written from.
 - **Where the data is held**, and transfers out of the EU. Depends on the hosting choice.
 - **Which lawful basis a regulator would accept for counted days.** Legitimate interest is the usual reading. Not found stated by a regulator.

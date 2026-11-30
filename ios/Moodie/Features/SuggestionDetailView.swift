@@ -143,7 +143,7 @@ struct SuggestionDetailView: View {
             SpoilerContent(hidden: reply.containsSpoilers && item.recipientId != state.user?.id) {
                 VStack(alignment: .leading, spacing: 12) {
                     ResponseDetails(enjoyment: reply.enjoyment, highlights: reply.highlights)
-                    if !reply.note.isEmpty { Text(reply.note).font(.display(.title3, weight: .medium, italic: true)).lineSpacing(3).textSelection(.enabled) }
+                    if !reply.note.isEmpty { Text(reply.note).font(.words(.title3)).lineSpacing(3).textSelection(.enabled) }
                     if let feelings = reply.feelings { FeelingTrace(feelings: feelings) }
                 }
                 if let theirs = item.sourceFeelings, let received = reply.feelings {

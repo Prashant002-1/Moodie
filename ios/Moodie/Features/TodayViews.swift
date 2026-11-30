@@ -97,7 +97,7 @@ struct MemoryRow: View {
                     Text(memory.title).font(.text(.caption, weight: .semibold)).foregroundStyle(MoodieTheme.secondary)
                     Text(memory.entry.title).font(.display(.headline))
                     if let enjoyment = memory.entry.enjoyment { Text(enjoyment.title).font(.text(.subheadline)).foregroundStyle(MoodieTheme.secondary) }
-                    if !memory.entry.note.isEmpty { Text(memory.entry.note).font(.display(.callout)).lineLimit(2) }
+                    if !memory.entry.note.isEmpty { Text(memory.entry.note).font(.words(.callout)).lineLimit(2) }
                 }.frame(maxWidth: .infinity, alignment: .leading)
             }.contentShape(Rectangle())
         }.buttonStyle(.plain).accessibilityIdentifier("today-memory")

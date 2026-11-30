@@ -38,7 +38,7 @@ struct AIModeOption: View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: MoodieTokens.Space.s3) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text(mode.numeral).font(.display(.callout)).italic().foregroundStyle(MoodieTokens.Palette.inkMuted)
+                    Text(mode.numeral).font(.display(.callout, weight: .semibold)).foregroundStyle(MoodieTokens.Palette.inkMuted)
                     Spacer()
                     Image(systemName: selected ? "largecircle.fill.circle" : "circle").font(.text(.title3))
                         .foregroundStyle(selected ? MoodieTokens.Palette.ink : MoodieTokens.Palette.ruleStrong)

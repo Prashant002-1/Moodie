@@ -25,7 +25,7 @@ struct SavedResponseView: View {
                 }.padding(.top, 12).accessibilityIdentifier("response-saved")
                 VStack(alignment: .leading, spacing: 14) {
                     FilmRow(film: response.film)
-                    if !response.note.isEmpty { Text(response.note).font(.display(.body)).lineSpacing(3).lineLimit(3) }
+                    if !response.note.isEmpty { Text(response.note).font(.words(.body)).lineSpacing(3).lineLimit(3) }
                     FeelingTrace(feelings: response.feelings)
                     ResponseDetails(enjoyment: response.enjoyment, highlights: response.highlights ?? [])
                     NavigationLink(value: ResponseRoute(response: response)) {

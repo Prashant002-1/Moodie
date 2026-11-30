@@ -41,7 +41,7 @@ struct SendSuggestionView: View {
                 VStack(alignment: .leading, spacing: 24) {
                     PageHeading(title: "A film for \(sent.recipientUsername)", subtitle: sent.reason == reason.trimmingCharacters(in: .whitespacesAndNewlines) ? "Your recommendation is sent." : "You’ve already recommended this film. Your original note is below.")
                     FilmRow(film: sent.film)
-                    Text(sent.reason).font(.display(.body, italic: true))
+                    Text(sent.reason).font(.words(.body))
                     NavigationLink("Open your recommendation", value: SuggestionRoute(id: sent.id)).buttonStyle(.borderedProminent)
                     Spacer()
                 }.padding(24).moodieScreen().navigationTitle("Sent").navigationBarTitleDisplayMode(.inline)

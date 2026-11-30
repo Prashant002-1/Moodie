@@ -66,7 +66,7 @@ struct TonightView: View {
                 }.frame(maxWidth: .infinity, alignment: .leading)
             }.accessibilityElement(children: .combine).accessibilityIdentifier("tonight-chosen")
             if !pick.words.isEmpty {
-                Text(pick.words).font(.display(.title3, weight: .medium, italic: true)).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
+                Text(pick.words).font(.words(.title3)).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
             }
             if pick.canTell, let person = pick.person {
                 if pick.told {
@@ -253,9 +253,9 @@ private struct TonightWords: View {
             }.buttonStyle(.plain).accessibilityIdentifier("tonight-title")
             TonightMeta(film: item.film)
             if !item.words.isEmpty {
-                Text(item.words).font(.display(.title3, weight: .medium, italic: true)).lineSpacing(3).lineLimit(5).fixedSize(horizontal: false, vertical: true)
+                Text(item.words).font(.words(.title3)).lineSpacing(3).lineLimit(5).fixedSize(horizontal: false, vertical: true)
             } else if let overview = item.film.overview, !overview.isEmpty {
-                Text(overview).font(.display(.body)).foregroundStyle(MoodieTheme.secondary).lineLimit(3)
+                Text(overview).font(.words(.body)).foregroundStyle(MoodieTheme.secondary).lineLimit(3)
             }
             if !item.why.isEmpty {
                 Text(item.why).font(.text(.subheadline)).foregroundStyle(MoodieTheme.secondary).fixedSize(horizontal: false, vertical: true)
