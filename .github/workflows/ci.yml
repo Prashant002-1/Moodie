@@ -103,9 +103,31 @@ jobs:
           set -o pipefail
           xcodebuild -project ios/Moodie.xcodeproj -scheme Moodie -configuration Debug \
             -destination "platform=iOS Simulator,id=$SIMULATOR" -derivedDataPath build/derived \
+            -resultBundlePath build/result.xcresult \
             MOODIE_API_URL=http://127.0.0.1:3101/api -collect-test-diagnostics never test 2>&1 \
             | tee test.log | grep -E "error:|Test Case|XCTAssert|failed|passed|TEST (SUCCEEDED|FAILED)|\*\* " || true
           grep -q "TEST SUCCEEDED" test.log
+      - name: Collect the pictures the tests took
+        if: always()
+        run: |
+          xcrun xcresulttool export attachments --path build/result.xcresult --output-path build/raw || exit 0
+          mkdir -p build/screens
+          python3 - <<'PY'
+          import json, os, re, shutil
+          manifest = json.load(open('build/raw/manifest.json'))
+          for test in manifest:
+              for item in test.get('attachments', []):
+                  name = item.get('suggestedHumanReadableName') or item['exportedFileName']
+                  if not name.lower().endswith(('.png', '.jpg', '.jpeg', '.heic')): continue
+                  clean = re.sub(r'_\d+_[0-9A-F-]{36}', '', name)
+                  clean = re.sub(r'[^A-Za-z0-9._-]+', '-', clean)
+                  shutil.copy(os.path.join('build/raw', item['exportedFileName']), os.path.join('build/screens', clean))
+          PY
+          sips -Z 1400 build/screens/* > /dev/null 2>&1 || true
+          ls build/screens | head -80
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: iphone-screens, path: build/screens, retention-days: 14, if-no-files-found: ignore }
       - if: failure()
         run: |
           grep -E "error:|XCTAssert|failed" test.log | sort -u | head -60 || true
