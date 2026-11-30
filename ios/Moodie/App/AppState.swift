@@ -29,6 +29,8 @@ final class AppState {
     var unread = 0
     /// Home's stack, held here so a tapped notification can go straight to what it is about.
     var homePath = NavigationPath()
+    /// Set when the server says this version must update, or that it is being worked on. Shown over everything.
+    var gate: APIError?
 
     init(api: APIClient) {
         self.api = api
@@ -38,6 +40,7 @@ final class AppState {
     }
     func restore() async {
         await api.observeExpiry { @MainActor [weak self] in self?.clearLocalState() }
+        await api.observeGate { @MainActor [weak self] gate in self?.gate = gate }
         session = .loading
         do {
             guard try await api.hasCredential() else { session = .signedOut; return }
@@ -104,6 +107,12 @@ final class AppState {
             open(payload.link, film: payload.film)
         }
         return true
+    }
+
+    /// The server was being worked on: ask again. If it answers, the screen underneath carries on.
+    func retryAfterGate() async {
+        gate = nil
+        await restore()
     }
 
     static let deviceTokenKey = "moodie.device-token"

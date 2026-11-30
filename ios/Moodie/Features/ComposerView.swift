@@ -27,93 +27,110 @@ struct ComposerView: View {
     // Kept out of the view builder: worked out inline, the compiler could not type-check the picker in reasonable time.
     private var openSuggestions: [FilmSuggestion] { suggestions.filter { $0.reply == nil } }
     private func sourceLabel(_ item: FilmSuggestion) -> String { (item.origin == "sent" ? "From " : "Through ") + item.senderUsername }
+    // The form is built from named sections. As one expression it was more than the compiler could type-check
+    // in reasonable time (Xcode 26.6); each section on its own is checked quickly.
+    @ViewBuilder private var filmHeader: some View {
+        if let film = draft.film {
+            HStack(alignment: .top, spacing: 18) {
+                Poster(path: film.posterPath, width: 70, title: film.title)
+                VStack(alignment: .leading, spacing: 8) {
+                    QuietLabel(text: "Your viewing")
+                    Text(film.title).font(.system(.title2, design: .serif)).fixedSize(horizontal: false, vertical: true)
+                    Text(film.year).font(.subheadline).foregroundStyle(MoodieTheme.secondary)
+                    if draft.editingID == nil { Button("Change film") { choosingFilm = true }.font(.caption).frame(minHeight: 30) }
+                }
+                Spacer(minLength: 0)
+            }
+        } else {
+            Button("Choose a film", systemImage: "magnifyingglass") { choosingFilm = true }
+                .buttonStyle(MoodieActionStyle(primary: false))
+        }
+    }
+    @ViewBuilder private var sourcePicker: some View {
+        if draft.editingID == nil && (!suggestions.isEmpty || draft.suggestionId != nil) {
+            VStack(alignment: .leading, spacing: 8) {
+                Picker("Recommended by", selection: $draft.suggestionId) {
+                    Text("Found it myself").tag(Int?.none)
+                    ForEach(openSuggestions) { item in
+                        Text(sourceLabel(item)).tag(Optional(item.id))
+                    }
+                    if let id = draft.suggestionId, !suggestions.contains(where: { $0.id == id && $0.reply == nil }) {
+                        Text("Through \(draft.suggestionName ?? "a recommendation")").tag(Optional(id))
+                    }
+                }.font(.subheadline).tint(MoodieTheme.ink)
+                if let selected = suggestions.first(where: { $0.id == draft.suggestionId }) {
+                    Text(selected.context).font(.subheadline).foregroundStyle(MoodieTheme.secondary).lineLimit(3)
+                }
+            }.padding(14).frame(maxWidth: .infinity, alignment: .leading)
+                .background(MoodieTheme.ink.opacity(0.035), in: RoundedRectangle(cornerRadius: 10))
+        }
+    }
+    @ViewBuilder private var noteSection: some View {
+        WritingSection(title: "Your response") {
+            TextField("What will you remember?", text: $draft.note, axis: .vertical)
+                .font(.body).lineSpacing(5).lineLimit(4...12).focused($writing)
+                .padding(16).frame(maxWidth: .infinity, alignment: .leading)
+                .background(MoodieTheme.surface, in: RoundedRectangle(cornerRadius: 12))
+                .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(MoodieTheme.rule, lineWidth: 0.6))
+                .accessibilityIdentifier("response-note")
+            if draft.note.count > 1800 {
+                Text("\(draft.note.count)/2,000").font(.caption).foregroundStyle(draft.note.count > 2000 ? Color.red : MoodieTheme.secondary)
+            }
+        }
+    }
+    @ViewBuilder private var highlightSection: some View {
+        DisclosureGroup {
+            HighlightPicker(values: Binding(get: { draft.highlights ?? [] }, set: { draft.highlights = $0 })).padding(.top, 12)
+        } label: {
+            VStack(alignment: .leading, spacing: 5) {
+                Text("What stayed with you?").font(.headline)
+                if let highlights = draft.highlights, !highlights.isEmpty {
+                    Text(highlights.map(\.title).joined(separator: " · ")).font(.caption).foregroundStyle(MoodieTheme.secondary)
+                }
+            }.frame(minHeight: 44)
+        }.tint(MoodieTheme.secondary)
+    }
+    @ViewBuilder private var detailsSection: some View {
+        VStack(spacing: 12) {
+            DatePicker("Watched on", selection: Binding(get: { Day.date(from: draft.watchedOn) ?? Date() },
+                set: { draft.watchedOn = Day.string(from: $0) }), in: ...Date(), displayedComponents: .date)
+            HStack {
+                Label(draft.visibility == "private" ? "Only me" : "Everyone", systemImage: draft.visibility == "private" ? "lock" : "globe")
+                Spacer()
+                Picker("Who can see this?", selection: $draft.visibility) {
+                    Text("Only me").tag("private"); Text("Everyone").tag("public")
+                }.labelsHidden()
+            }
+            if let image = draft.expressionImage {
+                ResponsePhoto(path: image, alt: "Your selected expression photo").frame(maxHeight: 180)
+                Button("Remove photo", role: .destructive) { draft.expressionImage = nil; photo = nil }
+            }
+            PhotosPicker(selection: $photo, matching: .images, photoLibrary: .shared()) {
+                Label(photoLabel, systemImage: "photo").frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            }.disabled(loadingPhoto)
+            if loadingPhoto { ProgressView("Preparing photo…") }
+        }.font(.subheadline)
+    }
+    private var photoLabel: String { draft.expressionImage == nil ? "Add a photo" : "Replace photo" }
     var body: some View {
-        let photoLabel = draft.expressionImage == nil ? "Add a photo" : "Replace photo"
         NavigationStack {
             if let savedResponse { SavedResponseView(response: savedResponse, suggestionId: draft.suggestionId).appDestinations() }
             else {
             ScrollView {
                 VStack(alignment: .leading, spacing: 28) {
-                    if let film = draft.film {
-                        HStack(alignment: .top, spacing: 18) {
-                            Poster(path: film.posterPath, width: 70, title: film.title)
-                            VStack(alignment: .leading, spacing: 8) {
-                                QuietLabel(text: "Your viewing")
-                                Text(film.title).font(.system(.title2, design: .serif)).fixedSize(horizontal: false, vertical: true)
-                                Text(film.year).font(.subheadline).foregroundStyle(MoodieTheme.secondary)
-                                if draft.editingID == nil { Button("Change film") { choosingFilm = true }.font(.caption).frame(minHeight: 30) }
-                            }
-                            Spacer(minLength: 0)
-                        }
-                    } else {
-                        Button("Choose a film", systemImage: "magnifyingglass") { choosingFilm = true }
-                            .buttonStyle(MoodieActionStyle(primary: false))
-                    }
-                    if draft.editingID == nil && (!suggestions.isEmpty || draft.suggestionId != nil) {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Picker("Recommended by", selection: $draft.suggestionId) {
-                                Text("Found it myself").tag(Int?.none)
-                                ForEach(openSuggestions) { item in
-                                    Text(sourceLabel(item)).tag(Optional(item.id))
-                                }
-                                if let id = draft.suggestionId, !suggestions.contains(where: { $0.id == id && $0.reply == nil }) {
-                                    Text("Through \(draft.suggestionName ?? "a recommendation")").tag(Optional(id))
-                                }
-                            }.font(.subheadline).tint(MoodieTheme.ink)
-                            if let selected = suggestions.first(where: { $0.id == draft.suggestionId }) {
-                                Text(selected.context).font(.subheadline).foregroundStyle(MoodieTheme.secondary).lineLimit(3)
-                            }
-                        }.padding(14).frame(maxWidth: .infinity, alignment: .leading)
-                            .background(MoodieTheme.ink.opacity(0.035), in: RoundedRectangle(cornerRadius: 10))
-                    }
+                    filmHeader
+                    sourcePicker
                     if let suggestionError { Text(suggestionError).font(.caption).foregroundStyle(MoodieTheme.secondary) }
-                    WritingSection(title: "Your response") {
-                        TextField("What will you remember?", text: $draft.note, axis: .vertical)
-                            .font(.body).lineSpacing(5).lineLimit(4...12).focused($writing)
-                            .padding(16).frame(maxWidth: .infinity, alignment: .leading)
-                            .background(MoodieTheme.surface, in: RoundedRectangle(cornerRadius: 12))
-                            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(MoodieTheme.rule, lineWidth: 0.6))
-                            .accessibilityIdentifier("response-note")
-                        if draft.note.count > 1800 {
-                            Text("\(draft.note.count)/2,000").font(.caption).foregroundStyle(draft.note.count > 2000 ? .red : MoodieTheme.secondary)
-                        }
-                    }
+                    noteSection
                     WritingSection(title: "How did it feel?") {
                         FeelingPicker(feelings: $draft.feelings)
                         if !draft.feelings.hasSelection { Text("Choose the feelings that stayed.").font(.caption).foregroundStyle(MoodieTheme.secondary) }
                     }
                     Divider()
                     WritingSection(title: "Did it work for you?", hint: "Optional") { EnjoymentPicker(value: $draft.enjoyment) }
-                    DisclosureGroup {
-                        HighlightPicker(values: Binding(get: { draft.highlights ?? [] }, set: { draft.highlights = $0 })).padding(.top, 12)
-                    } label: {
-                        VStack(alignment: .leading, spacing: 5) {
-                            Text("What stayed with you?").font(.headline)
-                            if let highlights = draft.highlights, !highlights.isEmpty {
-                                Text(highlights.map(\.title).joined(separator: " · ")).font(.caption).foregroundStyle(MoodieTheme.secondary)
-                            }
-                        }.frame(minHeight: 44)
-                    }.tint(MoodieTheme.secondary)
+                    highlightSection
                     Divider()
-                    VStack(spacing: 12) {
-                        DatePicker("Watched on", selection: Binding(get: { Day.date(from: draft.watchedOn) ?? Date() },
-                            set: { draft.watchedOn = Day.string(from: $0) }), in: ...Date(), displayedComponents: .date)
-                        HStack {
-                            Label(draft.visibility == "private" ? "Only me" : "Everyone", systemImage: draft.visibility == "private" ? "lock" : "globe")
-                            Spacer()
-                            Picker("Who can see this?", selection: $draft.visibility) {
-                                Text("Only me").tag("private"); Text("Everyone").tag("public")
-                            }.labelsHidden()
-                        }
-                        if let image = draft.expressionImage {
-                            ResponsePhoto(path: image, alt: "Your selected expression photo").frame(maxHeight: 180)
-                            Button("Remove photo", role: .destructive) { draft.expressionImage = nil; photo = nil }
-                        }
-                        PhotosPicker(selection: $photo, matching: .images, photoLibrary: .shared()) {
-                            Label(photoLabel, systemImage: "photo").frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                        }.disabled(loadingPhoto)
-                        if loadingPhoto { ProgressView("Preparing photo…") }
-                    }.font(.subheadline)
+                    detailsSection
                     if draft.suggestionId != nil {
                         Text("After saving, you can choose a separate reply for \(draft.suggestionName ?? "the person who recommended it").")
                             .font(.caption).foregroundStyle(MoodieTheme.secondary)

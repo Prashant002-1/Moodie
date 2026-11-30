@@ -64,6 +64,7 @@ struct RootView: View {
             // Leaving: send what was observed, if the person agreed to that. Nothing is kept on the phone.
             if phase == .background { Task { await state.usage.send() } }
         }
+        .overlay { if let gate = state.gate { GateView(gate: gate) } }
         .overlay {
             if scenePhase != .active { MoodieTheme.canvas.ignoresSafeArea().overlay { BrandMark(size: 50) } }
         }

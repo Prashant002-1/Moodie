@@ -5,12 +5,17 @@ import FoundationNetworking
 
 public enum APIError: Error, LocalizedError, Equatable, Sendable {
     case invalidConfiguration, invalidResponse, signedOut, server(Int, String), insecureURL, missingSession
+    /// This version of the app is too old for the server. Nothing will work until it is updated.
+    case updateRequired(String)
+    /// The server is being worked on. The message is the operator's.
+    case maintenance(String)
     public var errorDescription: String? {
         switch self {
         case .invalidConfiguration: "Moodie’s service address is not configured."
         case .invalidResponse: "The service sent an unexpected response. Please try again."
         case .signedOut: "Your session ended. Sign in to continue."
         case .server(_, let message): message
+        case .updateRequired(let message), .maintenance(let message): message
         case .insecureURL: "Moodie needs a secure connection."
         case .missingSession: "Your sign-in could not be saved securely. Please try again."
         }
@@ -47,6 +52,7 @@ public actor APIClient {
     private let client: String
     private var generation = 0
     private var expiryHandler: (@Sendable () async -> Void)?
+    private var gateHandler: (@Sendable (APIError) async -> Void)?
 
     public init(baseURL: URL, credentials: any CredentialStore, session: URLSession? = nil,
                 allowLocalHTTP: Bool = false, client: String = "ios") throws {
@@ -70,6 +76,8 @@ public actor APIClient {
     }
 
     public func observeExpiry(_ handler: @escaping @Sendable () async -> Void) { expiryHandler = handler }
+    /// Told when the server says this app must update, or that it is being worked on, whichever screen asked.
+    public func observeGate(_ handler: @escaping @Sendable (APIError) async -> Void) { gateHandler = handler }
 
     public func hasCredential() throws -> Bool {
         guard let credential = try credentials.read() else { return false }
@@ -132,9 +140,20 @@ public actor APIClient {
             }
         }
         guard (200..<300).contains(response.statusCode) else {
-            struct Failure: Decodable { let error: String }
-            let message = (try? JSONDecoder().decode(Failure.self, from: data).error)
-                ?? "That request could not be completed. Please try again."
+            struct Failure: Decodable { let error: String; let code: String? }
+            let failure = try? JSONDecoder().decode(Failure.self, from: data)
+            let message = failure?.error ?? "That request could not be completed. Please try again."
+            if response.statusCode == 426 || failure?.code == "update_required" {
+                let gate = APIError.updateRequired(message); await gateHandler?(gate); throw gate
+            }
+            if response.statusCode == 503, failure?.code == "maintenance" {
+                let gate = APIError.maintenance(message); await gateHandler?(gate); throw gate
+            }
+            // When the server itself failed, its reference for the request is shown, so a person reporting it can quote it.
+            if response.statusCode >= 500, let reference = response.value(forHTTPHeaderField: "X-Request-Id"),
+               (8...64).contains(reference.count), reference.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-" || $0 == "_") }) {
+                throw APIError.server(response.statusCode, "\(message) (Reference \(reference))")
+            }
             throw APIError.server(response.statusCode, message)
         }
         if let header = response.value(forHTTPHeaderField: "Set-Cookie") {
@@ -160,7 +179,42 @@ public struct SignInInput: Encodable, Sendable {
 }
 public struct RegisterInput: Encodable, Sendable {
     public let email: String; public let username: String; public let password: String
-    public init(email: String, username: String, password: String) { self.email = email; self.username = username; self.password = password }
+    /// The two things a person says when they join. The server refuses an account without both.
+    public let acceptTerms: Bool; public let confirmAge: Bool
+    public init(email: String, username: String, password: String, acceptTerms: Bool, confirmAge: Bool) {
+        self.email = email; self.username = username; self.password = password; self.acceptTerms = acceptTerms; self.confirmAge = confirmAge
+    }
+}
+/// What the sign-up screen has to say before anyone has an account.
+public struct JoinRequirements: Decodable, Sendable { public let minimumAge: Int; public let termsVersion: String }
+
+/// One place the account is signed in. A session is named by a number, never by its token.
+public struct AccountSession: Decodable, Identifiable, Hashable, Sendable {
+    public let id: Int
+    /// "web", "ios/1.2", or nil for a session from before this was recorded.
+    public let app: String?
+    public let signedInAt: String
+    public let lastSeenAt: String?
+    public let current: Bool
+    /// "iPhone app 1.2" / "A web browser" / "Another app"
+    public var name: String {
+        guard let app else { return "An app" }
+        if app.hasPrefix("ios") { return app.contains("/") ? "iPhone app \(app.split(separator: "/").last ?? "")" : "iPhone app" }
+        return app == "web" ? "A web browser" : "Another app"
+    }
+}
+public struct AccountSessions: Decodable, Sendable { public let sessions: [AccountSession] }
+public struct SessionsEnded: Decodable, Sendable { public let ended: Int }
+
+/// Something a person wants the people who make Moodie to know.
+public struct FeedbackInput: Encodable, Sendable {
+    public enum Kind: String, CaseIterable, Identifiable, Sendable {
+        case problem, idea, other
+        public var id: String { rawValue }
+        public var title: String { self == .problem ? "Something is wrong" : self == .idea ? "An idea" : "Something else" }
+    }
+    public let kind: String; public let message: String; public let screen: String?
+    public init(kind: Kind, message: String, screen: String? = nil) { self.kind = kind.rawValue; self.message = message; self.screen = screen }
 }
 public struct RecoverInput: Encodable, Sendable {
     public let identifier: String; public let recoveryCode: String; public let password: String

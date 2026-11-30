@@ -45,6 +45,8 @@ struct AccountView: View {
                 Section {
                     NavigationLink("Notifications") { NotificationSettingsView() }.accessibilityIdentifier("account-notifications")
                     NavigationLink("Your data") { PrivacyChoicesView() }.accessibilityIdentifier("account-data")
+                    NavigationLink("Where you’re signed in") { SessionsView() }.accessibilityIdentifier("account-sessions")
+                    NavigationLink("Send feedback") { FeedbackView() }.accessibilityIdentifier("account-feedback")
                 }
                 Section("Account") {
                     NavigationLink("Change password") { PasswordView() }
@@ -53,6 +55,7 @@ struct AccountView: View {
                 }
                 Section("About") {
                     NavigationLink("Privacy") { PolicyView(kind: .privacy) }
+                    NavigationLink("Terms") { PolicyView(kind: .terms) }
                     NavigationLink("Community guidelines") { PolicyView(kind: .community) }
                     if let support = AppConfiguration.link("MoodieSupportURL") { Link("Contact support", destination: support) }
                     NavigationLink("Credits") { CreditsView() }
@@ -161,30 +164,53 @@ struct DeleteAccountView: View {
     }
 }
 
-enum PolicyKind { case privacy, community }
+enum PolicyKind { case privacy, community, terms }
 struct PolicyView: View {
     let kind: PolicyKind
+    private var title: String { kind == .privacy ? "Privacy" : kind == .terms ? "Terms of use" : "Community guidelines" }
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                if kind == .privacy {
-                    Text("Your diary belongs to you.").font(.system(.title, design: .serif))
-                    Text("Moodie stores your account email, username, profile, film responses, selected feelings, saved films, and social activity to provide the service.")
-                    Text("New responses default to private. Private notes and photos are not shown to other people. Your selected feelings can help find connections with public responses to films you’ve both seen.")
-                    Text("Photos are optional. Moodie does not analyze faces, infer emotions from photos, or use photos for recommendations. The photo picker shares only the image you select.")
-                    Text("Your session is kept in this device’s Keychain. Unsaved drafts stay on this device and are excluded from backup. Signing out removes local drafts. Moodie does not include advertising or tracking SDKs.")
-                    Text("You can edit or delete a response in Diary. Delete your account in Account to remove your account and associated content.")
-                    if let url = AppConfiguration.link("MoodiePrivacyURL") { Link("Read the full privacy policy", destination: url) }
-                } else {
-                    Text("Make room for a different response.").font(.system(.title, design: .serif))
-                    Text("Speak from your own experience. A film can mean something different to someone else.")
-                    Text("Harassment, threats, hate speech, sexual exploitation, graphic violence, spam, and sharing someone’s private information are not allowed. Only upload images you have the right to share.")
-                    Text("Report a response, comment, or person from their options menu. Reports are sent for review. Blocking a person removes their content from your experience and prevents direct interaction.")
-                    Text("Content that breaks these guidelines may be removed. Accounts that repeatedly violate them may be restricted.")
-                    if let url = AppConfiguration.link("MoodieSupportURL") { Link("Contact support", destination: url) }
+                switch kind {
+                case .privacy: privacy
+                case .community: community
+                case .terms: terms
                 }
             }.padding(24).frame(maxWidth: 620).frame(maxWidth: .infinity).textSelection(.enabled)
-        }.moodieScreen().navigationTitle(kind == .privacy ? "Privacy" : "Community guidelines").navigationBarTitleDisplayMode(.inline)
+        }.moodieScreen().navigationTitle(title).navigationBarTitleDisplayMode(.inline)
+    }
+    @ViewBuilder private var privacy: some View {
+        Text("Your diary belongs to you.").font(.system(.title, design: .serif))
+        Text("Moodie stores your account email, username, profile, film responses, selected feelings, saved films, and social activity to provide the service.")
+        Text("New responses default to private. Private notes and photos are not shown to other people. Your selected feelings can help find connections with public responses to films you’ve both seen.")
+        Text("Photos are optional. Moodie does not analyze faces, infer emotions from photos, or use photos for recommendations. The photo picker shares only the image you select.")
+        Text("Your session is kept in this device’s Keychain. Unsaved drafts stay on this device and are excluded from backup. Signing out removes local drafts. Moodie does not include advertising or tracking SDKs.")
+        Text("Moodie counts the days you use it, to know how many people do. If you agree in Account, Your data, it also records which screens are opened and what gets used, never your words, films or the people you know. Say no there and nothing is counted, and what was held is deleted. Counted days and usage records are deleted after 13 months.")
+        Text("You can edit or delete a response in Diary. You can download everything Moodie holds about you in Account, Your data. Delete your account in Account to remove your account and associated content.")
+        if let url = AppConfiguration.link("MoodiePrivacyURL") { Link("Read the full privacy policy", destination: url) }
+    }
+    @ViewBuilder private var community: some View {
+        Text("Make room for a different response.").font(.system(.title, design: .serif))
+        Text("Speak from your own experience. A film can mean something different to someone else.")
+        Text("Harassment, threats, hate speech, sexual exploitation, graphic violence, spam, and sharing someone’s private information are not allowed. Only upload images you have the right to share.")
+        Text("Report a response, comment, or person from their options menu. Reports are sent for review. Blocking a person removes their content from your experience and prevents direct interaction.")
+        Text("Content that breaks these guidelines may be removed. Accounts that repeatedly violate them may be restricted.")
+        if let url = AppConfiguration.link("MoodieSupportURL") { Link("Contact support", destination: url) }
+    }
+    // The same words as the web's terms page. A draft until the owner has reviewed them.
+    @ViewBuilder private var terms: some View {
+        Text("In effect from 30 November 2026.").font(.caption).foregroundStyle(MoodieTheme.secondary)
+        Text("Moodie is a place to keep what films made you feel, and to pass films between people. By creating an account you agree to these terms.")
+        clause("Who can use Moodie", "You must be old enough to join, as stated when you sign up, and you must give a real email address that is yours. One person, one account. Keep your password and your recovery code to yourself.")
+        clause("What you post", "What you write and upload stays yours. You give Moodie permission to store it and to show it to the people you chose: only you for a private response, anyone on Moodie for a public one, and the person you sent it to for a recommendation or a reply. That permission ends when you delete the thing or your account. Only post what you have the right to share. Do not upload photos of other people without their agreement.")
+        clause("How to behave", "Follow the community guidelines. There is no tolerance for harassment, threats, hate, sexual content involving minors, or content that is illegal. You can report anything you see and block anyone. Reports are reviewed, and content that breaks the guidelines is removed. An account that breaks them may be restricted or closed.")
+        clause("What Moodie may do", "Moodie may remove content, restrict or close accounts that break these terms, and change or stop parts of the service. Where it is practical you will be told beforehand.")
+        clause("Leaving", "You can delete your account at any time in Account. Your diary, photos, recommendations and everything else tied to it are deleted with it. You can download a copy first in Account, Your data.")
+        clause("No promises", "Moodie is offered as it is. It may be unavailable at times, and what people write on it is theirs, not Moodie’s. Film information comes from TMDB and may be wrong or incomplete.")
+        clause("Changes to these terms", "If these terms change in a way that matters, you will be told in the app before the change takes effect.")
+    }
+    private func clause(_ heading: String, _ words: String) -> some View {
+        VStack(alignment: .leading, spacing: 6) { Text(heading).font(.headline); Text(words) }
     }
 }
 struct CreditsView: View {

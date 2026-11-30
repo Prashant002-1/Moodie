@@ -72,7 +72,8 @@ jobs:
         run: |
           set -o pipefail
           xcodebuild -project ios/Moodie.xcodeproj -scheme Moodie -configuration Debug \
-            -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build 2>&1 \
+            -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO \
+            -IDEBuildingContinueBuildingAfterErrors=YES build 2>&1 \
             | tee build.log | grep -E "error:|warning: unre|BUILD (SUCCEEDED|FAILED)|\*\* " || true
           grep -q "BUILD SUCCEEDED" build.log
       - if: failure()

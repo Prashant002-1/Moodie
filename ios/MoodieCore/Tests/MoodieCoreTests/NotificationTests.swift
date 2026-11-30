@@ -168,6 +168,44 @@ extension TransportTests {
         #expect(await log.count == 0)
     }
 }
+extension TransportTests {
+    @Test func theServerCanTellAnOldAppToUpdateAndSayItIsBeingWorkedOn() async throws {
+        let api = try usageClient(), seen = Counter()
+        await api.observeGate { _ in seen.add() }
+        StubProtocol.handler = { _ in (426, [:], Data(#"{"error":"This version of Moodie is no longer supported. Update it to keep going.","code":"update_required","minimum":"1.3.0"}"#.utf8)) }
+        await #expect(throws: APIError.updateRequired("This version of Moodie is no longer supported. Update it to keep going.")) { let _: AuthResult = try await api.get("auth/me") }
+        StubProtocol.handler = { _ in (503, ["Retry-After": "300"], Data(#"{"error":"Moodie is being moved. Back within the hour.","code":"maintenance"}"#.utf8)) }
+        await #expect(throws: APIError.maintenance("Moodie is being moved. Back within the hour.")) { let _: AuthResult = try await api.get("auth/me") }
+        #expect(seen.value == 2)
+        #expect(APIError.maintenance("Back soon.").errorDescription == "Back soon.")
+        // An ordinary failure is not a gate, and neither is a 503 that is not maintenance.
+        StubProtocol.handler = { _ in (503, [:], Data(#"{"status":"unavailable","error":"Database is unavailable"}"#.utf8)) }
+        await #expect(throws: APIError.server(503, "Database is unavailable")) { let _: AuthResult = try await api.get("auth/me") }
+        #expect(seen.value == 2)
+    }
+    @Test func aServerFailureCarriesItsReferenceAndAMistakeDoesNot() async throws {
+        let api = try usageClient()
+        StubProtocol.handler = { _ in (500, ["X-Request-Id": "3fa9c2d41b77"], Data(#"{"error":"The request could not be completed. Try again.","reference":"3fa9c2d41b77"}"#.utf8)) }
+        await #expect(throws: APIError.server(500, "The request could not be completed. Try again. (Reference 3fa9c2d41b77)")) { try await api.mutate("diary", body: EmptyBody()) }
+        StubProtocol.handler = { _ in (400, ["X-Request-Id": "3fa9c2d41b77"], Data(#"{"error":"Choose at least one feeling."}"#.utf8)) }
+        await #expect(throws: APIError.server(400, "Choose at least one feeling.")) { try await api.mutate("diary", body: EmptyBody()) }
+        StubProtocol.handler = { _ in (500, ["X-Request-Id": "not a reference <b>"], Data(#"{"error":"Failed."}"#.utf8)) }
+        await #expect(throws: APIError.server(500, "Failed.")) { try await api.mutate("diary", body: EmptyBody()) }
+    }
+    @Test func joiningSaysBothThingsAndSessionsAndFeedbackReadAsTheServerWritesThem() throws {
+        let joined = try encoded(RegisterInput(email: "a@example.test", username: "a", password: "long-password", acceptTerms: true, confirmAge: true))
+        #expect(joined["acceptTerms"] as? Bool == true && joined["confirmAge"] as? Bool == true)
+        let needs = try decode(JoinRequirements.self, #"{"minimum_age":16,"terms_version":"2026-11-30"}"#)
+        #expect(needs.minimumAge == 16 && needs.termsVersion == "2026-11-30")
+        let list = try decode(AccountSessions.self, #"{"sessions":[{"id":4,"app":"ios/1.2.0","signed_in_at":"2026-11-30T10:00:00.000Z","last_seen_at":null,"expires_at":"2026-12-30T10:00:00.000Z","current":true},{"id":2,"app":"web","signed_in_at":"2026-11-20T10:00:00.000Z","last_seen_at":"2026-11-29T10:00:00.000Z","current":false},{"id":1,"app":null,"signed_in_at":"2026-11-01T10:00:00.000Z","last_seen_at":null,"current":false}]}"#)
+        #expect(list.sessions.map(\.name) == ["iPhone app 1.2.0", "A web browser", "An app"])
+        #expect(list.sessions[0].current && !list.sessions[1].current)
+        let feedback = try encoded(FeedbackInput(kind: .idea, message: "Television, please.", screen: "account"))
+        #expect(feedback["kind"] as? String == "idea" && feedback["screen"] as? String == "account")
+        #expect(try encoded(FeedbackInput(kind: .problem, message: "x")).keys.sorted() == ["kind", "message"])
+        #expect(FeedbackInput.Kind.allCases.map(\.title) == ["Something is wrong", "An idea", "Something else"])
+    }
+}
 final class Counter: @unchecked Sendable {
     private let lock = NSLock(); private var n = 0
     func add() { lock.withLock { n += 1 } }

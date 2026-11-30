@@ -203,6 +203,15 @@ struct LiveDiscoveryTests {
         let _: NotificationPreferences = try await api.send("notifications/preferences", method: "PATCH", body: NotificationPreferencesChange(quiet: before.quiet))
         try await api.mutate("devices/\(String(repeating: "ab", count: 32))", method: "DELETE", body: EmptyBody())
 
+        // Joining, sessions and feedback, as the server really answers.
+        let needs: JoinRequirements = try await api.get("auth/requirements")
+        #expect(needs.minimumAge >= 13 && !needs.termsVersion.isEmpty)
+        let places: AccountSessions = try await api.get("auth/sessions")
+        #expect(places.sessions.first?.current == true && places.sessions.first?.app == "ios/0.0.0-test")
+        try await api.mutate("feedback", body: FeedbackInput(kind: .idea, message: "Sent by the native live test.", screen: "account"))
+        let ended: SessionsEnded = try await api.request("auth/sessions/others", method: "DELETE")
+        #expect(ended.ended >= 0)
+
         // Measuring: refused until the person agrees, kept once they do, and stopped when they say no.
         let log = UsageLog(api: api)
         await log.follow(.on); await log.record(.screenViewed(.notifications)); await log.send()
