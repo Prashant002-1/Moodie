@@ -1,12 +1,15 @@
-# A look at the server from outside, every fifteen minutes. If it does not answer, this run fails and GitHub
-# emails the repository's owner. It does nothing until a repository variable MOODIE_HEALTH_URL is set to the
-# server's health address (https://your-server/api/health). GitHub pauses scheduled runs after 60 days with no
-# commits, so this is a first outside check, not a substitute for a monitoring service.
+# A look at the server from outside. If it does not answer, the run fails and GitHub emails the repository's owner.
+#
+# To switch it on once there is a server: set a repository variable MOODIE_HEALTH_URL to its health address
+# (https://your-server/api/health), then remove the two "#" below so it runs every fifteen minutes. The schedule
+# is left off until then, because a schedule with nothing to check would add a skipped run to the list every
+# fifteen minutes. GitHub pauses scheduled runs after 60 days with no commits, so this is a first outside check,
+# not a substitute for a monitoring service.
 name: Is it up
 on:
-  schedule:
-    - cron: '7,22,37,52 * * * *'
   workflow_dispatch:
+  # schedule:
+  #   - cron: '7,22,37,52 * * * *'
 permissions: {}
 jobs:
   health:

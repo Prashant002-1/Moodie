@@ -73,7 +73,7 @@ Written 2026-11-30. One person is building what a company would staff with a doz
 | Backups, and a restore that has been tried | Partly | T | Restore from a snapshot was tried on AWS in October. Not since the schema grew. |
 | A written procedure for when things go wrong | This round | T | [RUNBOOK.md](RUNBOOK.md) |
 | A second environment to try changes in | Missing | P | |
-| Uptime checks from outside, a status page | Partly (this round) | P | A GitHub workflow asks the health address every fifteen minutes once `MOODIE_HEALTH_URL` is set. No status page. |
+| Uptime checks from outside, a status page | Partly (this round) | P | A GitHub workflow that asks the health address every fifteen minutes is written and switched off until there is a server ([RUNBOOK.md](RUNBOOK.md)). No status page. |
 | A limit on what it may cost | Missing | T | The AWS stack is planned at about $45 to $50 a month and has no budget alarm. One setting in AWS, the owner's. |
 | Email delivery | Missing | P | Everything up to the provider is built. |
 | Object storage for photos | Missing | P | Photos travel inside lists today. |

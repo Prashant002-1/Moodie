@@ -95,7 +95,7 @@ With more than one server, each asks the database before starting and only one r
 ## Not done
 
 - Words are screened only against a short list of slurs (`server/src/services/screening.ts`); nothing looks at photos before they are shown.
-- The only check from outside is a GitHub workflow that asks the health address every fifteen minutes, once the repository variable `MOODIE_HEALTH_URL` is set. No status page.
+- The only check from outside is a GitHub workflow (`.github/workflows/uptime.yml`) that asks the health address every fifteen minutes. It is off until there is a server: set the repository variable `MOODIE_HEALTH_URL` and switch its schedule on, as the file says. No status page.
 - No second environment to try a release in.
 - The console is a terminal tool. There are no charts.
 - What the operator did is recorded without saying who, because there is one operator and one token.
