@@ -23,6 +23,7 @@ const at = (path: string, route: string, element: React.ReactNode) => render(<Co
 
 beforeEach(() => {
   vi.resetAllMocks();
+  sessionStorage.clear();
   mocks.user = null;
   mocks.movie.mockResolvedValue({ ...film, genres: [] });
   mocks.recipients.mockResolvedValue({ people: [{ id: 2, username: 'friend', bio: '', reason: null }], wrote: [] });
@@ -35,7 +36,7 @@ it('shows someone with no account who chose the film and why, and carries the li
   expect(await screen.findByRole('heading', { name: 'Past Lives' })).toBeInTheDocument();
   expect(screen.getByText('The last scene is for you.')).toBeInTheDocument();
   expect(screen.getByText('recommends')).toBeInTheDocument();
-  expect(screen.getByText(/Join to keep this one and tell hiro how it landed/)).toBeInTheDocument();
+  expect(screen.getByText(/Join to keep this one, follow hiro, and tell them how it landed/)).toBeInTheDocument();
   expect(mocks.read).toHaveBeenCalledWith('abc', expect.anything());
   await waitFor(() => expect(document.title).toBe('hiro recommends Past Lives · Moodie'));
   expect(document.querySelector('meta[name="robots"]')).toHaveAttribute('content', 'noindex, nofollow');
@@ -54,6 +55,26 @@ it('lets someone signed in keep the film, says what keeping does, and opens the 
   await userEvent.click(screen.getByRole('button', { name: 'Keep it' }));
   await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/suggestions/31'));
   expect(mocks.accept).toHaveBeenCalledWith('abc');
+});
+
+it('keeps the film without asking twice for someone who joined from the link, and only for them', async () => {
+  mocks.read.mockResolvedValue(open());
+  mocks.accept.mockResolvedValue({ id: 31 });
+  // They pressed Sign up on this page, in this tab, a moment ago.
+  const out = at('/r/abc', '/r/:token', <RecommendationLink />);
+  await userEvent.click(await screen.findByRole('link', { name: 'Sign up' }));
+  expect(sessionStorage.getItem('moodie:keep:abc')).toBe('1');
+  out.unmount();
+  mocks.user = { id: 5, username: 'guest' };
+  at('/r/abc', '/r/:token', <RecommendationLink />);
+  await waitFor(() => expect(mocks.accept).toHaveBeenCalledWith('abc'));
+  await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/suggestions/31'));
+  expect(sessionStorage.getItem('moodie:keep:abc')).toBeNull();
+  // Someone who simply opens a link while signed in is asked.
+  mocks.accept.mockClear();
+  at('/r/other', '/r/:token', <RecommendationLink />);
+  expect(await screen.findByRole('button', { name: 'Keep it' })).toBeInTheDocument();
+  expect(mocks.accept).not.toHaveBeenCalled();
 });
 
 it('says so when the film is already kept, when the link is the reader’s own, and when it opens nothing', async () => {

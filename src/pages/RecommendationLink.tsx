@@ -39,6 +39,19 @@ export default function RecommendationLink() {
     catch (caught) { setError(apiError(caught, 'That could not be saved. Try again.')); setBusy(false); }
   };
   const here = { from: `/r/${token}` };
+  // Someone who joined from this page joined to keep this film: when they come back signed in, it is kept
+  // without asking twice. The note lives for this browser tab only.
+  const intent = `moodie:keep:${token}`;
+  const joining = () => { try { sessionStorage.setItem(intent, '1'); } catch { /* They can still press Keep it. */ } };
+  const ready = Boolean(user && link && !link.yours && !link.suggestion_id);
+  useEffect(() => {
+    if (!ready) return;
+    let wanted = false;
+    try { wanted = sessionStorage.getItem(intent) === '1'; sessionStorage.removeItem(intent); } catch { /* No note, no automatic keep. */ }
+    if (wanted) void keep();
+    // Runs once when the page is ready; `keep` reads the current token.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, intent]);
 
   if (found.error && !link) return <div className="page page--narrow"><div className="empty"><Mark name="ticket" /><h1 className="t-title2">This link opens nothing now</h1><p>{found.error}</p><Link className="btn btn--secondary" to={user ? '/feed' : '/'}>{user ? 'Home' : 'What Moodie is'}</Link></div></div>;
   if (!link) return <div aria-busy="true" className="page page--narrow"><p className="skeleton skeleton--line" style={{ width: '40%' }} /><p className="skeleton skeleton--title" /><p className="skeleton skeleton--line" /><p className="skeleton skeleton--line" style={{ width: '70%' }} /><p className="sr-only" role="status">Loading</p></div>;
@@ -66,8 +79,8 @@ export default function RecommendationLink() {
       : user ? <div className="stack stack--tight"><div className="actions"><button className="btn btn--primary" disabled={busy} onClick={() => void keep()} type="button">{busy ? 'Keeping' : 'Keep it'}</button><Link className="btn btn--quiet" to={`/movie/${film.id}`}>About the film</Link></div>
           <p className="hint">You will follow {sender.username}, which is what lets them send you films. You can tell them how it landed once you have watched it.</p></div>
       : !checking && <div className="stack stack--tight">
-          <p className="shared__ask">Moodie keeps a recommendation whole: who sent it, why, and what you said back. Join to keep this one and tell {sender.username} how it landed.</p>
-          <div className="actions"><Link className="btn btn--primary" state={here} to="/signup">Sign up</Link><Link className="btn btn--secondary" state={here} to="/signin">Sign in</Link></div>
+          <p className="shared__ask">Moodie keeps a recommendation whole: who sent it, why, and what you said back. Join to keep this one, follow {sender.username}, and tell them how it landed.</p>
+          <div className="actions"><Link className="btn btn--primary" onClick={joining} state={here} to="/signup">Sign up</Link><Link className="btn btn--secondary" onClick={joining} state={here} to="/signin">Sign in</Link></div>
         </div>}
       {film.overview && <p className="note">{film.overview}</p>}
     </div>
