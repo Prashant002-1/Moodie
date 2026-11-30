@@ -67,6 +67,8 @@ public struct Tonight: Decodable, Sendable {
     public let last: TonightPick?
     /// At most five, without the film already chosen.
     public let films: [TonightCandidate]
+    /// The length limit that was asked for, in minutes. Absent when none was, and on an older server.
+    public let within: Int?
     /// "3 films are waiting, through hiro, clara and one you saved."
     public var waitingLine: String? {
         guard !films.isEmpty else { return nil }
@@ -81,6 +83,14 @@ public struct Tonight: Decodable, Sendable {
     }
 }
 /// Tonight's choice and last night's, as Today carries them.
+/// "How long have you got?": films known to run longer are left out of the hand.
+public enum TonightLength: Int, CaseIterable, Identifiable, Sendable {
+    case any = 0, twoHours = 120, ninetyMinutes = 90
+    public var id: Int { rawValue }
+    public var title: String { self == .any ? "Any length" : self == .twoHours ? "Under 2 hours" : "Under 90 minutes" }
+    /// What to ask the server for: nothing when any length will do.
+    public var query: [String: String] { self == .any ? [:] : ["within": String(rawValue)] }
+}
 public struct TonightChoices: Decodable, Sendable { public let pick: TonightPick?; public let last: TonightPick? }
 
 public struct TonightChoiceInput: Encodable, Sendable {

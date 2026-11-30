@@ -57,6 +57,22 @@ it('deals tonight’s films one at a time with who each came through, and passin
   expect(await screen.findByText('3 to watch')).toBeInTheDocument();
 });
 
+it('leaves out films longer than the time the person has, and keeps that choice in the address', async () => {
+  mocks.tonight.mockImplementation(async (_signal: unknown, within?: number) => within ? { ...hand, within, films: within < 100 ? [] : [sent] } : hand);
+  page(<Tonight />, '/tonight');
+  const lengths = await screen.findByRole('group', { name: 'How long have you got?' });
+  expect(within(lengths).getByRole('button', { name: 'Any length' })).toHaveAttribute('aria-pressed', 'true');
+  await userEvent.click(within(lengths).getByRole('button', { name: 'Under 2 hours' }));
+  expect(screen.getByTestId('where')).toHaveTextContent('/tonight?within=120');
+  await waitFor(() => expect(mocks.tonight).toHaveBeenLastCalledWith(expect.anything(), 120));
+  await waitFor(() => expect(screen.getByRole('img', { name: 'Film 1 of 1' })).toBeInTheDocument());
+  await userEvent.click(screen.getByRole('button', { name: 'Under 90 minutes' }));
+  expect(await screen.findByText('Nothing waiting is that short.')).toBeInTheDocument();
+  await userEvent.click(within(screen.getByRole('group', { name: 'How long have you got?' })).getByRole('button', { name: 'Any length' }));
+  expect(await screen.findByRole('img', { name: 'Film 1 of 3' })).toBeInTheDocument();
+  expect(screen.getByTestId('where')).toHaveTextContent(/\/tonight$/);
+});
+
 it('keeps the film that was chosen, tells its sender only when asked, and lets the choice be taken back', async () => {
   mocks.choose.mockResolvedValueOnce({ ...hand, pick: chosen(), films: [through, saved] }).mockResolvedValueOnce({ ...hand, pick: chosen(true), films: [through, saved] });
   mocks.unchoose.mockResolvedValue(hand);

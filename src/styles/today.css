@@ -128,3 +128,4 @@
 .linkmade { display: grid; gap: var(--m-space-4); max-width: 560px; }
 .linkmade__address { display: flex; gap: var(--m-space-2); }
 .linkmade__address .input { font-family: var(--m-font-mono); font-size: var(--m-type-caption-size); }
+.tonight__lengths { margin-bottom: var(--m-space-4); }

@@ -41,7 +41,8 @@ export const todayService = {
   async answer(movieId: number, enjoyment?: Enjoyment | null, day = localDay()): Promise<void> { await apiClient.put('/daily/answer', { day, movieId, enjoyment: enjoyment ?? null }); },
   async clearAnswer(day = localDay()): Promise<void> { await apiClient.delete('/daily/answer', { params: { day } }); },
 
-  async tonight(signal?: AbortSignal): Promise<Tonight> { return (await apiClient.get('/tonight', { params: { day: localDay() }, signal })).data; },
+  /** `within` is how many minutes the person has: films known to run longer are left out. */
+  async tonight(signal?: AbortSignal, within?: number): Promise<Tonight> { return (await apiClient.get('/tonight', { params: { day: localDay(), ...(within ? { within } : {}) }, signal })).data; },
   async choose(input: { movieId: number; suggestionId?: number | null; tell?: boolean }): Promise<Tonight> {
     return (await apiClient.put('/tonight/pick', { day: localDay(), movieId: input.movieId, suggestionId: input.suggestionId ?? null, tell: input.tell ?? false })).data;
   },

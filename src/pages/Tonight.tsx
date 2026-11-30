@@ -1,5 +1,5 @@
 import { PointerEvent, useCallback, useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Avatar } from '../components/common/Avatar';
 import { Mark } from '../components/common/Mark';
 import { LastNight } from '../components/today/LastNight';
@@ -13,6 +13,7 @@ import { usage } from '../services/usage';
 import { imageUrl, releaseYear } from '../utils/display';
 import { personHue } from '../utils/person';
 
+const lengths: [number, string][] = [[0, 'Any length'], [120, 'Under 2 hours'], [90, 'Under 90 minutes']];
 const length = (minutes: number | null) => !minutes ? '' : minutes < 60 ? `${minutes}m` : `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, '0')}m`;
 /** Who a film comes through, in the words the rest of Moodie uses. */
 function through(item: Pick<TonightCandidate, 'source' | 'person'>) {
@@ -31,11 +32,15 @@ export default function Tonight() {
   const { user } = useUser();
   const { today, refresh } = useToday();
   usePageTitle('Tonight');
-  const load = useCallback((signal: AbortSignal) => todayService.tonight(signal), []);
-  const found = useResource(`${user?.id}:tonight`, load);
+  const [at, setAt] = useState(0);
+  // How long the person has. It lives in the address, so Back from a film returns to the same hand.
+  const [params, setParams] = useSearchParams();
+  const within = lengths.find(([minutes]) => minutes === Number(params.get('within')))?.[0] ?? 0;
+  const setWithin = (minutes: number) => { setAt(0); setParams(minutes ? { within: String(minutes) } : {}, { replace: true }); };
+  const load = useCallback((signal: AbortSignal) => todayService.tonight(signal, within || undefined), [within]);
+  const found = useResource(`${user?.id}:tonight${within ? `:${within}` : ''}`, load);
   const [hand, setHand] = useState<Hand | null>(null);
   useEffect(() => { if (found.data) setHand(found.data); }, [found.data]);
-  const [at, setAt] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [drag, setDrag] = useState(0);
@@ -47,7 +52,7 @@ export default function Tonight() {
   const act = async (work: () => Promise<Hand>) => {
     if (busy) return;
     setBusy(true); setError('');
-    try { setHand(await work()); setAt(0); refresh(); }
+    try { const next = await work(); setHand(within ? await todayService.tonight(undefined, within) : next); setAt(0); refresh(); }
     catch (caught) { setError(apiError(caught, 'That could not be saved. Try again.')); }
     finally { setBusy(false); }
   };
@@ -76,6 +81,7 @@ export default function Tonight() {
     {found.error && !hand && <p className="notice notice--error" role="alert">Tonight could not be loaded. <button className="link" onClick={found.refresh} type="button">Try again</button></p>}
     {!hand && !found.error && <div aria-hidden="true" className="tonight__stage"><div className="tonight__deck"><span className="poster tonight__card skeleton" data-pos="0" /></div><p className="skeleton skeleton--line" style={{ width: '40%' }} /><p className="skeleton skeleton--title" /><p className="skeleton skeleton--line" /><p className="skeleton skeleton--line" style={{ width: '70%' }} /></div>}
 
+    {hand && !pick && (films.length > 0 || within > 0) && <div aria-label="How long have you got?" className="tabs tonight__lengths" role="group">{lengths.map(([minutes, label]) => <button aria-pressed={within === minutes} key={minutes} onClick={() => setWithin(minutes)} type="button">{label}</button>)}</div>}
     {hand?.last && !pick && <LastNight last={hand.last} onChange={setHand} />}
 
     {pick && <section aria-label="Tonight’s film" className="tonight__chosen">
@@ -134,8 +140,9 @@ export default function Tonight() {
 
     {hand && !pick && !films.length && <section className="empty">
       <Mark name="seats" />
-      <p>Nothing is waiting yet. Films arrive here when a friend sends you one, when someone you follow loves something, or when you save one.</p>
-      <div className="actions"><Link className="btn btn--primary" to="/people">Find people</Link><Link className="btn btn--secondary" to="/search">Search films</Link></div>
+      {within ? <><p>Nothing waiting is that short.</p><div className="actions"><button className="btn btn--secondary" onClick={() => setWithin(0)} type="button">Any length</button></div></>
+      : <><p>Nothing is waiting yet. Films arrive here when a friend sends you one, when someone you follow loves something, or when you save one.</p>
+      <div className="actions"><Link className="btn btn--primary" to="/people">Find people</Link><Link className="btn btn--secondary" to="/search">Search films</Link></div></>}
     </section>}
 
     {hand && <nav aria-label="Everything waiting" className="tonight__more">

@@ -10,13 +10,15 @@ struct TonightView: View {
     @State private var busy = false
     @State private var error: String?
     @State private var chosenCount = 0
+    /// How long the person has. Films known to run longer are left out.
+    @State private var length = TonightLength.any
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
                 if let hand {
                     if let last = hand.last, hand.pick == nil { LastNightRow(last: last) { self.hand = $0 } }
                     if let pick = hand.pick { chosen(pick) }
-                    else if hand.films.isEmpty { nothingWaiting }
+                    else if hand.films.isEmpty { if length == .any { nothingWaiting } else { nothingThatShort } }
                     else if at >= hand.films.count { endOfHand }
                     else { stage(hand.films, front: hand.films[at]) }
                     TonightEverything()
@@ -29,8 +31,19 @@ struct TonightView: View {
         }
         .moodieScreen().navigationTitle("Tonight")
         .refreshable { await load() }
-        .task(id: state.revision) { await load() }
+        .task(id: "\(state.revision)-\(length.rawValue)") { await load() }
         .onAppear { state.log(.screenViewed(.tonight)) }
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    Picker("How long have you got?", selection: $length) {
+                        ForEach(TonightLength.allCases) { choice in Text(choice.title).tag(choice) }
+                    }
+                } label: { Label("How long have you got?", systemImage: length == .any ? "clock" : "clock.fill") }
+                    .accessibilityIdentifier("tonight-length")
+            }
+        }
+        .onChange(of: length) { _, _ in at = 0 }
         .sensoryFeedback(.selection, trigger: at)
         .sensoryFeedback(.success, trigger: chosenCount)
     }
@@ -101,6 +114,13 @@ struct TonightView: View {
         }
     }
 
+    private var nothingThatShort: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Nothing waiting is that short.").font(.text(.body)).foregroundStyle(MoodieTheme.secondary)
+            Button("Any length") { length = .any }.buttonStyle(MoodieActionStyle(primary: false))
+        }
+    }
+
     private var endOfHand: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("That is today’s hand. Nothing in it is lost: every film is still where it came from.")
@@ -115,7 +135,7 @@ struct TonightView: View {
     }
     private func load() async {
         do {
-            let next: Tonight = try await state.api.get("tonight", query: ["day": Day.local()])
+            let next: Tonight = try await state.api.get("tonight", query: ["day": Day.local()].merging(length.query) { _, new in new })
             if at > next.films.count { at = 0 }
             hand = next; error = nil
         } catch { if !(error is CancellationError) && hand == nil { self.error = "Tonight couldn’t be loaded." } }

@@ -42,7 +42,7 @@ async function filmsById(ids: number[]) {
 }
 
 /** The films to choose from: what friends sent first, then films through people, then what was saved. */
-export async function candidatesFor(viewerId: number, day: string, limit = HAND): Promise<Candidate[]> {
+export async function candidatesFor(viewerId: number, day: string, limit = HAND, within?: number): Promise<Candidate[]> {
   const [received, engine, saved, seen] = await Promise.all([
     loadSuggestions(viewerId, { box: 'received', limit: 40 }),
     filmsFor(viewerId, 8, 0),
@@ -71,9 +71,12 @@ export async function candidatesFor(viewerId: number, day: string, limit = HAND)
   }
   for (const row of saved.rows) add('saved', Number(row.movie_id), { person: null, words: '', why: '', suggestion_id: null, due: false });
 
+  // "How long have you got?": a film known to run longer than that is left out. One whose length is not known stays.
+  const lengths = within ? await filmsById([...new Set([...filmOf.values()])]) : null;
+  const fits = (movieId: number) => { const runtime = lengths?.get(movieId)?.runtime; return !within || runtime == null || runtime <= within; };
   // Within a source, a reminder that is due leads; the rest turn over with the day.
   for (const source of Object.keys(pools) as Source[]) {
-    pools[source] = pools[source].filter(item => !watched.has(filmOf.get(item)!))
+    pools[source] = pools[source].filter(item => !watched.has(filmOf.get(item)!) && fits(filmOf.get(item)!))
       .map(item => ({ item, at: turn(`${viewerId}:${day}:${filmOf.get(item)}`) }))
       .sort((a, b) => Number(b.item.due) - Number(a.item.due) || a.at - b.at).map(entry => entry.item);
   }
@@ -118,9 +121,9 @@ export async function picksFor(viewerId: number, day: string) {
   return { pick, last };
 }
 
-export async function tonightFor(viewerId: number, day: string) {
-  const [{ pick, last }, films] = await Promise.all([picksFor(viewerId, day), candidatesFor(viewerId, day)]);
-  return { day, pick, last, films: films.filter(item => item.film.id !== pick?.film.id) };
+export async function tonightFor(viewerId: number, day: string, within?: number) {
+  const [{ pick, last }, films] = await Promise.all([picksFor(viewerId, day), candidatesFor(viewerId, day, HAND, within)]);
+  return { day, pick, last, within: within ?? null, films: films.filter(item => item.film.id !== pick?.film.id) };
 }
 
 const tellKey = (suggestionId: number, day: string) => `tonight:${suggestionId}:${day}`;

@@ -57,8 +57,9 @@ router.get('/today', authenticateToken, handle(async (req, res, user) => {
 }));
 
 // Tonight: a few films to choose one from, and the one that was chosen.
+const withinSchema = z.coerce.number().int().min(30).max(600).optional();
 router.get('/tonight', authenticateToken, handle(async (req, res, user) => {
-  res.json(await tonightFor(user, dayOf(req.query.day)));
+  res.json(await tonightFor(user, dayOf(req.query.day), withinSchema.parse(req.query.within)));
 }));
 router.put('/tonight/pick', authenticateToken, handle(async (req, res, user) => {
   const body = z.object({ day: daySchema, movieId: z.number().int().positive(), suggestionId: z.number().int().positive().nullable().optional(), tell: z.boolean().optional() }).strict().parse(req.body);

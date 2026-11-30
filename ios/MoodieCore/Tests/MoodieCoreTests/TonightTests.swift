@@ -27,6 +27,10 @@ private func decode<T: Decodable>(_ type: T.Type, _ json: String) throws -> T {
         #expect(hand.films.map(\.film.length) == ["1h 46m", "1h 20m", nil, "45m", nil])
         #expect(hand.waitingLine == "5 films are waiting, through hiro, clara, 1 more and 2 you saved.")
         #expect(try decode(Tonight.self, #"{"day":"2026-11-30","pick":null,"last":null,"films":[]}"#).waitingLine == nil)
+        let limited = try decode(Tonight.self, #"{"day":"2026-11-30","pick":null,"last":null,"within":90,"films":[]}"#)
+        #expect(hand.within == nil && limited.within == 90)
+        #expect(TonightLength.allCases.map(\.title) == ["Any length", "Under 2 hours", "Under 90 minutes"])
+        #expect(TonightLength.any.query.isEmpty && TonightLength.ninetyMinutes.query == ["within": "90"])
     }
     @Test func theChoiceSaysWhetherThereIsSomeoneToTellAndTheRequestSaysSoOnlyWhenAsked() throws {
         let json = #"""

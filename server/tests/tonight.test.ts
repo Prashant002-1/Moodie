@@ -43,6 +43,13 @@ describe('tonight', () => {
     expect(first).toMatchObject({ source: 'friend', person: { username: 'tonight_friend' }, words: 'The ending made me think of you.' });
     expect(first.film.runtime).toBe(101);
     expect(films.find(item => item.film.id === 12)).toMatchObject({ source: 'saved', person: null, suggestion_id: null });
+    // With ninety minutes to spare, the film known to run longer is left out; one whose length is not known stays.
+    const short = await get(`/tonight?day=${today}&within=90`, viewer);
+    expect(short.body.within).toBe(90);
+    expect(short.body.films.map((item: { film: { id: number } }) => item.film.id).sort()).toEqual([12]);
+    expect((await get(`/tonight?day=${today}&within=100`, viewer)).body.films.map((item: { film: { id: number } }) => item.film.id).sort()).toEqual([11, 12]);
+    expect((await get(`/tonight?day=${today}&within=5`, viewer)).status).toBe(400);
+    expect(dealt.body.within).toBeNull();
     // The same hand an hour later.
     expect((await get(`/tonight?day=${today}`, viewer)).body.films.map((item: { film: { id: number } }) => item.film.id)).toEqual(films.map(item => item.film.id));
   });

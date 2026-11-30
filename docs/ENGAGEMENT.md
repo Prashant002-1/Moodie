@@ -80,9 +80,9 @@ Tonight opens three more, each small once it exists:
 
 6. **Where to watch it.** The film chosen for tonight, with the services it is on in the person's country. TMDB carries this (from JustWatch, which must be credited). It is the one fact missing between choosing a film and pressing play, and the one thing here that makes Moodie the place a person decides rather than the place they decide to leave. It needs the TMDB key in production and a country setting.
 7. **The same film on the same night.** When two people who follow each other both choose a film for tonight and both chose to say so, tell each of them. No watch party, no chat: the fact is the feature, and the conversation afterwards already has a place.
-8. **"How long have you got?"** One control on Tonight that leaves out films longer than the evening. Runtime is already stored.
+8. **"How long have you got?"** Built 2026-11-30: one control on Tonight (any length, under two hours, under ninety minutes) that leaves out films known to run longer. A film whose length is not known stays in.
 
-Not built this round, and why: (6) cannot be checked without the production TMDB key; (7) wants real pairs of people to see whether it reads as warm or as watched; (8) is ten lines once someone asks for it.
+Not built, and why: (6) cannot be checked without the production TMDB key; (7) wants real pairs of people to see whether it reads as warm or as watched.
 
 ## What is not known
 

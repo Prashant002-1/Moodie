@@ -460,6 +460,8 @@ export interface components {
             last: components["schemas"]["TonightPick"] | null;
             /** @description At most five, without the film already chosen. The same hand all day. */
             films: components["schemas"]["TonightCandidate"][];
+            /** @description The limit that was asked for, in minutes. */
+            within: number | null;
         };
     };
     responses: never;
@@ -925,6 +927,8 @@ export interface operations {
         parameters: {
             query?: {
                 day?: string;
+                /** @description Minutes the viewer has. A film known to run longer is left out; one whose length is not known stays. */
+                within?: number;
             };
             header?: never;
             path?: never;
