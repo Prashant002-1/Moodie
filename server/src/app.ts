@@ -8,6 +8,9 @@ import diaryRoutes from './routes/diary';
 import discoveryRoutes from './routes/discovery';
 import pathRoutes from './routes/paths';
 import todayRoutes from './routes/today';
+import { requests } from './middleware/requests';
+import operatorRoutes from './routes/operator';
+import { gateFor } from './services/requirements';
 import { limitWrites } from './services/rateLimit';
 import usageRoutes from './routes/usage';
 import libraryRoutes from './routes/library';
@@ -19,6 +22,7 @@ import devRoutes from './routes/dev';
 const app = express();
 
 app.disable('x-powered-by');
+app.use(requests);
 if (process.env.TRUST_PROXY_HOPS) app.set('trust proxy', Number(process.env.TRUST_PROXY_HOPS));
 app.use((_req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -51,10 +55,21 @@ app.get('/api/health', async (_req, res) => {
     scope: process.env.MOODIE_DATA_SCOPE === 'verification' ? 'verification' : 'application',
     release: process.env.MOODIE_RELEASE || 'local',
     message: 'Moodie diary API is running',
+    // So an app can tell, before it signs anyone in, that the server is being worked on or that it must update.
+    maintenance: Boolean(process.env.MAINTENANCE_MESSAGE?.trim()),
+    minimum_ios_version: process.env.MINIMUM_IOS_VERSION?.trim() || null,
     timestamp: new Date().toISOString(),
   });
 });
 
+app.use('/api/operator', operatorRoutes);
+// Maintenance, or an app too old to be served correctly: said plainly, in place of whatever error would have followed.
+app.use('/api', (req, res, next) => {
+  const gate = gateFor(req);
+  if (!gate) return next();
+  if (gate.status === 503) res.setHeader('Retry-After', '300');
+  res.status(gate.status).json({ error: gate.error, code: gate.code, ...(gate.minimum ? { minimum: gate.minimum } : {}) });
+});
 app.use('/api/auth', authRoutes);
 app.use('/api/catalog', catalogRoutes);
 app.use('/api/diary', diaryRoutes);
@@ -81,8 +96,10 @@ if (process.env.NODE_ENV === 'production' && !process.env.VERCEL) {
 
 app.use((error: { status?: number; type?: string }, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
   const status = error.status === 413 ? 413 : error.type === 'entity.parse.failed' ? 400 : 500;
-  if (status === 500) console.error('Request failed:', error);
-  res.status(status).json({ error: status === 413 ? 'That upload is too large.' : status === 400 ? 'Invalid request body.' : 'The request could not be completed. Try again.' });
+  // The cause goes to the log with the request's reference; the person is told only that it failed, and the reference.
+  if (status === 500) res.locals.cause = error;
+  res.status(status).json(status === 413 ? { error: 'That upload is too large.' } : status === 400 ? { error: 'Invalid request body.' }
+    : { error: 'The request could not be completed. Try again.', reference: res.locals.requestId });
 });
 
 export default app;

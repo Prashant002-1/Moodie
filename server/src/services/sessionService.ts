@@ -24,9 +24,10 @@ export const readSessionToken = (req: Request) => {
 };
 const cookieOptions = () => ({ httpOnly: true, secure: process.env.COOKIE_SECURE === 'true' || (process.env.NODE_ENV === 'production' && process.env.COOKIE_SECURE !== 'false'), sameSite: 'lax' as const, path: '/' });
 export const clearSessionCookie = (res: Response) => res.clearCookie(cookieName, cookieOptions());
-export const newSession = async (userId: number, client: DatabaseClient = pool) => {
+/** `app` says which app signed in ("ios/1.2", "web"), so a person can tell their sessions apart. */
+export const newSession = async (userId: number, client: DatabaseClient = pool, app: string | null = null) => {
   const token = randomBytes(32).toString('hex');
-  await client.query('INSERT INTO sessions (token_hash, user_id, expires_at) VALUES ($1, $2, $3)', [hashToken(token), userId, new Date(Date.now() + maxAge)]);
+  await client.query('INSERT INTO sessions (token_hash, user_id, expires_at, client, last_seen_at) VALUES ($1, $2, $3, $4, CURRENT_TIMESTAMP)', [hashToken(token), userId, new Date(Date.now() + maxAge), app]);
   return token;
 };
 export const setSessionCookie = (res: Response, token: string) => res.cookie(cookieName, token, { ...cookieOptions(), maxAge });

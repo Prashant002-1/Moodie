@@ -11,7 +11,7 @@ type Person = { id: number; username: string; cookie: string };
 const get = (url: string, p: Person) => request(app).get(`/api${url}`).set('Cookie', p.cookie);
 const send = (url: string, p: Person, body: object = {}, method: 'post' | 'patch' | 'put' | 'delete' = 'post') => request(app)[method](`/api${url}`).set('Cookie', p.cookie).set('X-Moodie-Request', '1').send(body);
 const register = async (username: string): Promise<Person> => {
-  const result = await request(app).post('/api/auth/register').set('X-Moodie-Request', '1').send({ username, email: `${username}@example.test`, password: 'daily-test-password' });
+  const result = await request(app).post('/api/auth/register').set('X-Moodie-Request', '1').send({ username, email: `${username}@example.test`, password: 'daily-test-password', acceptTerms: true, confirmAge: true });
   expect(result.status).toBe(201);
   return { id: Number(result.body.user.id), username, cookie: result.headers['set-cookie'][0].split(';')[0] };
 };

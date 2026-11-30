@@ -45,7 +45,7 @@ try {
   const password = 'disposable-platform-password';
   const register = async username => {
     delete apiClient.defaults.headers.common.Cookie;
-    const response = await apiClient.post('/auth/register', { username, email: `${username}@example.test`, password });
+    const response = await apiClient.post('/auth/register', { username, email: `${username}@example.test`, password, acceptTerms: true, confirmAge: true });
     return { id: response.data.user.id, cookie: response.headers['set-cookie'][0].split(';')[0] };
   };
   const sender = await register('web_sender');

@@ -60,7 +60,7 @@ void (async () => {
 
     // One ordinary person: signs in through the real route, so every request below is a real one.
     const password = 'measure-database-password';
-    const made = await request(app).post('/api/auth/register').set('X-Moodie-Request', '1').send({ username: 'measured', email: 'measured@example.test', password });
+    const made = await request(app).post('/api/auth/register').set('X-Moodie-Request', '1').send({ username: 'measured', email: 'measured@example.test', password, acceptTerms: true, confirmAge: true });
     const cookie = made.headers['set-cookie'][0].split(';')[0], me = Number(made.body.user.id);
     await pool.query(`UPDATE diary_entries SET user_id = $1 WHERE id IN (SELECT id FROM diary_entries WHERE user_id = 7 LIMIT 60)`, [me]);
     await pool.query(`INSERT INTO follows(follower_id, followed_id) SELECT $1, g FROM generate_series(10, 49) g ON CONFLICT DO NOTHING`, [me]);

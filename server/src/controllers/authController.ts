@@ -5,12 +5,19 @@ import { AuthRequest } from '../middleware/auth';
 import { choose } from '../analytics/events';
 import { exportAccount } from '../services/accountExport';
 import { accountTriedTooOften, limitAuth } from '../services/rateLimit';
+import { minimumAge, TERMS_VERSION } from '../services/requirements';
+import { clientOf } from '../analytics/events';
 import { clearSessionCookie, hashPassword, hashToken, makeRecoveryCode, newSession, readSessionToken, setSessionCookie, verifyPassword } from '../services/sessionService';
 
 const password = z.string().min(10, 'Use at least 10 characters.').max(128);
 const email = z.string().trim().toLowerCase().email().max(255);
 const username = z.string().trim().toLowerCase().min(3).max(30).regex(/^[a-z0-9_]+$/, 'Use letters, numbers, and underscores.');
-const registerSchema = z.object({ email, username, password });
+// Joining needs two plain statements from the person: that they accept the terms, and that they are old enough.
+// Only the fact and the time are kept. No date of birth is asked for.
+const registerSchema = z.object({ email, username, password,
+  acceptTerms: z.literal(true, { errorMap: () => ({ message: 'Accept the terms to create an account.' }) }),
+  confirmAge: z.literal(true, { errorMap: () => ({ message: `Moodie is for people aged ${minimumAge()} and over.` }) }) });
+const appOf = (req: Request) => { const client = clientOf(req); return client.version ? `${client.platform}/${client.version}` : client.platform; };
 const loginSchema = z.object({ identifier: z.string().trim().toLowerCase().min(1).max(255), password: z.string().min(1).max(128) });
 // ai_mode is null until the person makes the choice during onboarding.
 const publicUser = (row: Record<string, unknown>) => ({ id: row.id, email: row.email, username: row.username, bio: row.bio || '', ai_mode: row.ai_mode ?? null, email_notifications: row.email_notifications ?? true, push_notifications: row.push_notifications ?? true, usage_analytics: row.usage_analytics ?? 'unset' });
@@ -33,8 +40,8 @@ export const register = async (req: Request, res: Response, next: NextFunction) 
       await client.query('SELECT pg_advisory_xact_lock(7812401)');
       const existing = await client.query('SELECT 1 FROM users WHERE LOWER(email) = $1 OR LOWER(username) = $2', [data.email, data.username]);
       if (existing.rowCount) throw Object.assign(new Error('Account exists'), { code: '23505' });
-      const inserted = await client.query('INSERT INTO users (email, username, password_hash, recovery_hash) VALUES ($1, $2, $3, $4) RETURNING id, email, username, bio, ai_mode, email_notifications, push_notifications, usage_analytics', [data.email, data.username, passwordHash, recoveryHash]);
-      return { user: publicUser(inserted.rows[0]), token: await newSession(inserted.rows[0].id, client) };
+      const inserted = await client.query('INSERT INTO users (email, username, password_hash, recovery_hash, terms_version, terms_accepted_at, age_confirmed_at) VALUES ($1, $2, $3, $4, $5, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) RETURNING id, email, username, bio, ai_mode, email_notifications, push_notifications, usage_analytics', [data.email, data.username, passwordHash, recoveryHash, TERMS_VERSION]);
+      return { user: publicUser(inserted.rows[0]), token: await newSession(inserted.rows[0].id, client, appOf(req)) };
     });
     setSessionCookie(res, result.token);
     res.status(201).json({ user: result.user, recoveryCode });
@@ -49,7 +56,7 @@ export const login = async (req: Request, res: Response, next: NextFunction) => 
     // Counted before the password is checked, and whether or not the account exists, so the answer says nothing about either.
     if (await accountTriedTooOften(data.identifier)) { res.setHeader('Retry-After', '900'); return res.status(429).json({ error: 'Too many attempts. Try again in 15 minutes.' }); }
     if (!await verifyPassword(data.password, user?.password_hash)) return res.status(401).json({ error: 'Email, username, or password is incorrect.' });
-    const token = await newSession(user.id);
+    const token = await newSession(user.id, pool, appOf(req));
     const oldToken = readSessionToken(req);
     if (oldToken) await pool.query('DELETE FROM sessions WHERE token_hash = $1', [hashToken(oldToken)]);
     setSessionCookie(res, token);
@@ -104,6 +111,31 @@ export const exportData = async (req: AuthRequest, res: Response, next: NextFunc
   } catch (error) { next(error); }
 };
 
+// What the sign-up screen needs to say before anyone has an account.
+export const requirements = (_req: Request, res: Response) => res.json({ minimum_age: minimumAge(), terms_version: TERMS_VERSION });
+
+// The places this account is signed in. A session is named by a number, never by its token.
+export const listSessions = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    const current = hashToken(readSessionToken(req) ?? '');
+    const rows = await pool.query(`SELECT id, client, created_at, last_seen_at, expires_at, token_hash = $2 AS current FROM sessions
+      WHERE user_id = $1 AND expires_at > CURRENT_TIMESTAMP ORDER BY (token_hash = $2) DESC, COALESCE(last_seen_at, created_at) DESC`, [req.user!.id, current]);
+    res.json({ sessions: rows.rows.map(row => ({ id: Number(row.id), app: row.client, signed_in_at: row.created_at, last_seen_at: row.last_seen_at, expires_at: row.expires_at, current: Boolean(row.current) })) });
+  } catch (error) { next(error); }
+};
+// End one other session, or with "others" every session but this one. This one is ended by signing out.
+export const endSessions = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    const current = hashToken(readSessionToken(req) ?? '');
+    const which = String(req.params.id);
+    const ended = which === 'others'
+      ? await pool.query('DELETE FROM sessions WHERE user_id = $1 AND token_hash <> $2 RETURNING 1', [req.user!.id, current])
+      : await pool.query('DELETE FROM sessions WHERE user_id = $1 AND token_hash <> $2 AND id = $3 RETURNING 1', [req.user!.id, current, z.coerce.number().int().positive().parse(which)]);
+    if (which !== 'others' && !ended.rowCount) return res.status(404).json({ error: 'That session is not signed in, or it is this one.' });
+    res.json({ ended: ended.rows.length });
+  } catch (error) { failure(error, res, next); }
+};
+
 export const changePassword = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
     const data = z.object({ currentPassword: z.string().max(128), password }).parse(req.body);
@@ -114,7 +146,7 @@ export const changePassword = async (req: AuthRequest, res: Response, next: Next
       const updated = await client.query('UPDATE users SET password_hash = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2 AND password_hash = $3 RETURNING id', [passwordHash, req.user!.id, current.rows[0].password_hash]);
       if (!updated.rowCount) throw new Error('Account changed. Try again.');
       await client.query('DELETE FROM sessions WHERE user_id = $1', [req.user!.id]);
-      return newSession(req.user!.id, client);
+      return newSession(req.user!.id, client, appOf(req));
     });
     setSessionCookie(res, token);
     res.json({ message: 'Password changed. Other sessions have been signed out.' });
@@ -133,7 +165,7 @@ export const recover = async (req: Request, res: Response, next: NextFunction) =
       const updated = await client.query('UPDATE users SET password_hash = $1, recovery_hash = $2, updated_at = CURRENT_TIMESTAMP WHERE id = $3 AND recovery_hash = $4 RETURNING id', [passwordHash, recoveryHash, user.id, user.recovery_hash]);
       if (!updated.rowCount) throw new Error('Recovery code already used.');
       await client.query('DELETE FROM sessions WHERE user_id = $1', [user.id]);
-      return newSession(user.id, client);
+      return newSession(user.id, client, appOf(req));
     });
     setSessionCookie(res, token);
     res.json({ user: publicUser(user), recoveryCode });

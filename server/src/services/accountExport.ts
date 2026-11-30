@@ -11,7 +11,7 @@ import { visiblePerson } from './communitySafety';
 /** Never leaves the server, in any form. */
 const secret = new Set(['password_hash', 'recovery_hash', 'token_hash', 'request_hash', 'client_request_id', 'seed_key', 'push_claimed_at', 'claimed_at']);
 /** Tables that hold nothing about a person. */
-export const notPersonal = new Set(['movies', 'genres', 'movie_genres', 'schema_migrations', 'moodie_deploy_migrations', 'metrics_daily', 'auth_attempts', 'moderation_actions']);
+export const notPersonal = new Set(['movies', 'genres', 'movie_genres', 'schema_migrations', 'moodie_deploy_migrations', 'metrics_daily', 'auth_attempts', 'moderation_actions', 'job_runs', 'operator_log']);
 /**
  * For these, only the named columns make a row the person's own. A report names the person who made it;
  * a report someone else made about them stays with moderation, to protect whoever made it.

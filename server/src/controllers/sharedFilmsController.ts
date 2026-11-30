@@ -1,4 +1,5 @@
 import { Response } from 'express';
+import { failed } from '../middleware/requests';
 import { z } from 'zod';
 import pool from '../config/database';
 import { AuthRequest } from '../middleware/auth';
@@ -36,6 +37,6 @@ export const getSharedFilms = async (req: AuthRequest, res: Response) => {
     res.json({ films: result.rows.slice(0, limit), nextOffset: result.rows.length > limit ? offset + limit : null });
   } catch (error) {
     if (error instanceof z.ZodError) return res.status(400).json({ error: 'Invalid shared films query' });
-    res.status(500).json({ error: 'Shared films could not be loaded' });
+    failed(res, error).json({ error: 'Shared films could not be loaded' });
   }
 };

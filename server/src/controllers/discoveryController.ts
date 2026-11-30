@@ -1,4 +1,5 @@
 import { Response } from 'express';
+import { failed } from '../middleware/requests';
 import { z } from 'zod';
 import pool from '../config/database';
 import { AuthRequest } from '../middleware/auth';
@@ -66,7 +67,7 @@ export const getFeed = async (req: AuthRequest, res: Response) => {
     res.json({ entries: page.map(({ cursor_at: _cursorAt, ...entry }) => entry), nextCursor, nextOffset: entries.length > limit ? offset + limit : null });
   } catch (error) {
     if (error instanceof z.ZodError) return res.status(400).json({ error: 'Invalid feed query' });
-    res.status(500).json({ error: 'Community entries could not be loaded' });
+    failed(res, error).json({ error: 'Community entries could not be loaded' });
   }
 };
 
@@ -109,7 +110,7 @@ export const getFilmEntries = async (req: AuthRequest, res: Response) => {
     res.json({ entries: pageRows(result.rows, limit), nextOffset: nextOffset(result.rows, limit, offset), summary: summary.rows[0], film: film.rows[0] ?? null });
   } catch (error) {
     if (error instanceof z.ZodError) return res.status(400).json({ error: 'Invalid film ID' });
-    res.status(500).json({ error: 'Public film entries could not be loaded' });
+    failed(res, error).json({ error: 'Public film entries could not be loaded' });
   }
 };
 
@@ -171,8 +172,7 @@ export const getPeople = async (req: AuthRequest, res: Response) => {
     res.json({ people: people.slice(0, size), nextOffset: people.length > size ? query.offset + size : null });
   } catch (error) {
     if (error instanceof z.ZodError) return res.status(400).json({ error: 'Invalid people query' });
-    console.error('People discovery error:', error);
-    res.status(500).json({ error: 'People could not be loaded' });
+    failed(res, error).json({ error: 'People could not be loaded' });
   }
 };
 
@@ -253,7 +253,7 @@ export const getPersonProfile = async (req: AuthRequest, res: Response) => {
     res.json({ person: person.rows[0], entries: pageRows(entries.rows, limit), nextOffset: nextOffset(entries.rows, limit, offset), followers: followers.rows, following: following.rows });
   } catch (error) {
     if (error instanceof z.ZodError) return res.status(400).json({ error: 'Invalid member name' });
-    res.status(500).json({ error: 'Member profile could not be loaded' });
+    failed(res, error).json({ error: 'Member profile could not be loaded' });
   }
 };
 
@@ -354,7 +354,7 @@ export const markActivitySeen = async (req: AuthRequest, res: Response) => {
   try {
     await pool.query('UPDATE users SET activity_seen_at = CURRENT_TIMESTAMP WHERE id = $1', [req.user.id]);
     res.json(await activitySeen(req.user.id));
-  } catch { res.status(500).json({ error: 'Activity could not be updated' }); }
+  } catch (error) { failed(res, error).json({ error: 'Activity could not be updated' }); }
 };
 
 export const getActivity = async (req: AuthRequest, res: Response) => {
@@ -378,8 +378,7 @@ export const getActivity = async (req: AuthRequest, res: Response) => {
     res.json({ activity: result.rows.slice(0, limit), nextOffset: result.rows.length > limit ? offset + limit : null, ...seen });
   } catch (error) {
     if (error instanceof z.ZodError) return res.status(400).json({ error: 'Invalid activity query' });
-    console.error('Activity error:', error);
-    res.status(500).json({ error: 'Activity could not be loaded' });
+    failed(res, error).json({ error: 'Activity could not be loaded' });
   }
 };
 
@@ -413,8 +412,7 @@ export const getCommunityPulse = async (_req: AuthRequest, res: Response) => {
   try {
     res.json({ films: await loadCommunityPulse(_req.user?.id || null) });
   } catch (error) {
-    console.error('Community pulse error:', error);
-    res.status(500).json({ error: 'Community films could not be loaded' });
+    failed(res, error).json({ error: 'Community films could not be loaded' });
   }
 };
 
@@ -436,7 +434,7 @@ export const followPerson = async (req: AuthRequest, res: Response) => {
     res.status(201).json({ following: true });
   } catch (error) {
     if (error instanceof z.ZodError) return res.status(400).json({ error: 'Invalid person ID' });
-    res.status(500).json({ error: 'Follow could not be saved' });
+    failed(res, error).json({ error: 'Follow could not be saved' });
   }
 };
 
@@ -449,7 +447,7 @@ export const unfollowPerson = async (req: AuthRequest, res: Response) => {
     res.status(204).send();
   } catch (error) {
     if (error instanceof z.ZodError) return res.status(400).json({ error: 'Invalid person ID' });
-    res.status(500).json({ error: 'Follow could not be removed' });
+    failed(res, error).json({ error: 'Follow could not be removed' });
   }
 };
 
@@ -464,7 +462,7 @@ export const likeEntry = async (req: AuthRequest, res: Response) => {
     res.status(201).json({ liked: true });
   } catch (error) {
     if (error instanceof z.ZodError) return res.status(400).json({ error: 'Invalid entry ID' });
-    res.status(500).json({ error: 'Like could not be saved' });
+    failed(res, error).json({ error: 'Like could not be saved' });
   }
 };
 
@@ -483,7 +481,7 @@ export const removeLike = async (req: AuthRequest, res: Response) => {
     res.status(204).send();
   } catch (error) {
     if (error instanceof z.ZodError) return res.status(400).json({ error: 'Invalid entry ID' });
-    res.status(500).json({ error: 'Like could not be removed' });
+    failed(res, error).json({ error: 'Like could not be removed' });
   }
 };
 
@@ -507,7 +505,7 @@ export const getEntryComments = async (req: AuthRequest, res: Response) => {
     res.json({ comments: pageRows(comments.rows, limit), nextOffset: nextOffset(comments.rows, limit, offset), total: count.rows[0].total });
   } catch (error) {
     if (error instanceof z.ZodError) return res.status(400).json({ error: 'Invalid response ID' });
-    res.status(500).json({ error: 'Comments could not be loaded' });
+    failed(res, error).json({ error: 'Comments could not be loaded' });
   }
 };
 
@@ -532,7 +530,7 @@ export const addEntryComment = async (req: AuthRequest, res: Response) => {
     res.status(201).json({ comment: created.rows[0] });
   } catch (error) {
     if (error instanceof z.ZodError) return res.status(400).json({ error: 'Write a comment between 1 and 1000 characters' });
-    res.status(500).json({ error: 'Comment could not be added' });
+    failed(res, error).json({ error: 'Comment could not be added' });
   }
 };
 
@@ -556,7 +554,7 @@ export const deleteEntryComment = async (req: AuthRequest, res: Response) => {
     res.status(204).send();
   } catch (error) {
     if (error instanceof z.ZodError) return res.status(400).json({ error: 'Invalid comment ID' });
-    res.status(500).json({ error: 'Comment could not be removed' });
+    failed(res, error).json({ error: 'Comment could not be removed' });
   }
 };
 
@@ -580,7 +578,7 @@ export const getResponse = async (req: AuthRequest, res: Response) => {
     res.json({ entry: result.rows[0] });
   } catch (error) {
     if (error instanceof z.ZodError) return res.status(400).json({ error: 'Invalid response ID' });
-    res.status(500).json({ error: 'Response could not be loaded' });
+    failed(res, error).json({ error: 'Response could not be loaded' });
   }
 };
 
@@ -601,6 +599,6 @@ export const getPersonConnections = async (req: AuthRequest, res: Response) => {
     res.json({ people: pageRows(people.rows, limit), nextOffset: nextOffset(people.rows, limit, offset) });
   } catch (error) {
     if (error instanceof z.ZodError) return res.status(400).json({ error: 'Invalid connection query' });
-    res.status(500).json({ error: 'Connections could not be loaded' });
+    failed(res, error).json({ error: 'Connections could not be loaded' });
   }
 };

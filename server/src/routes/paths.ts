@@ -1,4 +1,5 @@
 import express, { Response } from 'express';
+import { failed } from '../middleware/requests';
 import { z } from 'zod';
 import pool from '../config/database';
 import { filmsFor, hiddenFor, hide, introductionsFor, recipientsFor, starterFor, tieFor, unhide, voicesFor } from '../discovery/service';
@@ -11,8 +12,7 @@ const handle = (fn: (req: AuthRequest, res: Response, user: number) => Promise<u
   try { await fn(req, res, req.user!.id); }
   catch (error) {
     if (error instanceof z.ZodError) return res.status(400).json({ error: 'Invalid request' });
-    console.error('Discovery error:', error);
-    res.status(500).json({ error: 'This could not be loaded' });
+    failed(res, error).json({ error: 'This could not be loaded' });
   }
 };
 

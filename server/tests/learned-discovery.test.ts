@@ -63,7 +63,7 @@ describe('learned discovery lifecycle', () => {
   });
   it('takes a new signed-up member through the live learned recommendation, response, follow, save and viewing APIs', async () => {
     const member = request.agent(app);
-    const signup = await member.post('/api/auth/register').set('X-Moodie-Request','1').send({ username: 'newmember', email: 'new@example.test', password: 'a-long-test-password' });
+    const signup = await member.post('/api/auth/register').set('X-Moodie-Request','1').send({ username: 'newmember', email: 'new@example.test', password: 'a-long-test-password', acceptTerms: true, confirmAge: true });
     expect(signup.status).toBe(201);
     const row = (await pool.query('SELECT * FROM diary_entries WHERE user_id = 1 ORDER BY id LIMIT 1')).rows[0];
     const emotions = Object.fromEntries(EMOTION_KEYS.map(k => [k, Number(row[k])]));

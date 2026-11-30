@@ -1,4 +1,5 @@
 import express, { Response } from 'express';
+import { failed } from '../middleware/requests';
 import { z } from 'zod';
 import pool from '../config/database';
 import { activitySeen } from '../controllers/discoveryController';
@@ -19,8 +20,7 @@ const handle = (fn: (req: AuthRequest, res: Response, user: number) => Promise<u
   catch (error) {
     if (error instanceof z.ZodError) return res.status(400).json({ error: 'Invalid request' });
     if (error instanceof DailyError) return res.status(error.status).json({ error: error.message });
-    console.error('Today error:', error);
-    res.status(500).json({ error: 'This could not be loaded' });
+    failed(res, error).json({ error: 'This could not be loaded' });
   }
 };
 

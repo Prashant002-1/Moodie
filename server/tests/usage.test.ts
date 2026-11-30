@@ -18,7 +18,7 @@ const call = (method: 'get' | 'post' | 'patch' | 'delete', url: string, p: Perso
   return r;
 };
 const register = async (username: string): Promise<Person> => {
-  const result = await request(app).post('/api/auth/register').set('X-Moodie-Request', '1').send({ username, email: `${username}@example.test`, password: 'usage-test-password' });
+  const result = await request(app).post('/api/auth/register').set('X-Moodie-Request', '1').send({ username, email: `${username}@example.test`, password: 'usage-test-password', acceptTerms: true, confirmAge: true });
   expect(result.status).toBe(201);
   return { id: Number(result.body.user.id), username, cookie: result.headers['set-cookie'][0].split(';')[0] };
 };

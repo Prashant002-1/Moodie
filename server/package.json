@@ -20,7 +20,8 @@
     "catalog:import": "tsx src/scripts/importCatalog.ts",
     "notifications:deliver": "tsx src/scripts/deliverNotifications.ts",
     "upkeep:daily": "tsx src/scripts/dailyUpkeep.ts",
-    "db:measure": "tsx src/scripts/measureDatabase.ts"
+    "db:measure": "tsx src/scripts/measureDatabase.ts",
+    "ops": "tsx src/scripts/ops.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "0.5.4",

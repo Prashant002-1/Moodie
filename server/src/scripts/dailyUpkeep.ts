@@ -5,7 +5,7 @@
  */
 import database, { initializeDatabase } from '../config/database';
 import { computeRecent, totalsFor } from '../analytics/metrics';
-import { purgeExpired } from '../services/upkeep';
+import { runJob } from '../jobs/runner';
 
 const days = Number(process.argv.find(arg => arg.startsWith('--days='))?.slice(7)) || 3;
 const percent = (value: number | undefined) => value === undefined ? '-' : `${Math.round(value * 100)}%`;
@@ -15,9 +15,11 @@ const sum = (totals: Record<string, number>, metric: string) => Object.entries(t
 void (async () => {
   try {
     await initializeDatabase();
-    const rows = await computeRecent(days);
-    const removed = await purgeExpired();
-    console.log(`Moodie upkeep: ${rows} totals stored for ${days + 1} days; removed ${Object.entries(removed).filter(([, n]) => n).map(([name, n]) => `${n} ${name}`).join(', ') || 'nothing'}.`);
+    // The same work a running server does once a day (jobs/runner.ts). With --days it recounts further back first.
+    if (days > 3) await computeRecent(days);
+    const result = await runJob('upkeep', true);
+    console.log(result.ran ? `Moodie upkeep: ${result.ok ? result.summary : `failed: ${result.error}`}.` : 'Moodie upkeep: another server is running this job now.');
+    if (result.ran && !result.ok) process.exitCode = 1;
     if (!process.argv.includes('--quiet')) {
       const byDay = await totalsFor(14);
       const columns: [string, (t: Record<string, number>) => string][] = [

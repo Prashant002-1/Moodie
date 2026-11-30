@@ -4,6 +4,7 @@ import pool from '../config/database';
 import { authenticateToken, AuthRequest } from '../middleware/auth';
 import { visiblePerson, visibleResponse, visibleComment } from '../services/communitySafety';
 
+import { alert } from '../services/alerts';
 const router = express.Router();
 router.use(authenticateToken);
 const idSchema = z.coerce.number().int().positive();
@@ -69,6 +70,8 @@ router.post('/reports', async (req: AuthRequest, res, next) => {
       return true;
     });
     if (!result) return res.status(429).json({ error: 'You have sent several reports today. Please try again tomorrow.' });
+    // Apple expects reports to be acted on within a day. The operator is told one has arrived; what it says stays in the queue.
+    alert('report', `a ${data.targetKind} was reported (${data.reason}). See it with: ops reports`);
     res.status(201).json({ received: true });
   } catch (error) {
     if (error instanceof z.ZodError) return res.status(400).json({ error: 'Choose a report reason and keep details under 1,000 characters.' });

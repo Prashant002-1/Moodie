@@ -11,7 +11,7 @@ const post = (path: string, cookie?: string) => request(app).post(`/api${path}`)
 const patch = (path: string, cookie: string) => request(app).patch(`/api${path}`).set('X-Moodie-Request', '1').set('Cookie', cookie);
 const del = (path: string, cookie: string) => request(app).delete(`/api${path}`).set('X-Moodie-Request', '1').set('Cookie', cookie);
 const get = (path: string, cookie?: string) => request(app).get(`/api${path}`).set('Cookie', cookie || '');
-const register = (name: string) => post('/auth/register').send({ email: `${name}@example.test`, username: name, password });
+const register = (name: string) => post('/auth/register').send({ email: `${name}@example.test`, username: name, password, acceptTerms: true, confirmAge: true });
 
 beforeEach(async () => {
   await pool.query('TRUNCATE users, movies, auth_attempts RESTART IDENTITY CASCADE');
@@ -46,7 +46,7 @@ it('registers, restores, signs out, and signs in to the same independent account
   expect(signedIn.body.user.id).toBe(alice.body.user.id);
   expect((await get('/auth/me', cookieOf(signedIn))).status).toBe(200);
   expect((await post('/auth/login').send({ identifier: 'alice', password: 'wrong' })).status).toBe(401);
-  expect((await post('/auth/register').send({ email: 'other@example.test', username: 'ALICE', password })).status).toBe(409);
+  expect((await post('/auth/register').send({ email: 'other@example.test', username: 'ALICE', password, acceptTerms: true, confirmAge: true })).status).toBe(409);
 });
 
 it('completes the film, diary, social, privacy, and recommendation loop across two accounts', async () => {

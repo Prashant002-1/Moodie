@@ -39,6 +39,8 @@ const authenticate = (required: boolean) => async (req: AuthRequest, res: Respon
       inBackground(noted
         ? pool.query('UPDATE users SET last_active_at = CURRENT_TIMESTAMP, active_hours = $2::smallint[], usual_hour = $3 WHERE id = $1', [user.id, noted.hours, noted.usual])
         : pool.query('UPDATE users SET last_active_at = CURRENT_TIMESTAMP WHERE id = $1', [user.id]));
+      // When this session was last used, so a person can tell their sessions apart.
+      inBackground(pool.query('UPDATE sessions SET last_seen_at = CURRENT_TIMESTAMP WHERE token_hash = $1', [hashToken(token)]));
       // The day they used Moodie, for counting how many people do. Not kept for someone who objected,
       // or whose browser sends the Global Privacy Control signal.
       if (user.usage_analytics !== 'off' && req.headers['sec-gpc'] !== '1') {

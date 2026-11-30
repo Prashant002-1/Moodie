@@ -1,4 +1,5 @@
 import { Response } from 'express';
+import { failed } from '../middleware/requests';
 import { createHash } from 'crypto';
 import { z } from 'zod';
 import pool from '../config/database';
@@ -155,7 +156,7 @@ export const listEntries = async (req: AuthRequest, res: Response) => {
     res.json({ entries: entries.slice(0, limit), nextOffset: entries.length > limit ? offset + limit : null });
   } catch (error) {
     if (error instanceof z.ZodError) return res.status(400).json({ error: 'Invalid diary query' });
-    res.status(500).json({ error: 'Diary entries could not be loaded' });
+    failed(res, error).json({ error: 'Diary entries could not be loaded' });
   }
 };
 
@@ -203,7 +204,7 @@ export const createEntry = async (req: AuthRequest, res: Response) => {
   } catch (error) {
     if (error instanceof SuggestionError) return res.status(error.status).json({ error: error.message });
     if (error instanceof z.ZodError) return res.status(400).json({ error: 'Invalid diary entry', details: error.errors });
-    res.status(500).json({ error: 'Diary entry could not be saved' });
+    failed(res, error).json({ error: 'Diary entry could not be saved' });
   }
 };
 
@@ -262,7 +263,7 @@ export const updateEntry = async (req: AuthRequest, res: Response) => {
     res.json({ entry: result.rows[0] });
   } catch (error) {
     if (error instanceof z.ZodError) return res.status(400).json({ error: 'Invalid diary changes', details: error.errors });
-    res.status(500).json({ error: 'Diary entry could not be updated' });
+    failed(res, error).json({ error: 'Diary entry could not be updated' });
   }
 };
 
@@ -276,7 +277,7 @@ export const deleteEntry = async (req: AuthRequest, res: Response) => {
     res.status(204).send();
   } catch (error) {
     if (error instanceof z.ZodError) return res.status(400).json({ error: 'Invalid diary entry ID' });
-    res.status(500).json({ error: 'Diary entry could not be deleted' });
+    failed(res, error).json({ error: 'Diary entry could not be deleted' });
   }
 };
 
@@ -285,8 +286,8 @@ export const getSummary = async (req: AuthRequest, res: Response) => {
   if (!userId) return;
   try {
     res.json(await loadDiarySummary(userId));
-  } catch {
-    res.status(500).json({ error: 'Diary summary could not be loaded' });
+  } catch (error) {
+    failed(res, error).json({ error: 'Diary summary could not be loaded' });
   }
 };
 
@@ -302,7 +303,7 @@ export const listSaved = async (req: AuthRequest, res: Response) => {
       nextOffset: query.limit !== undefined && films.length > query.limit ? query.offset + query.limit : null });
   } catch (error) {
     if (error instanceof z.ZodError) return res.status(400).json({ error: 'Invalid saved films query' });
-    res.status(500).json({ error: 'Saved films could not be loaded' });
+    failed(res, error).json({ error: 'Saved films could not be loaded' });
   }
 };
 
@@ -319,7 +320,7 @@ export const getLibraryStatus = async (req: AuthRequest, res: Response) => {
     res.json({ films: result.rows });
   } catch (error) {
     if (error instanceof z.ZodError) return res.status(400).json({ error: 'Provide up to 100 film IDs' });
-    res.status(500).json({ error: 'Your library status could not be loaded' });
+    failed(res, error).json({ error: 'Your library status could not be loaded' });
   }
 };
 
@@ -337,7 +338,7 @@ export const saveFilm = async (req: AuthRequest, res: Response) => {
     res.status(201).json({ movieId });
   } catch (error) {
     if (error instanceof z.ZodError) return res.status(400).json({ error: 'Invalid film ID' });
-    res.status(500).json({ error: 'Film could not be saved' });
+    failed(res, error).json({ error: 'Film could not be saved' });
   }
 };
 
@@ -350,6 +351,6 @@ export const removeSavedFilm = async (req: AuthRequest, res: Response) => {
     res.status(204).send();
   } catch (error) {
     if (error instanceof z.ZodError) return res.status(400).json({ error: 'Invalid film ID' });
-    res.status(500).json({ error: 'Saved film could not be removed' });
+    failed(res, error).json({ error: 'Saved film could not be removed' });
   }
 };

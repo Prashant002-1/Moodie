@@ -25,6 +25,7 @@ export async function purgeExpired() {
     OR (read_at IS NOT NULL AND updated_at < CURRENT_TIMESTAMP - INTERVAL '${keep.readNotificationDays} days')`);
   await run('notification_outbox', `DELETE FROM notification_outbox WHERE status <> 'pending' AND updated_at < CURRENT_TIMESTAMP - INTERVAL '${keep.outboxDays} days'`);
   await run('push_devices', `DELETE FROM push_devices WHERE seen_at < CURRENT_TIMESTAMP - INTERVAL '${keep.deviceDays} days'`);
+  await run('job_runs', "DELETE FROM job_runs WHERE started_at < CURRENT_TIMESTAMP - INTERVAL '30 days'");
   await run('sessions', 'DELETE FROM sessions WHERE expires_at < CURRENT_TIMESTAMP');
   await run('auth_attempts', 'DELETE FROM auth_attempts WHERE expires_at < CURRENT_TIMESTAMP');
   return removed;

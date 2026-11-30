@@ -5,7 +5,7 @@ import { AssistantAccessError, executeAssistantTool, RecommendationEvidence } fr
 import { explainRecommendation } from '../src/assistant/explanation';
 const feelings = { neutral: 0, happy: 1, sad: 0, angry: 0, fearful: 0, disgusted: 0, surprised: 0 };
 async function account(username: string, aiMode: 'on' | 'off' | null = 'on') {
-  const r = await request(app).post('/api/auth/register').set('X-Moodie-Request', '1').send({ username, email: `${username}@example.test`, password: 'boundary-test-password' });
+  const r = await request(app).post('/api/auth/register').set('X-Moodie-Request', '1').send({ username, email: `${username}@example.test`, password: 'boundary-test-password', acceptTerms: true, confirmAge: true });
   expect(r.status).toBe(201);
   const created = { id: r.body.user.id, cookie: r.headers['set-cookie'][0].split(';')[0] };
   if (aiMode) expect((await preference(created.cookie, aiMode)).status).toBe(200);

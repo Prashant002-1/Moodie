@@ -7,7 +7,7 @@ const post = (path: string, cookie = '') => request(app).post('/api' + path).set
 const get = (path: string, cookie = '') => request(app).get('/api' + path).set('Cookie', cookie);
 const del = (path: string, cookie: string) => request(app).delete('/api' + path).set('X-Moodie-Request', '1').set('Cookie', cookie);
 async function account(username: string) {
-  const r = await post('/auth/register').send({ username, email: username + '@example.test', password });
+  const r = await post('/auth/register').send({ username, email: username + '@example.test', password, acceptTerms: true, confirmAge: true });
   expect(r.status).toBe(201); return { id: r.body.user.id, cookie: r.headers['set-cookie'][0].split(';')[0] };
 }
 async function entry(cookie: string, id = 101, visibility = 'public') {

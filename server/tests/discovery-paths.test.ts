@@ -4,7 +4,7 @@ import pool from '../src/config/database';
 
 const get = (path: string, cookie: string) => request(app).get(`/api${path}`).set('Cookie', cookie);
 const register = async (username: string) => {
-  const result = await request(app).post('/api/auth/register').set('X-Moodie-Request', '1').send({ username, email: `${username}@example.test`, password: 'discovery-test-password' });
+  const result = await request(app).post('/api/auth/register').set('X-Moodie-Request', '1').send({ username, email: `${username}@example.test`, password: 'discovery-test-password', acceptTerms: true, confirmAge: true });
   expect(result.status).toBe(201);
   return { id: Number(result.body.user.id), username, cookie: result.headers['set-cookie'][0].split(';')[0] };
 };

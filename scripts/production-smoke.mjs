@@ -44,7 +44,7 @@ async function api(route, { method = 'GET', body, cookie } = {}) {
 try {
   await start();
   assert.equal((await fetch(`${base}/signup`)).status, 200);
-  const account = await api('/auth/register', { method: 'POST', body: { email: 'restart@example.test', username: 'restart_test', password: 'disposable-test-password' } });
+  const account = await api('/auth/register', { method: 'POST', body: { email: 'restart@example.test', username: 'restart_test', password: 'disposable-test-password', acceptTerms: true, confirmAge: true } });
   assert.equal(account.status, 201);
   const cookie = account.cookie;
   await stop();

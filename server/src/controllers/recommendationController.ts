@@ -12,7 +12,7 @@ export const getRecommendations = async (req: AuthRequest, res: Response) => {
     res.json(await recommend(req.user?.id, body.signal));
   } catch (error) {
     if (error instanceof z.ZodError) return res.status(400).json({ error: 'Invalid feeling signal', details: error.errors });
-    console.error('Recommendation error:', error);
+    res.locals.cause = error;
     res.status(502).json({ error: 'Recommendations could not be built' });
   }
 };

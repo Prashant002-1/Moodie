@@ -1,4 +1,5 @@
 import express, { Response } from 'express';
+import { failed } from '../middleware/requests';
 import { z } from 'zod';
 import pool from '../config/database';
 import { authenticateToken, AuthRequest } from '../middleware/auth';
@@ -18,8 +19,7 @@ const handle = (fn: (req: AuthRequest, res: Response, user: number) => Promise<u
   catch (error) {
     if (error instanceof z.ZodError) return res.status(400).json({ error: 'Check your recommendation details.', details: error.errors });
     if (error instanceof SuggestionError) return res.status(error.status).json({ error: error.message });
-    console.error('Recommendation conversation failed:', error);
-    res.status(500).json({ error: 'Your recommendation could not be updated. Try again.' });
+    failed(res, error).json({ error: 'Your recommendation could not be updated. Try again.' });
   }
 };
 
