@@ -209,8 +209,10 @@ struct LiveDiscoveryTests {
         let places: AccountSessions = try await api.get("auth/sessions")
         #expect(places.sessions.first?.current == true && places.sessions.first?.app == "ios/0.0.0-test")
         try await api.mutate("feedback", body: FeedbackInput(kind: .idea, message: "Sent by the native live test.", screen: "account"))
-        let ended: SessionsEnded = try await api.request("auth/sessions/others", method: "DELETE")
-        #expect(ended.ended >= 0)
+        // Ending "the others" is not tried here: the other live test is signed in to this same account at the same moment.
+        await #expect(throws: APIError.server(404, "That session is not signed in, or it is this one.")) {
+            let _: SessionsEnded = try await api.request("auth/sessions/\(places.sessions[0].id)", method: "DELETE")
+        }
 
         // Measuring: refused until the person agrees, kept once they do, and stopped when they say no.
         let log = UsageLog(api: api)
