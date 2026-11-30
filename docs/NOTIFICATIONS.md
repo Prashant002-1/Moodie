@@ -88,7 +88,7 @@ Unchanged: three emails (a film was sent, a reminder came due, a reply), each wi
 
 ## To run it
 
-`npm --workspace server run notifications:deliver` every five minutes: it plans, then sends what is due. Sending needs the four `APNS_` settings ([SERVICES_TO_CONNECT.md](SERVICES_TO_CONNECT.md)); without them every row says why it was not sent.
+A running server does this itself every five minutes: it plans, then sends what is due ([RUNBOOK.md](RUNBOOK.md)). Sending needs the four `APNS_` settings ([SERVICES_TO_CONNECT.md](SERVICES_TO_CONNECT.md)); without them every row says why it was not sent.
 
 ## Not done, and not known
 

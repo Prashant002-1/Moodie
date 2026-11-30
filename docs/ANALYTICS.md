@@ -51,7 +51,7 @@ GDPR allows a month to answer a request and California 45 days; both are met by 
 
 ## What is counted each day
 
-`npm --workspace server run upkeep:daily` counts the last three days again (opens arrive late), stores them, deletes what has passed its keeping time, and prints the last two weeks. Run it once a day. `--days=30` recounts further back.
+Once a day a running server counts the last three days again (opens arrive late), stores them, and deletes what has passed its keeping time. `ops metrics` reads them ([RUNBOOK.md](RUNBOOK.md)). By hand: `npm --workspace server run upkeep:daily`, which also prints the last two weeks; `--days=30` recounts further back.
 
 | Total | Meaning |
 | --- | --- |

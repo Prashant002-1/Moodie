@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Moodie account and privacy",
-    "version": "1.0.0",
-    "description": "The choices a person makes about their account, the copy of their data, and what the app may report about how it is used. Nothing here is used for advertising, and nothing is shared with another company."
+    "version": "1.1.0",
+    "description": "The choices a person makes about their account, the copy of their data, and what the app may report about how it is used. Nothing here is used for advertising, and nothing is shared with another company. Any request may be answered with a Gate (see the schema) in place of its usual answer. A response with status 500 carries the request's reference in `X-Request-Id`."
   },
   "paths": {
     "/api/auth/me": {
@@ -217,6 +217,247 @@
           },
           "400": {
             "description": "Invalid input"
+          },
+          "401": {
+            "description": "Authentication required"
+          }
+        }
+      }
+    },
+    "/api/auth/requirements": {
+      "get": {
+        "operationId": "joinRequirements",
+        "summary": "What the sign-up screen has to say",
+        "responses": {
+          "200": {
+            "description": "Requirements",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "minimum_age",
+                    "terms_version"
+                  ],
+                  "properties": {
+                    "minimum_age": {
+                      "type": "integer"
+                    },
+                    "terms_version": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/register": {
+      "post": {
+        "operationId": "register",
+        "summary": "Create an account",
+        "description": "Needs the terms accepted and the age confirmed. Which terms and when are kept; no date of birth is asked for.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "email",
+                  "username",
+                  "password",
+                  "acceptTerms",
+                  "confirmAge"
+                ],
+                "properties": {
+                  "email": {
+                    "type": "string"
+                  },
+                  "username": {
+                    "type": "string"
+                  },
+                  "password": {
+                    "type": "string",
+                    "minLength": 10
+                  },
+                  "acceptTerms": {
+                    "type": "boolean",
+                    "enum": [
+                      true
+                    ]
+                  },
+                  "confirmAge": {
+                    "type": "boolean",
+                    "enum": [
+                      true
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The account, and a recovery code shown once",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "user",
+                    "recoveryCode"
+                  ],
+                  "properties": {
+                    "user": {
+                      "$ref": "#/components/schemas/Account"
+                    },
+                    "recoveryCode": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input, or the terms or age not confirmed"
+          },
+          "409": {
+            "description": "Email or username in use"
+          },
+          "429": {
+            "description": "Too many attempts"
+          }
+        }
+      }
+    },
+    "/api/auth/sessions": {
+      "get": {
+        "operationId": "listSessions",
+        "summary": "Where the account is signed in",
+        "responses": {
+          "200": {
+            "description": "Sessions, this one first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "sessions"
+                  ],
+                  "properties": {
+                    "sessions": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Session"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required"
+          }
+        }
+      }
+    },
+    "/api/auth/sessions/{id}": {
+      "delete": {
+        "operationId": "endSessions",
+        "summary": "End another session, or with \"others\" every other session",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "A session number, or the word others."
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "How many were ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ended"
+                  ],
+                  "properties": {
+                    "ended": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not a session of this account, or it is this one"
+          },
+          "401": {
+            "description": "Authentication required"
+          }
+        }
+      }
+    },
+    "/api/feedback": {
+      "post": {
+        "operationId": "sendFeedback",
+        "summary": "Tell the people who make Moodie something",
+        "description": "Kept with the username, which screen and which app it came from. At most ten a day.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind",
+                  "message"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "problem",
+                      "idea",
+                      "other"
+                    ]
+                  },
+                  "message": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4000
+                  },
+                  "screen": {
+                    "type": "string",
+                    "pattern": "^[a-z_/-]{1,40}$"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Received"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "429": {
+            "description": "Enough for one day"
           },
           "401": {
             "description": "Authentication required"
@@ -856,6 +1097,68 @@
             }
           }
         ]
+      },
+      "Gate": {
+        "type": "object",
+        "required": [
+          "error",
+          "code"
+        ],
+        "description": "Sent in place of any answer when the server is being worked on (503, code maintenance) or the calling iPhone app is too old (426, code update_required). An app shows `error` as it is.",
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string",
+            "enum": [
+              "maintenance",
+              "update_required"
+            ]
+          },
+          "minimum": {
+            "type": "string",
+            "description": "The oldest iPhone version still served."
+          }
+        }
+      },
+      "Session": {
+        "type": "object",
+        "required": [
+          "id",
+          "app",
+          "signed_in_at",
+          "last_seen_at",
+          "current"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "A number for this session. Never its token."
+          },
+          "app": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "\"web\" or \"ios/1.2\"."
+          },
+          "signed_in_at": {
+            "type": "string"
+          },
+          "last_seen_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expires_at": {
+            "type": "string"
+          },
+          "current": {
+            "type": "boolean"
+          }
+        }
       }
     }
   }
