@@ -1,3 +1,4 @@
+import { OwnLinks } from '../components/suggestions/OwnLinks';
 import { useCallback, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useUser } from '../contexts/UserContext';
@@ -12,12 +13,13 @@ import { Mark } from '../components/common/Mark';
 
 type InboxBox = NonNullable<SuggestionQuery['box']>;
 // "saved" is a tab on this page only. It is never sent to the recommendations API.
-type HubBox = InboxBox | 'saved';
+type HubBox = InboxBox | 'saved' | 'links';
 const tabs: [HubBox, string, (summary: SuggestionSummary) => number | null][] = [
   ['received', 'For you', summary => summary.received_total],
   ['reminders', 'Reminders', summary => summary.reminders],
   ['sent', 'From you', summary => summary.sent_total],
   ['saved', 'Saved', () => null],
+  ['links', 'Links', () => null],
   ['archived', 'Archived', () => null],
 ];
 // The tabs carry the totals. These are the states inside them: yours to act on, then what came of what you sent.
@@ -51,7 +53,7 @@ export default function Suggestions() {
         const total = summary.data ? count(summary.data) : null;
         return <button aria-pressed={box === value} key={value} onClick={() => changeBox(value)}>{label}{total != null && total > 0 && <span className="tabs__count">{total}</span>}</button>;
       })}</div>
-      <div style={{ marginTop: 'var(--m-space-5)' }}>{box === 'saved' ? <SavedFilms /> : <SuggestionInbox box={box} onChanged={summary.refresh} />}</div>
+      <div style={{ marginTop: 'var(--m-space-5)' }}>{box === 'saved' ? <SavedFilms /> : box === 'links' ? <OwnLinks /> : <SuggestionInbox box={box} onChanged={summary.refresh} />}</div>
     </div>
   </>;
 }

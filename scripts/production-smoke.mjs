@@ -100,6 +100,16 @@ try {
   const day = new Date().toISOString().slice(0, 10);
   const today = await api(`/today?day=${day}`, { cookie });
   assert.equal(today.status, 200); assert.ok(today.data.question.prompt.length > 5);
+  // A recommendation as a link: read with no account, and the page a messaging app is handed carries the film in its head.
+  const made = await api('/links', { method: 'POST', cookie, body: { movieId: 501, reason: 'Kept after restart, and worth it.' } });
+  assert.equal(made.status, 201);
+  const read = await fetch(`${base}/api/links/open/${made.data.link.token}`);
+  assert.equal(read.status, 200); assert.equal((await read.json()).sender.username, 'restart_test');
+  const shared = await fetch(`${base}${made.data.link.path}`);
+  assert.equal(shared.status, 200); assert.equal(shared.headers.get('x-robots-tag'), 'noindex, nofollow');
+  const sharedPage = await shared.text();
+  assert.match(sharedPage, /<meta property="og:title" content="restart_test recommends Persistence Film" \/>/); assert.match(sharedPage, /<div id="root"><\/div>/);
+  assert.doesNotMatch(await (await fetch(`${base}/r/no-such-link-at-all-000000`)).text(), /og:title/);
   const hand = await api(`/tonight?day=${day}`, { cookie });
   // The one saved film is already in the diary, so it is not dealt; it can still be chosen by name.
   assert.equal(hand.status, 200); assert.deepEqual(hand.data.films, []);

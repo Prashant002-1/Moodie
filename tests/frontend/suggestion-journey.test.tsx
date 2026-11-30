@@ -150,12 +150,12 @@ it('pages the inbox explicitly and sends filters to the server', async () => {
   expect(mocks.list.mock.calls[1][0].offset).toBe(30);
 });
 
-it('opens the hub on what people recommended, with its five views and the server’s counts', async () => {
+it('opens the hub on what people recommended, with its six views and the server’s counts', async () => {
   render(<MemoryRouter initialEntries={['/suggestions']}><Suggestions /></MemoryRouter>);
   expect(screen.getByRole('heading', { level: 1, name: 'Recommendations' })).toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'Recommend a film' })).toHaveAttribute('href', '/suggestions/new');
   const group = screen.getByRole('group', { name: 'Choose recommendations view' });
-  await waitFor(() => expect(within(group).getAllByRole('button').map(tab => tab.textContent)).toEqual(['For you5', 'Reminders2', 'From you4', 'Saved', 'Archived']));
+  await waitFor(() => expect(within(group).getAllByRole('button').map(tab => tab.textContent)).toEqual(['For you5', 'Reminders2', 'From you4', 'Saved', 'Links', 'Archived']));
   expect(within(group).getByRole('button', { name: /For you/ })).toHaveAttribute('aria-pressed', 'true');
   const numbers = screen.getByRole('group', { name: 'Recommendations in numbers' });
   expect(within(numbers).getAllByRole('link').map(stat => stat.textContent)).toEqual(['3To watch', '1To reply', '1Reminders due', '4Sent', '3Watched by them', '2Replies']);
@@ -180,7 +180,7 @@ it('still lists recommendations when the counts cannot be loaded, and offers to 
   mocks.summary.mockRejectedValueOnce(new Error('offline'));
   render(<MemoryRouter initialEntries={['/suggestions']}><Suggestions /></MemoryRouter>);
   expect(await screen.findByRole('alert')).toHaveTextContent('Counts could not be loaded.');
-  expect(within(screen.getByRole('group', { name: 'Choose recommendations view' })).getAllByRole('button').map(tab => tab.textContent)).toEqual(['For you', 'Reminders', 'From you', 'Saved', 'Archived']);
+  expect(within(screen.getByRole('group', { name: 'Choose recommendations view' })).getAllByRole('button').map(tab => tab.textContent)).toEqual(['For you', 'Reminders', 'From you', 'Saved', 'Links', 'Archived']);
   expect(await screen.findByRole('heading', { name: /Scream/ })).toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: 'Retry counts' }));
   expect(await screen.findByRole('link', { name: /To watch/ })).toHaveTextContent('3');

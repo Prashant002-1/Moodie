@@ -120,3 +120,11 @@
 .check--described > span { display: grid; gap: 2px; }
 .select.input--inline, .input--inline { width: auto; min-height: 36px; padding: 0 var(--m-space-3); }
 .actions--tight { flex: none; flex-wrap: nowrap; gap: var(--m-space-1); }
+
+/* ---- A recommendation opened from a link ---------------------------------- */
+.shared__from { display: flex; align-items: center; gap: var(--m-space-2); }
+.shared .quote { font-size: 1.25rem; line-height: 1.5; }
+.shared__ask { color: var(--m-color-ink-secondary); max-width: 52ch; }
+.linkmade { display: grid; gap: var(--m-space-4); max-width: 560px; }
+.linkmade__address { display: flex; gap: var(--m-space-2); }
+.linkmade__address .input { font-family: var(--m-font-mono); font-size: var(--m-type-caption-size); }

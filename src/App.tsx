@@ -18,6 +18,7 @@ const People = lazy(() => import('./pages/People'));
 const Search = lazy(() => import('./pages/Search'));
 const Activity = lazy(() => import('./pages/Activity'));
 const Tonight = lazy(() => import('./pages/Tonight'));
+const RecommendationLink = lazy(() => import('./pages/RecommendationLink'));
 const Daily = lazy(() => import('./pages/Daily'));
 const Notifications = lazy(() => import('./pages/Notifications'));
 const Recommendations = lazy(() => import('./pages/Recommendations'));
@@ -52,6 +53,8 @@ function App() {
         <Route path="account-deleted" element={<AccountDeleted />} />
         <Route path="about/:topic" element={<About />} />
         <Route path="recover" element={<Auth key="recover" mode="recover" />} />
+        {/* A recommendation opened from a link is read with or without an account. */}
+        <Route path="r/:token" element={<RecommendationLink />} />
         {/* Cache resets belong inside authenticated routes. Signing up must not
             remount Auth before the person can keep their recovery code. */}
         <Route element={<ProtectedRoute><DiaryProvider><Outlet /></DiaryProvider></ProtectedRoute>}>

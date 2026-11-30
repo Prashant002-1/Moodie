@@ -88,11 +88,12 @@ it('saves a film for later without leaving what the person was reading', async (
   expect(screen.getByTestId('where')).toHaveTextContent('/feed');
 });
 
-it('says who a recommendation can go to before any film is chosen when nobody follows the person', async () => {
+it('offers a link, and the way to find people, when nobody follows the person yet', async () => {
   at('/suggestions/new', <SendSuggestion />);
-  expect(await screen.findByText(/Nobody follows you yet/)).toBeInTheDocument();
+  expect(await screen.findByText(/Nobody follows you yet, so this will be a link you can give to anyone/)).toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'Find people' })).toHaveAttribute('href', '/people?view=discover');
-  expect(screen.queryByRole('searchbox', { name: 'Find a film to recommend' })).not.toBeInTheDocument();
+  // The film can still be chosen: a link needs no follower.
+  expect(screen.getByRole('searchbox', { name: 'Find a film to recommend' })).toBeInTheDocument();
 });
 
 it('does not keep, or ask about, a response nobody has started writing', async () => {
