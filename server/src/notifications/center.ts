@@ -125,7 +125,8 @@ export function render(row: Row): { title: string; body: string; link: Link } {
     case 'reply': return { title: `${actor} told you how ${film} landed`, body: [verdicts[row.reply_enjoyment ?? ''], clip(row.reply_note)].filter(Boolean).join('. ') || 'Open to read their reply.', link: { kind: 'suggestion', id: row.suggestion_id! } };
     case 'message': return { title: `${actor} on ${film}`, body: row.count > 1 ? `${row.count} new messages.` : clip(row.message) || 'A new message.', link: { kind: 'suggestion', id: row.suggestion_id! } };
     case 'reminder': return { title: `You asked to be reminded: ${film}`, body: [row.sender ? `From ${row.sender}` : '', clip(row.reason)].filter(Boolean).join('. '), link: { kind: 'suggestion', id: row.suggestion_id! } };
-    case 'follow': return { title: `${actor} follows you`, body: row.data.shared ? `You both wrote about ${row.data.shared}.` : '', link: { kind: 'member', username: actor } };
+    // Someone who joined through a link the person made is told apart from a follow out of nowhere.
+    case 'follow': return { title: `${actor} follows you`, body: row.data.link ? `They kept ${row.data.link} from your link.` : row.data.shared ? `You both wrote about ${row.data.shared}.` : '', link: { kind: 'member', username: actor } };
     case 'like': return { title: others ? `${actor} and ${others === 1 ? '1 other' : `${others} others`} liked your response` : `${actor} liked your response`, body: film, link: { kind: 'response', id: row.entry_id! } };
     case 'comment': return { title: `${actor} commented on ${film}`, body: row.count > 1 ? `${row.count} new comments.` : clip(row.comment), link: { kind: 'response', id: row.entry_id! } };
     case 'circle_response': {

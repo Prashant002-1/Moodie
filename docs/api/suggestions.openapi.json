@@ -2,7 +2,7 @@
   "openapi": "3.1.1",
   "info": {
     "title": "Moodie personal recommendations",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "description": "Native-first shared contract. See ../RECOMMENDATION_LIFECYCLE.md for state, privacy and web translation. No Beli integration dependency. Existing diary and activity APIs are extended additively; see DiaryCreateAdditions and includeSuggestions=true activity event documentation."
   },
   "servers": [
@@ -1113,6 +1113,309 @@
           }
         ]
       }
+    },
+    "/api/links": {
+      "post": {
+        "operationId": "createLink",
+        "summary": "Make a link to a film with a reason",
+        "description": "For someone who is not on Moodie yet, or not reachable there. Opens for 60 days, for at most 25 people. The words are screened like any others.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "movieId",
+                  "reason"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "movieId": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Made",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "link"
+                  ],
+                  "properties": {
+                    "link": {
+                      "$ref": "#/components/schemas/NewLink"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Too many links open",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "listLinks",
+        "summary": "The links the viewer made and what came of each",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "links"
+                  ],
+                  "properties": {
+                    "links": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/OwnLink"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/links/{id}": {
+      "delete": {
+        "operationId": "revokeLink",
+        "summary": "Take a link back",
+        "description": "It opens nothing from then on. Films already kept through it stay kept.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Taken back"
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/links/open/{token}": {
+      "get": {
+        "operationId": "readLink",
+        "summary": "Read a link",
+        "description": "No account is needed. Answers 404 for a link that was taken back, has expired, was never made, or whose sender the reader cannot see. Sent with X-Robots-Tag: noindex.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{22,64}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenLink"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/links/open/{token}/accept": {
+      "post": {
+        "operationId": "acceptLink",
+        "summary": "Keep the film a link is for",
+        "description": "The viewer now follows the sender, and the film is an ordinary recommendation to them with the sender's words. Doing it twice returns the same recommendation.",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{22,64}$"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Kept",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuggestionResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The link has been used by as many people as it allows",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1850,6 +2153,181 @@
         },
         "required": [],
         "description": "Optional additions to existing POST /api/diary, alongside movieId, watchedOn, note, visibility, emotions and expressionImage. PATCH supports enjoyment and highlights; clientRequestId and suggestionId are create-only. Exact key/payload replays return the same viewing; conflicting replays return 409."
+      },
+      "LinkFilm": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "release_date",
+          "poster_path",
+          "backdrop_path",
+          "runtime",
+          "overview"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          },
+          "release_date": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "poster_path": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "backdrop_path": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "runtime": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "overview": {
+            "type": "string"
+          }
+        }
+      },
+      "NewLink": {
+        "type": "object",
+        "description": "A link just made. `token` and `path` are in this answer only: the server keeps a hash.",
+        "required": [
+          "id",
+          "token",
+          "path",
+          "film",
+          "reason",
+          "created_at",
+          "expires_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "token": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string",
+            "description": "The path of the page that reads the link, to be put after the site's address: /r/{token}."
+          },
+          "film": {
+            "$ref": "#/components/schemas/LinkFilm"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "expires_at": {
+            "type": "string"
+          }
+        }
+      },
+      "OwnLink": {
+        "type": "object",
+        "required": [
+          "id",
+          "film",
+          "reason",
+          "created_at",
+          "expires_at",
+          "state",
+          "opened",
+          "accepted"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "film": {
+            "$ref": "#/components/schemas/LinkFilm"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "expires_at": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "open",
+              "taken_back",
+              "expired"
+            ]
+          },
+          "opened": {
+            "type": "integer",
+            "description": "Times it was read by someone not signed in. Never who."
+          },
+          "accepted": {
+            "type": "integer",
+            "description": "People who kept the film through it."
+          }
+        }
+      },
+      "OpenLink": {
+        "type": "object",
+        "description": "What a link shows: the sender's name, the film and their words. Nothing else of the sender's.",
+        "required": [
+          "sender",
+          "film",
+          "reason",
+          "created_at",
+          "yours",
+          "suggestion_id"
+        ],
+        "properties": {
+          "sender": {
+            "type": "object",
+            "required": [
+              "username"
+            ],
+            "properties": {
+              "username": {
+                "type": "string"
+              }
+            }
+          },
+          "film": {
+            "$ref": "#/components/schemas/LinkFilm"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "yours": {
+            "type": "boolean",
+            "description": "The signed-in reader made this link."
+          },
+          "suggestion_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "The signed-in reader's recommendation of this film from this sender, once they have kept it."
+          }
+        }
       }
     }
   }

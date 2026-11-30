@@ -1,6 +1,7 @@
 import './config/env';
 import database from './config/database';
 import express from 'express';
+import { readFile } from 'fs/promises';
 import path from 'path';
 import authRoutes from './routes/auth';
 import catalogRoutes from './routes/catalog';
@@ -17,6 +18,7 @@ import libraryRoutes from './routes/library';
 import safetyRoutes from './routes/safety';
 import recommendationRoutes from './routes/recommendations';
 import suggestionRoutes from './routes/suggestions';
+import linkRoutes, { openLink, withPreview } from './routes/links';
 import { webContentPolicy, webPermissions } from './config/webPolicy';
 import devRoutes from './routes/dev';
 
@@ -84,6 +86,7 @@ app.use('/api/library', libraryRoutes);
 app.use('/api/safety', safetyRoutes);
 app.use('/api/recommendations', recommendationRoutes);
 app.use('/api/suggestions', suggestionRoutes);
+app.use('/api/links', linkRoutes);
 app.use('/api', todayRoutes);
 app.use('/api', usageRoutes);
 // Previews for people building Moodie. Never registered in production.
@@ -96,6 +99,15 @@ if (process.env.NODE_ENV === 'production' && !process.env.VERCEL) {
   app.use(express.static(webRoot, { index: false, setHeaders: (res, file) => {
     res.setHeader('Cache-Control', /[\\/]assets[\\/]/.test(file) ? 'public, max-age=31536000, immutable' : 'public, max-age=3600');
   } }));
+  // A recommendation link, as a messaging app or a browser first asks for it: the app's page, with the film and the sender in its head.
+  app.get('/r/:token', async (req, res, next) => {
+    try {
+      const page = await readFile(path.join(webRoot, 'index.html'), 'utf8');
+      const link = /^[A-Za-z0-9_-]{22,64}$/.test(req.params.token) ? await openLink(req.params.token) : null;
+      res.setHeader('Cache-Control', 'no-store'); res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+      res.type('html').send(withPreview(page, link));
+    } catch (error) { next(error); }
+  });
   app.use((req, res, next) => {
     if (req.method !== 'GET' || req.path.startsWith('/api/')) return next();
     res.setHeader('Cache-Control', 'no-cache');
