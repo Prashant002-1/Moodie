@@ -65,7 +65,7 @@ With more than one server, each asks the database before starting and only one r
 
 ## When something is wrong
 
-**Someone says "it failed".** A failure the server caused shows a reference in the app ("Reference 3fa9c2d41b77"). Search the logs for it: the line has the request, the account's number, the cause and where in the code. In production each log line is JSON.
+**Someone says "it failed".** A failure the server caused shows a reference in the app ("Reference 3fa9c2d41b77"). Search the logs for it: the line has the request, the account's number, the cause and where in the code. In production each log line is JSON. On the AWS stack the logs are in CloudWatch and kept for 14 days.
 
 **Alert: "a request failed".** One line per failure is in the log under `request failed`. The same kind of alert is sent at most every five minutes; the next one says how many were held back.
 

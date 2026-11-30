@@ -4,16 +4,20 @@ Written 2026-11-29. What stands between this repository and a build on a tester'
 
 ## Where the phone app stands
 
+Updated 2026-11-30. Every push is now built and run on a Mac by GitHub Actions (`.github/workflows/ci.yml`, Xcode 26.6), which is how the lines below were checked. Nobody has yet used the app by hand since the new screens were written.
+
 | Part | State | Checked how |
 | --- | --- | --- |
-| `MoodieCore` (models, API client, drafts, sentences) | Builds and passes 26 tests, including a live pass through the real server | `npm run test:native`, on macOS or Linux |
-| Screens added on 2026-11-29: today and the daily question, films through people, people to meet, first films, who to send to, ordered feelings; and since: the notification list behind the bell, per-category switches and quiet hours, opening the right screen from a tapped notification, the measuring question and Your data | **Written but not compiled.** They pass a syntax check only. | `swiftc -parse` on each file. SwiftUI does not exist outside Xcode. |
-| UI tests | One expectation on Home was changed to match the new screen. **Not run.** | |
-| Xcode project | Regenerated with the new files and a push entitlement | `python3 ios/scripts/generate_project.py` |
+| `MoodieCore` (models, API client, drafts, sentences) | Builds and passes 36 tests, including a live pass through the real server | `npm run test:native`, on macOS or Linux; CI job "iPhone core" |
+| The app, with every screen written since 2026-11-29 | **Compiles.** The first Mac build stopped on one form the compiler could not type-check in reasonable time (the response composer); it was split into sections. Nothing else needed changing. | CI job "iPhone app builds" |
+| The six journeys that existed (account, feelings search, the response journey, people and film continuity, recommendation and reply, sending a recommendation) | **Run on a simulator against a real server.** RESULT_OLD | CI job "iPhone app runs its journey" |
+| The new screens: the notification list and where it leads, notification settings, Your data, feedback, where you are signed in | RESULT_NEW | The same job, `NewScreensTests` |
+| Sign-up with the terms and age, the update and maintenance screen, the measuring question on Home, opening the app from a tapped notification | Compile. **Not run**: no test drives them, and a tapped notification needs Apple's service. | |
+| How any of it looks | **Not seen.** CI reads what is on the screen, not how it is drawn. | |
 
-So the first job on a Mac is a build, and fixing whatever the compiler finds in the new screens. Expect small type errors; the logic underneath is tested.
+So the first job on a Mac is no longer a build. It is to use the app for ten minutes and look at it.
 
-## 1. Build and run it once (you, on a Mac; about an hour)
+## 1. Look at it once (you, on a Mac; about half an hour)
 
 ```sh
 npm install
@@ -23,7 +27,7 @@ xcodebuild -project ios/Moodie.xcodeproj -scheme Moodie -configuration Debug \
   MOODIE_API_URL=http://127.0.0.1:3101/api build
 ```
 
-Then run the UI tests from Xcode. If you would rather I did this, connect this Mac's copy of the repository to a session (Claude desktop app, Settings, Claude Code, Remote Control) and I can run the build and the tests there.
+Sign in as `ios_viewer` / `native-test-password`. Things to look at that no test has seen: Home's today section and the measuring question; the bell and its list; Account, Notifications; Account, Your data; signing up with the two switches. If you would rather I looked, connect this Mac's copy of the repository to a session (Claude desktop app, Settings, Claude Code, Remote Control).
 
 ## 2. A public address for the API (you approve, then it is scripted)
 
@@ -41,6 +45,8 @@ TestFlight testers' phones need HTTPS. The AWS stack in `infra/` exists and has 
 - [ ] Join the Apple Developer Program.
 - [ ] Register the bundle identifier and turn on **Push Notifications** for it.
 - [ ] Copy `ios/Config/Local.xcconfig.example` to `Local.xcconfig`; set the team, bundle identifier, API URL, privacy URL and support URL. The Release build refuses placeholders.
+  - The privacy URL can be the web app's own page, `https://<your address>/about/privacy`, and the terms `https://<your address>/about/terms`: both are readable without signing in. **The words on both are a draft for you to review.**
+  - The support URL needs an address you read. Feedback sent from inside the app arrives in `ops feedback`.
 - [ ] Create an APNs key (Keys, Apple Push Notifications service). Put four settings on the server: `APNS_KEY` (the `.p8` contents), `APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_BUNDLE_ID`. Without them nothing is pushed and every row says why; the app works the same.
 - [ ] Create the app record in App Store Connect.
 
