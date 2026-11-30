@@ -31,10 +31,10 @@ final class MoodieUITests: XCTestCase {
         }
         XCTAssertTrue(whose.label.contains("People you follow"), app.debugDescription)
         let publicNote = "I walked home without headphones after this. For once, the ordinary things felt like enough."
-        let note = app.buttons[publicNote]
-        if !note.waitForExistence(timeout: 15) { for _ in 0..<6 where !note.exists { app.swipeUp() } }
-        XCTAssertTrue(note.waitForExistence(timeout: 30), app.debugDescription)
-        for _ in 0..<4 where !note.isHittable { app.swipeUp() }
+        let written = app.buttons[publicNote]
+        if !written.waitForExistence(timeout: 15) { for _ in 0..<6 where !written.exists { app.swipeUp() } }
+        XCTAssertTrue(written.waitForExistence(timeout: 30), app.debugDescription)
+        for _ in 0..<4 where !written.isHittable { app.swipeUp() }
         let feed = XCTAttachment(screenshot: app.screenshot()); feed.name = "Following responses"; feed.lifetime = .keepAlways; add(feed)
         app.buttons[publicNote].tap()
         XCTAssertTrue(app.textFields["comment-body"].waitForExistence(timeout: 30))
