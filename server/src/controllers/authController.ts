@@ -7,11 +7,12 @@ import { exportAccount } from '../services/accountExport';
 import { accountTriedTooOften, limitAuth } from '../services/rateLimit';
 import { minimumAge, TERMS_VERSION } from '../services/requirements';
 import { clientOf } from '../analytics/events';
+import { objectionable, objectionableName, REFUSED } from '../services/screening';
 import { clearSessionCookie, hashPassword, hashToken, makeRecoveryCode, newSession, readSessionToken, setSessionCookie, verifyPassword } from '../services/sessionService';
 
 const password = z.string().min(10, 'Use at least 10 characters.').max(128);
 const email = z.string().trim().toLowerCase().email().max(255);
-const username = z.string().trim().toLowerCase().min(3).max(30).regex(/^[a-z0-9_]+$/, 'Use letters, numbers, and underscores.');
+const username = z.string().trim().toLowerCase().min(3).max(30).regex(/^[a-z0-9_]+$/, 'Use letters, numbers, and underscores.').refine(name => !objectionableName(name), 'Choose a different username.');
 // Joining needs two plain statements from the person: that they accept the terms, and that they are old enough.
 // Only the fact and the time are kept. No date of birth is asked for.
 const registerSchema = z.object({ email, username, password,
@@ -77,7 +78,7 @@ export const me = (req: AuthRequest, res: Response) => res.json({ user: req.user
 
 export const updateProfile = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
-    const { bio } = z.object({ bio: z.string().trim().max(240) }).parse(req.body);
+    const { bio } = z.object({ bio: z.string().trim().max(240).refine(text => !objectionable(text), REFUSED) }).parse(req.body);
     const result = await pool.query('UPDATE users SET bio = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2 RETURNING id, email, username, bio, ai_mode, email_notifications, push_notifications, usage_analytics', [bio, req.user!.id]);
     res.json({ user: publicUser(result.rows[0]) });
   } catch (error) { failure(error, res, next); }

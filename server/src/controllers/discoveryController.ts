@@ -8,6 +8,7 @@ import { visiblePerson, visibleResponse, visibleComment } from '../services/comm
 import { sharedWith } from '../discovery/service';
 import { notify, retract } from '../notifications/center';
 import { overLimit } from '../services/rateLimit';
+import { objectionable, REFUSED } from '../services/screening';
 
 const commentBodySchema = z.object({ body: z.string().trim().min(1).max(1000) });
 const pageQuerySchema = z.object({ limit: z.coerce.number().int().min(1).max(100).optional(), offset: z.coerce.number().int().min(0).default(0) });
@@ -514,6 +515,7 @@ export const addEntryComment = async (req: AuthRequest, res: Response) => {
   try {
     const entryId = z.coerce.number().int().positive().parse(req.params.entryId);
     const { body } = commentBodySchema.parse(req.body);
+    if (objectionable(body)) return res.status(400).json({ error: REFUSED });
     const entry = await pool.query(`SELECT de.user_id FROM diary_entries de WHERE de.id = $1 AND de.visibility = 'public' AND ${visibleResponse('$2')}`, [entryId, req.user?.id || null]);
     if (!entry.rowCount) return res.status(404).json({ error: 'Response not found' });
     const created = await pool.query(

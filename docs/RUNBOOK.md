@@ -93,7 +93,7 @@ With more than one server, each asks the database before starting and only one r
 
 ## Not done
 
-- Nothing screens words or photos before they are shown.
+- Words are screened only against a short list of slurs (`server/src/services/screening.ts`); nothing looks at photos before they are shown.
 - The only check from outside is a GitHub workflow that asks the health address every fifteen minutes, once the repository variable `MOODIE_HEALTH_URL` is set. No status page.
 - No second environment to try a release in.
 - The console is a terminal tool. There are no charts.

@@ -10,6 +10,9 @@ import { notify, retract } from '../notifications/center';
 import { enjoymentSchema, highlightsSchema, linkSuggestion, loadSuggestion, loadSuggestions, requireSuggestion, SuggestionError, summarizeSuggestions } from '../services/suggestionService';
 
 import { overLimit } from '../services/rateLimit';
+import { objectionable, REFUSED } from '../services/screening';
+// Words sent to another person are screened like words shown to everyone.
+const clean = (text: z.ZodString) => text.refine(value => !objectionable(value), REFUSED);
 const router = express.Router();
 router.use(authenticateToken);
 const idSchema = z.coerce.number().int().positive();
@@ -17,7 +20,7 @@ const handle = (fn: (req: AuthRequest, res: Response, user: number) => Promise<u
   if (!req.user) return res.status(401).json({ error: 'Authentication required' });
   try { await fn(req, res, req.user.id); }
   catch (error) {
-    if (error instanceof z.ZodError) return res.status(400).json({ error: 'Check your recommendation details.', details: error.errors });
+    if (error instanceof z.ZodError) return res.status(400).json({ error: error.errors.some(issue => issue.message === REFUSED) ? REFUSED : 'Check your recommendation details.', details: error.errors });
     if (error instanceof SuggestionError) return res.status(error.status).json({ error: error.message });
     failed(res, error).json({ error: 'Your recommendation could not be updated. Try again.' });
   }
@@ -48,7 +51,7 @@ router.get('/summary', handle(async (_req, res, user) => {
 
 router.post('/', handle(async (req, res, user) => {
   const data = z.discriminatedUnion('origin', [
-    z.object({ origin: z.literal('sent'), movieId: idSchema, recipientId: idSchema, reason: z.string().trim().min(1).max(1000), sourceEntryId: idSchema.optional() }),
+    z.object({ origin: z.literal('sent'), movieId: idSchema, recipientId: idSchema, reason: clean(z.string().trim().min(1).max(1000)), sourceEntryId: idSchema.optional() }),
     z.object({ origin: z.literal('discovered'), sourceEntryId: idSchema }),
   ]).parse(req.body);
   if (data.origin === 'sent' && await overLimit('sends', user)) { res.setHeader('Retry-After', '600'); return res.status(429).json({ error: 'That is a lot of recommendations at once. Try again in a few minutes.' }); }
@@ -125,7 +128,7 @@ router.patch('/:id', handle(async (req, res, user) => {
 router.put('/:id/reply', handle(async (req, res, user) => {
   const id = idSchema.parse(req.params.id);
   const data = z.object({ entryId: idSchema, enjoyment: enjoymentSchema, highlights: highlightsSchema.default([]),
-    note: z.string().trim().max(1000).default(''), shareFeelings: z.boolean().default(false), containsSpoilers: z.boolean().default(false) }).parse(req.body);
+    note: clean(z.string().trim().max(1000)).default(''), shareFeelings: z.boolean().default(false), containsSpoilers: z.boolean().default(false) }).parse(req.body);
   await pool.transaction(async client => {
     const suggestion = await requireSuggestion(client,id,user,true);
     const entry = (await client.query(`SELECT de.* FROM diary_entries de WHERE de.id=$1 AND de.user_id=$2 AND de.movie_id=$3
@@ -170,7 +173,7 @@ router.get('/:id/messages', handle(async (req, res, user) => {
 
 router.post('/:id/messages', handle(async (req, res, user) => {
   const id = idSchema.parse(req.params.id);
-  const data = z.object({ body: z.string().trim().min(1).max(1000), clientRequestId: z.string().uuid(), containsSpoilers: z.boolean().default(false) }).parse(req.body);
+  const data = z.object({ body: clean(z.string().trim().min(1).max(1000)), clientRequestId: z.string().uuid(), containsSpoilers: z.boolean().default(false) }).parse(req.body);
   await pool.transaction(async client => {
     const suggestion = await requireSuggestion(client,id,user);
     // A discovered save remains owner-only until its first explicit reply.

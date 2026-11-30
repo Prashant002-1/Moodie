@@ -1,4 +1,5 @@
 import { Response } from 'express';
+import { objectionable, REFUSED } from '../services/screening';
 import { failed } from '../middleware/requests';
 import { createHash } from 'crypto';
 import { z } from 'zod';
@@ -166,6 +167,8 @@ export const createEntry = async (req: AuthRequest, res: Response) => {
 
   try {
     const data = entryCreateSchema.parse(req.body);
+    // Only what other people will read is screened. A private entry is the person's own.
+    if (data.visibility === 'public' && objectionable(data.note)) return res.status(400).json({ error: REFUSED });
     await ensureMovie(data.movieId);
     const e = data.emotions;
     const requestHash = createHash('sha256').update(JSON.stringify(data)).digest('hex');
@@ -215,6 +218,11 @@ export const updateEntry = async (req: AuthRequest, res: Response) => {
   try {
     const entryId = z.coerce.number().int().positive().parse(req.params.entryId);
     const data = entryUpdateSchema.parse(req.body);
+    // The words and who can see them may change separately, so the entry is judged as it will be after this change.
+    if (data.note !== undefined || data.visibility === 'public') {
+      const now = (await pool.query('SELECT note, visibility FROM diary_entries WHERE id = $1 AND user_id = $2', [entryId, userId])).rows[0];
+      if (now && (data.visibility ?? now.visibility) === 'public' && objectionable(data.note ?? now.note)) return res.status(400).json({ error: REFUSED });
+    }
     const updates: string[] = [];
     const values: unknown[] = [entryId, userId];
     const add = (column: string, value: unknown) => {

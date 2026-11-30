@@ -42,7 +42,8 @@ Written 2026-11-30. One person is building what a company would staff with a doz
 | **A way to see and act on reports while the app is running** | This round | T | Before: a script that needed the server stopped. Apple expects reports acted on within 24 hours. |
 | Being told when a report arrives | This round | T | An alert to a webhook the owner sets. |
 | Telling the reporter what happened | This round | T | A quiet notification saying what was decided, and nothing about who or what. |
-| Screening text or photos before they are shown | Missing | P | Nothing is screened. Photos especially need it before strangers can post them. |
+| Screening words before they are shown | This round, narrowly | T | Apple asks for a filter as well as reporting and blocking. A short list of slurs is refused in anything other people will read, never in a private entry. It is English only and will miss things; reports are for the rest. |
+| Screening photos | Missing | P | Nothing looks at photos. The operator can look at a reported one. Needed before strangers can post them. |
 | An appeal for someone restricted | Missing | P | They can still write to support. |
 
 ## 4. Legal and policy
