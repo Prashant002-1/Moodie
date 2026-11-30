@@ -19,7 +19,7 @@ Written 2026-11-30. One person is building what a company would staff with a doz
 | Notifications | Has, not run against Apple | T | [NOTIFICATIONS.md](NOTIFICATIONS.md) |
 | Search (films, people) | Has | T | |
 | Television | Missing | P | Films only. Listed third in [IDENTITY.md](IDENTITY.md). |
-| A recommendation someone can read without an account | Missing | P | The first item in IDENTITY.md and the main way a product like this spreads. Everything today needs sign-in. |
+| A recommendation someone can read without an account | This round | T | A link to one film with the sender's words. Read by anyone given it; kept by joining. On the server, the web and the iPhone. A messaging app's preview is drawn only where Moodie's own server sends the page, not on the Vercel build. |
 | Import from Letterboxd | Missing | P | Gives a newcomer an archive on day one. |
 | Home-screen widget, weekly ritual, yearly recap | Missing | L | From the engagement study. A widget needs Xcode. |
 | iPad, Android | Missing | L | |

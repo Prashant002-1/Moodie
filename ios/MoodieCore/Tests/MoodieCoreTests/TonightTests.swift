@@ -64,3 +64,53 @@ struct LiveTonightTests {
         #expect(cleared.pick == nil && cleared.films.contains { $0.id == first.id })
     }
 }
+
+@Suite struct LinkTests {
+    @Test func aNewLinkDecodesAndItsAddressIsTheSitesNotTheApis() throws {
+        let json = #"{"link":{"id":4,"token":"AbC_dEf-0123456789abcdEF","path":"/r/AbC_dEf-0123456789abcdEF","film":{"id":10,"title":"Past Lives","release_date":"2023-06-02","poster_path":null,"backdrop_path":null,"runtime":106,"overview":""},"reason":"For you.","created_at":"2026-11-30T10:00:00.000Z","expires_at":"2027-01-29T10:00:00.000Z"}}"#
+        let link = try decode(NewLinkResult.self, json).link
+        #expect(link.film.title == "Past Lives" && link.reason == "For you.")
+        #expect(LinkAddress.url(api: URL(string: "https://moodie.example/api")!, path: link.path)?.absoluteString == "https://moodie.example/r/AbC_dEf-0123456789abcdEF")
+        #expect(LinkAddress.url(api: URL(string: "http://127.0.0.1:3101/api")!, path: link.path)?.absoluteString == "http://127.0.0.1:3101/r/AbC_dEf-0123456789abcdEF")
+        // Only a link's own path is ever turned into an address.
+        #expect(LinkAddress.url(api: URL(string: "https://moodie.example/api")!, path: "/account") == nil)
+        #expect(LinkAddress.url(api: URL(string: "https://moodie.example/api")!, path: "/r/../api/auth") == nil)
+        let sent = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(LinkInput(movieId: 10, reason: "For you."))) as? [String: Any])
+        #expect(sent["movieId"] as? Int == 10 && sent["reason"] as? String == "For you." && sent.count == 2)
+    }
+    @Test func aPersonsOwnLinksSayWhatCameOfThemAndAnUnknownStateIsClosed() throws {
+        let json = #"""
+        {"links":[{"id":4,"film":{"id":10,"title":"Past Lives","release_date":null,"poster_path":null,"backdrop_path":null,"runtime":null,"overview":""},"reason":"For you.","created_at":"a","expires_at":"b","state":"open","opened":2,"accepted":1},
+                  {"id":3,"film":{"id":11,"title":"Scream","release_date":null,"poster_path":null,"backdrop_path":null,"runtime":null,"overview":""},"reason":"Older.","created_at":"a","expires_at":"b","state":"taken_back","opened":1,"accepted":0},
+                  {"id":2,"film":{"id":12,"title":"Later","release_date":null,"poster_path":null,"backdrop_path":null,"runtime":null,"overview":""},"reason":"x","created_at":"a","expires_at":"b","state":"something_new","opened":0,"accepted":3}]}
+        """#
+        let links = try decode(OwnLinks.self, json).links
+        #expect(links.map(\.state) == [.open, .takenBack, .expired])
+        #expect(links.map(\.outcome) == ["2 readings · 1 person kept it", "1 reading · 0 people kept it", "0 readings · 3 people kept it"])
+        #expect(links.map(\.state.title) == ["Open", "Taken back", "Expired"])
+    }
+}
+
+@Suite(.enabled(if: ProcessInfo.processInfo.environment["MOODIE_PREVIEW_API"] != nil))
+struct LiveLinkTests {
+    @Test func theSampleAccountMakesALinkThatIsReadWithNoAccountAndTakesItBack() async throws {
+        let base = try #require(ProcessInfo.processInfo.environment["MOODIE_PREVIEW_API"])
+        let api = try APIClient(baseURL: URL(string: base)!, credentials: TestVault(), allowLocalHTTP: true, client: "ios/0.0.0-test")
+        let _: AuthResult = try await api.send("auth/login", body: SignInInput(identifier: "ios_viewer", password: "native-test-password"))
+        let hand: Tonight = try await api.get("tonight", query: ["day": Day.local()])
+        let film = try #require(hand.films.first?.film)
+        let made: NewLinkResult = try await api.send("links", body: LinkInput(movieId: film.id, reason: "From the native test."))
+        let address = try #require(LinkAddress.url(api: URL(string: base)!, path: made.link.path))
+        #expect(address.path == made.link.path)
+        // Read by someone with no account at all.
+        let (data, response) = try await URLSession(configuration: .ephemeral).data(from: URL(string: base)!.appendingPathComponent("links/open/\(made.link.token)"))
+        #expect((response as? HTTPURLResponse)?.statusCode == 200)
+        let read = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        #expect((read["sender"] as? [String: Any])?["username"] as? String == "ios_viewer" && read["reason"] as? String == "From the native test.")
+        let mine: OwnLinks = try await api.get("links")
+        #expect(mine.links.first { $0.id == made.link.id }?.state == .open)
+        try await api.mutate("links/\(made.link.id)", method: "DELETE", body: EmptyBody())
+        let after: OwnLinks = try await api.get("links")
+        #expect(after.links.first { $0.id == made.link.id }?.state == .takenBack)
+    }
+}

@@ -34,10 +34,15 @@ struct SendSuggestionView: View {
     @State private var busy = false
     @State private var error: String?
     @State private var sent: FilmSuggestion?
+    /// For someone who is not on Moodie yet: the same film and words, as a link to hand to them.
+    @State private var link: MadeLink?
+    private var written: Bool { film != nil && !reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && reason.count <= 1000 }
     private var valid: Bool { film != nil && recipient != nil && !reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && reason.count <= 1000 }
     var body: some View {
         NavigationStack {
-            if let sent {
+            if let link {
+                LinkMadeView(link: link) { dismiss() }
+            } else if let sent {
                 VStack(alignment: .leading, spacing: 24) {
                     PageHeading(title: "A film for \(sent.recipientUsername)", subtitle: sent.reason == reason.trimmingCharacters(in: .whitespacesAndNewlines) ? "Your recommendation is sent." : "You’ve already recommended this film. Your original note is below.")
                     FilmRow(film: sent.film)
@@ -87,6 +92,13 @@ struct SendSuggestionView: View {
                             }.font(.text(.caption)).foregroundStyle(MoodieTheme.secondary)
                         }
                         if let error { InlineError(message: error) }
+                        VStack(alignment: .leading, spacing: 6) {
+                            Button("Not on Moodie yet? Send it as a link") { Task { await makeLink() } }
+                                .font(.text(.subheadline, weight: .medium)).frame(minHeight: 44).disabled(!written || busy)
+                                .accessibilityIdentifier("suggestion-link")
+                            Text("Anyone you give the link to can read your name, the film and these words, without an account.")
+                                .font(.text(.caption)).foregroundStyle(MoodieTheme.secondary).fixedSize(horizontal: false, vertical: true)
+                        }
                     }.padding(24).frame(maxWidth: 620).frame(maxWidth: .infinity)
                 }.disabled(busy).moodieScreen().scrollDismissesKeyboard(.interactively)
                     .navigationTitle("Recommend a film").navigationBarTitleDisplayMode(.inline)
@@ -110,6 +122,15 @@ struct SendSuggestionView: View {
             }
         }
     }
+    private func makeLink() async {
+        guard let film, written, !busy else { return }
+        busy = true; error = nil; defer { busy = false }
+        do {
+            let result: NewLinkResult = try await state.api.send("links", body: LinkInput(movieId: film.id, reason: reason.trimmingCharacters(in: .whitespacesAndNewlines)))
+            guard let address = LinkAddress.url(api: state.api.baseURL, path: result.link.path) else { error = "The link was made but its address could not be read."; return }
+            link = MadeLink(film: result.link.film, reason: result.link.reason, address: address)
+        } catch { self.error = error.localizedDescription }
+    }
     private func send() async {
         guard let film, let recipient, valid, !busy else { return }
         busy = true; error = nil; defer { busy = false }
@@ -118,6 +139,36 @@ struct SendSuggestionView: View {
                 sourceEntryId: film.id == request.film?.id ? request.sourceEntryId : nil))
             sent = result.suggestion; state.revision += 1
         } catch { self.error = error.localizedDescription }
+    }
+}
+
+struct MadeLink { let film: Film; let reason: String; let address: URL }
+
+/// A link that was just made: what it is, the way to hand it over, and what whoever has it can read.
+private struct LinkMadeView: View {
+    let link: MadeLink
+    var done: () -> Void
+    @State private var copied = false
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 22) {
+                PageHeading(title: "A link to \(link.film.title)", subtitle: "Give it to the person it is for.")
+                FilmRow(film: link.film)
+                Text(link.reason).font(.words(.body)).fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 12) {
+                    ShareLink(item: link.address, subject: Text(link.film.title), message: Text(link.reason)) {
+                        Label("Share the link", systemImage: "square.and.arrow.up")
+                    }.buttonStyle(MoodieActionStyle()).accessibilityIdentifier("link-share")
+                    Button(copied ? "Copied" : "Copy") { UIPasteboard.general.url = link.address; copied = true }
+                        .buttonStyle(MoodieActionStyle(primary: false)).accessibilityIdentifier("link-copy")
+                }
+                Text("They can read it without an account, and joining puts the film in their recommendations with your words. It opens for 60 days, for up to 25 people. Whoever has it can read your name, the film and your words, and nothing else of yours.")
+                    .font(.text(.caption)).foregroundStyle(MoodieTheme.secondary).fixedSize(horizontal: false, vertical: true)
+            }.padding(24).frame(maxWidth: 620).frame(maxWidth: .infinity)
+        }.moodieScreen().navigationTitle("Your link").navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done", action: done) } }
+            .sensoryFeedback(.success, trigger: copied)
+            .accessibilityIdentifier("link-made")
     }
 }
 

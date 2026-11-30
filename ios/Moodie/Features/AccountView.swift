@@ -189,6 +189,7 @@ struct PolicyView: View {
         Text("Your diary belongs to you.").font(.display(.title))
         Text("Moodie stores your account email, username, profile, film responses, selected feelings, saved films, and social activity to provide the service.")
         Text("New responses default to private. Private notes and photos are not shown to other people. Your selected feelings can help find connections with public responses to films you’ve both seen.")
+        Text("If you make a link to a film for someone who is not on Moodie, whoever is given that link can read your username, the film and what you wrote for them, without an account. Nothing else of yours is shown, the link stops working after 60 days, and you can take it back sooner in Recommendations.")
         Text("Photos are optional. Moodie does not analyze faces, infer emotions from photos, or use photos for recommendations. The photo picker shares only the image you select.")
         Text("Your session is kept in this device’s Keychain. Unsaved drafts stay on this device and are excluded from backup. Signing out removes local drafts. Moodie does not include advertising or tracking SDKs.")
         Text("Moodie counts the days you use it, to know how many people do. If you agree in Account, Your data, it also records which screens are opened and what gets used, never your words, films or the people you know. Say no there and nothing is counted, and what was held is deleted. Counted days and usage records are deleted after 13 months.")

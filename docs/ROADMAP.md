@@ -25,7 +25,7 @@ The shortest path to the App Store. Nothing here is a design question; it is plu
 In rough priority order.
 
 - [ ] **Feelings without measurement.** The web now records up to three words in order with no numbers shown ([FEELINGS.md](FEELINGS.md)). Remaining: decide the vocabulary (a sixteen-word proposal is in that file), then store an ordered word list on the server and rebuild matching on word overlap.
-- [ ] **A recommendation link for someone without an account.** The strongest answer to the empty-network problem ([IDENTITY.md](IDENTITY.md)).
+- [x] **A recommendation link for someone without an account** (2026-11-30). A film and the sender's words, read by anyone given the link and kept by joining ([RECOMMENDATION_LIFECYCLE.md](RECOMMENDATION_LIFECYCLE.md)). Still to do: opening the iPhone app from a link, which needs the domain set up with Apple.
 - [ ] **Letterboxd import.**
 - [x] **Reasons to open it again.** A daily question answered with a film, a single "today" read, what is new since you last looked, memories, and phone notifications for three moments, from a study of comparable apps ([ENGAGEMENT.md](ENGAGEMENT.md)). Server and iPhone core are built and tested; the iPhone screens are written and not yet compiled. Next from the study: a home-screen widget, a weekly ritual.
 - [x] **Notifications that follow where a person is.** A list in the app with read state; categories with their own switches; caps, quiet hours and back-off when notifications go unopened; what Moodie plans by journey stage, including asking someone back four times with something real and then stopping ([NOTIFICATIONS.md](NOTIFICATIONS.md)). Server built and tested; the iPhone screens are written and not yet compiled.

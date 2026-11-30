@@ -45,7 +45,7 @@ private final class SameOriginRedirects: NSObject, URLSessionTaskDelegate, Senda
 }
 
 public actor APIClient {
-    public let baseURL: URL
+    public nonisolated let baseURL: URL
     private let credentials: any CredentialStore
     private let session: URLSession
     /// Which app is calling, for example "ios/1.0". Says nothing about the phone.

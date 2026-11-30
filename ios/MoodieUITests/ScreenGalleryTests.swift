@@ -71,6 +71,20 @@ final class ScreenGalleryTests: XCTestCase {
             let film = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Past Lives")).firstMatch
             if tap(film, wait: 6) {
                 sleep(3); snap(app, "\(scheme)-film")
+                // A recommendation as a link, for someone who is not on Moodie yet.
+                if tap(app.buttons["Recommend a film"], wait: 3) {
+                    sleep(2); snap(app, "\(scheme)-recommend")
+                    let why = any(app, "suggestion-reason")
+                    if tap(why, wait: 3) {
+                        why.typeText("For that conversation we had. Watch it on a quiet night.")
+                        if tap(app.buttons["suggestion-link"], wait: 3) { sleep(3); snap(app, "\(scheme)-link-made") }
+                    }
+                    let done = app.buttons["Done"]; if done.exists && done.isHittable { done.tap() } else {
+                        let cancel = app.buttons["Cancel"]; if cancel.exists { cancel.tap() }
+                        let discard = app.buttons["Discard"]; if discard.waitForExistence(timeout: 2) { discard.tap() }
+                    }
+                    sleep(1)
+                }
                 app.swipeUp(); sleep(1); snap(app, "\(scheme)-film-2")
                 app.swipeUp(); sleep(1); snap(app, "\(scheme)-film-3")
                 back(app)

@@ -22,7 +22,7 @@ It is for people who already swap recommendations with friends and already lose 
 
 In order of how likely each is to bring a person in (my judgement):
 
-1. **Someone sends them a film.** The invitation is the product. A recommendation must be readable, and answerable, by a person who has no account yet. Not built.
+1. **Someone sends them a film.** The invitation is the product. A recommendation must be readable, and answerable, by a person who has no account yet. Built 2026-11-30 as a link: readable by anyone who is given it, and answerable by joining, which keeps the film with the sender's words ([RECOMMENDATION_LIFECYCLE.md](RECOMMENDATION_LIFECYCLE.md)).
 2. **Their diary is worth keeping alone.** A clean log with a note and a few words is useful on day one with no friends. Built.
 3. **Their history comes with them.** Import from a Letterboxd export. Not built.
 

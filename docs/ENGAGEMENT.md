@@ -72,7 +72,7 @@ In order of how well the evidence supports each:
 
 1. **A home-screen widget.** The question of the day, or the latest film from someone you follow. This is the mechanic with the best disclosed numbers. It needs a second target in the Xcode project and an app group, which has to be built and checked in Xcode.
 2. **A weekly ritual.** "What did you watch this week?" on Sunday, answered by tapping films, shown beside the people you follow. Matches the real cadence of film watching better than a daily prompt.
-3. **A link that works without an account.** Beli's founders say 80% of its users arrive by referral ([Food Network](https://www.foodnetwork.com/fn-dish/news/beli-app-trend)). A recommendation someone can read and answer before joining is the same idea, and is already the top item in [IDENTITY.md](IDENTITY.md).
+3. **A link that works without an account.** Built 2026-11-30 (see [RECOMMENDATION_LIFECYCLE.md](RECOMMENDATION_LIFECYCLE.md)). Why it mattered: Beli's founders say 80% of its users arrive by referral ([Food Network](https://www.foodnetwork.com/fn-dish/news/beli-app-trend)). A recommendation someone can read and answer before joining is the same idea, and is already the top item in [IDENTITY.md](IDENTITY.md).
 4. **Import from Letterboxd.** It gives a newcomer an archive on day one, which is what memories and discovery both need. Letterboxd exports CSV ([Letterboxd](https://letterboxd.com/about/importing-data/)).
 5. **A yearly recap.** Words and films, no counters.
 
