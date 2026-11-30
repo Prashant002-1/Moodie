@@ -12,7 +12,8 @@ Updated 2026-11-30. Every push is now built and run on a Mac by GitHub Actions (
 | The app, with every screen written since 2026-11-29 | **Compiles.** The first Mac build stopped on one form the compiler could not type-check in reasonable time (the response composer); it was split into sections. Nothing else needed changing. | CI job "iPhone app builds" |
 | The six journeys that existed (account, feelings search, the response journey, people and film continuity, recommendation and reply, sending a recommendation) | **Run on a simulator against a real server.** On the first run five of the six passed; the sixth failed on an expectation about Home that was written without seeing the screen. With that corrected, all six pass. | CI job "iPhone app runs its journey" |
 | The new screens: the notification list and where it leads, notification settings, Your data, feedback, where you are signed in | **Run on a simulator, and pass**: the bell opens the list, an entry says who sent the film, settings show the switches, opening an entry goes to its conversation; Your data offers the download; feedback is sent and thanked; the session list shows this one. | The same job, `NewScreensTests` |
-| Sign-up with the terms and age, the update and maintenance screen, the measuring question on Home, opening the app from a tapped notification | Compile. **Not run**: no test drives them, and a tapped notification needs Apple's service. | |
+| Sign-up with the terms and age | **Partly run.** On a simulator the two switches start off, turn on, and the terms open from the form. Completing sign-up is not exercised: the simulator's new-password field takes only one typed character from a test. **Sign up once by hand.** | `NewScreensTests` |
+| The update and maintenance screen, the measuring question on Home, opening the app from a tapped notification | Compile. **Not run**: no test drives them, and a tapped notification needs Apple's service. | |
 | How any of it looks | **Not seen.** CI reads what is on the screen, not how it is drawn. | |
 
 So the first job on a Mac is no longer a build. It is to use the app for ten minutes and look at it.
@@ -27,7 +28,7 @@ xcodebuild -project ios/Moodie.xcodeproj -scheme Moodie -configuration Debug \
   MOODIE_API_URL=http://127.0.0.1:3101/api build
 ```
 
-Sign in as `ios_viewer` / `native-test-password`. Things to look at that no test has seen: Home's today section and the measuring question; the bell and its list; Account, Notifications; Account, Your data; signing up with the two switches. If you would rather I looked, connect this Mac's copy of the repository to a session (Claude desktop app, Settings, Claude Code, Remote Control).
+Sign in as `ios_viewer` / `native-test-password`. Things to do that no test has done: **create an account** (the one journey CI cannot complete); then look at Home's today section and the measuring question, the bell and its list, Account, Notifications, and Account, Your data. If you would rather I looked, connect this Mac's copy of the repository to a session (Claude desktop app, Settings, Claude Code, Remote Control).
 
 ## 2. A public address for the API (you approve, then it is scripted)
 
