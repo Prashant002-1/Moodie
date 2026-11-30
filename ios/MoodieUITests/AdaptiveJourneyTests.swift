@@ -31,8 +31,14 @@ final class AdaptiveJourneyTests: XCTestCase {
         }
         XCTAssertTrue(app.textFields["auth-identifier"].waitForExistence(timeout: 30))
         capture(app, "Sign in")
-        app.buttons["Sign up"].tap(); capture(app, "Create an account")
-        let signInTab = app.buttons["Sign in"]
+        // A tap made while the screen is still settling can be lost on a slow simulator, so each change of mode is
+        // waited for, and made again once if it did not happen. The mode's own tab comes before the button that
+        // shares its words, so the first match is the tab.
+        let confirmation = app.secureTextFields["auth-password-confirmation"]
+        let signUpTab = app.buttons["Sign up"].firstMatch, signInTab = app.buttons["Sign in"].firstMatch
+        signUpTab.tap()
+        if !confirmation.waitForExistence(timeout: 10) { signUpTab.tap(); XCTAssertTrue(confirmation.waitForExistence(timeout: 30), app.debugDescription) }
+        capture(app, "Create an account")
         show(signInTab, in: app); signInTab.tap()
         let forgot = app.buttons["Forgot your password?"]; show(forgot, in: app); forgot.tap()
         XCTAssertTrue(app.staticTexts["Recover your account"].waitForExistence(timeout: 30)); capture(app, "Account recovery")
@@ -45,8 +51,10 @@ final class AdaptiveJourneyTests: XCTestCase {
         XCTAssertTrue(error.waitForExistence(timeout: 30)); show(error, in: app); capture(app, "Sign in error")
         XCTAssertEqual(identifier.value as? String, "ios_viewer")
         // Changing modes clears password fields while keeping the identifier.
-        for _ in 0..<12 { if app.buttons["Sign up"].isHittable { break }; app.swipeDown() }
-        app.buttons["Sign up"].tap(); show(signInTab, in: app); signInTab.tap()
+        for _ in 0..<12 { if signUpTab.isHittable { break }; app.swipeDown() }
+        signUpTab.tap()
+        if !confirmation.waitForExistence(timeout: 10) { signUpTab.tap(); XCTAssertTrue(confirmation.waitForExistence(timeout: 30), app.debugDescription) }
+        show(signInTab, in: app); signInTab.tap()
         show(password, in: app); password.tap(); password.typeText("native-test-password")
         show(submit, in: app); submit.tap()
         XCTAssertTrue(app.tabBars.buttons["Diary"].waitForExistence(timeout: 30)); app.tabBars.buttons["Diary"].tap()
