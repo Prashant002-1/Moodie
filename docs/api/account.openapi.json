@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Moodie account and privacy",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "description": "The choices a person makes about their account, the copy of their data, and what the app may report about how it is used. Nothing here is used for advertising, and nothing is shared with another company. Any request may be answered with a Gate (see the schema) in place of its usual answer. A response with status 500 carries the request's reference in `X-Request-Id`."
   },
   "paths": {
@@ -615,7 +615,8 @@
                       "start",
                       "send",
                       "respond",
-                      "account"
+                      "account",
+                      "tonight"
                     ]
                   }
                 }
@@ -1044,6 +1045,67 @@
                       "recipient",
                       "reason"
                     ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "id",
+              "name",
+              "at",
+              "properties"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "description": "Made by the app. Sending the same id again stores nothing new."
+              },
+              "name": {
+                "type": "string",
+                "enum": [
+                  "tonight_acted"
+                ]
+              },
+              "at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "properties": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "action",
+                  "source"
+                ],
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "chose",
+                      "passed",
+                      "told",
+                      "cleared",
+                      "logged"
+                    ]
+                  },
+                  "source": {
+                    "type": "string",
+                    "enum": [
+                      "friend",
+                      "found",
+                      "people",
+                      "saved",
+                      "none"
+                    ]
+                  },
+                  "position": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 50
                   }
                 }
               }

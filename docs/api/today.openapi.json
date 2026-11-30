@@ -2,8 +2,8 @@
   "openapi": "3.1.1",
   "info": {
     "title": "Moodie today",
-    "version": "1.2.0",
-    "description": "What there is to come back for: the daily question, what is waiting, what is new, a memory, and notifications, in a list and on a phone. Nothing here counts days or keeps a streak."
+    "version": "1.3.0",
+    "description": "What there is to come back for: the daily question, what is waiting, what is new, a memory, tonight's film, and notifications, in a list and on a phone. Nothing here counts days or keeps a streak."
   },
   "servers": [
     {
@@ -505,6 +505,156 @@
           }
         }
       }
+    },
+    "/api/tonight": {
+      "get": {
+        "operationId": "getTonight",
+        "summary": "A few films to choose tonight's from",
+        "description": "Drawn from what friends sent, films found through people, and films saved, leaving out what the viewer has watched. The hand turns over each day and is the same within a day.",
+        "parameters": [
+          {
+            "name": "day",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "description": "The person's own calendar day, YYYY-MM-DD. Within a day of the server's date."
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Tonight"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "400": {
+            "description": "Invalid input"
+          }
+        }
+      }
+    },
+    "/api/tonight/pick": {
+      "put": {
+        "operationId": "chooseTonight",
+        "summary": "Choose tonight's film",
+        "description": "One a day; sending again replaces it. With tell, and only for a film a friend sent, that friend is notified. Without it nobody is told. 409 for a day that is over.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "day",
+                  "movieId"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "day": {
+                    "type": "string",
+                    "format": "date",
+                    "description": "The person's own calendar day, YYYY-MM-DD. Within a day of the server's date."
+                  },
+                  "movieId": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "suggestionId": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 1,
+                    "description": "The viewer's own received recommendation of this film."
+                  },
+                  "tell": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Tonight"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "404": {
+            "description": "Film or recommendation not found"
+          },
+          "409": {
+            "description": "That day is over"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "clearTonight",
+        "summary": "Take a choice back",
+        "description": "Any day can be cleared, so last night's can be dismissed. Takes back what the sender was told.",
+        "parameters": [
+          {
+            "name": "day",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "description": "The person's own calendar day, YYYY-MM-DD. Within a day of the server's date."
+            }
+          },
+          {
+            "name": "today",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "description": "The day to answer for, when clearing an earlier day."
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Tonight"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "400": {
+            "description": "Invalid input"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -856,7 +1006,8 @@
           "film",
           "diary",
           "connected",
-          "notifications"
+          "notifications",
+          "tonight"
         ],
         "properties": {
           "day": {
@@ -933,6 +1084,35 @@
           },
           "notifications": {
             "$ref": "#/components/schemas/Unread"
+          },
+          "tonight": {
+            "type": "object",
+            "required": [
+              "pick",
+              "last"
+            ],
+            "properties": {
+              "pick": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/TonightPick"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "last": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/TonightPick"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
           }
         }
       },
@@ -1071,7 +1251,8 @@
               "waiting",
               "start",
               "report_outcome",
-              "announcement"
+              "announcement",
+              "tonight"
             ]
           },
           "category": {
@@ -1229,6 +1410,208 @@
               "null"
             ],
             "description": "IANA name. Until it is known, nothing is held for the night and nothing is planned."
+          }
+        }
+      },
+      "TonightFilm": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "release_date",
+          "poster_path",
+          "backdrop_path",
+          "runtime",
+          "overview"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          },
+          "release_date": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "poster_path": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "backdrop_path": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "runtime": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Minutes, when known."
+          },
+          "overview": {
+            "type": "string"
+          }
+        }
+      },
+      "TonightCandidate": {
+        "type": "object",
+        "description": "One film to choose from, with who it came through.",
+        "required": [
+          "film",
+          "source",
+          "person",
+          "words",
+          "why",
+          "suggestion_id",
+          "due"
+        ],
+        "properties": {
+          "film": {
+            "$ref": "#/components/schemas/TonightFilm"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "friend",
+              "found",
+              "people",
+              "saved"
+            ],
+            "description": "friend: someone sent it. found: the viewer kept it from someone's response. people: found through people by the engine. saved: the viewer saved it on their own."
+          },
+          "person": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "words": {
+            "type": "string",
+            "description": "That person's own words: why they recommended it, or what they wrote after watching. May be empty."
+          },
+          "why": {
+            "type": "string",
+            "description": "For source people: why it reaches the viewer through that person, as a sentence. Otherwise empty."
+          },
+          "suggestion_id": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "due": {
+            "type": "boolean",
+            "description": "The viewer asked to be reminded of it and the time has come."
+          }
+        }
+      },
+      "TonightPick": {
+        "type": "object",
+        "required": [
+          "day",
+          "film",
+          "suggestion_id",
+          "person",
+          "can_tell",
+          "told",
+          "words",
+          "logged",
+          "picked_at"
+        ],
+        "properties": {
+          "day": {
+            "type": "string"
+          },
+          "film": {
+            "$ref": "#/components/schemas/TonightFilm"
+          },
+          "suggestion_id": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "person": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "can_tell": {
+            "type": "boolean",
+            "description": "A friend sent this film, so there is someone to tell."
+          },
+          "told": {
+            "type": "boolean",
+            "description": "The viewer chose to tell them. Nobody is told otherwise."
+          },
+          "words": {
+            "type": "string"
+          },
+          "logged": {
+            "type": "boolean",
+            "description": "The film is in the viewer's diary."
+          },
+          "picked_at": {
+            "type": "string"
+          }
+        }
+      },
+      "Tonight": {
+        "type": "object",
+        "required": [
+          "day",
+          "pick",
+          "last",
+          "films"
+        ],
+        "properties": {
+          "day": {
+            "type": "string"
+          },
+          "pick": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TonightPick"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TonightPick"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The most recent choice of the last week that is not in the diary yet."
+          },
+          "films": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TonightCandidate"
+            },
+            "description": "At most five, without the film already chosen. The same hand all day."
           }
         }
       }

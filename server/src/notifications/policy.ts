@@ -12,7 +12,7 @@
  */
 export type Category = 'direct' | 'reactions' | 'circle' | 'for_you' | 'return';
 export type Kind = 'recommendation' | 'reply' | 'message' | 'reminder' | 'follow' | 'like' | 'comment'
-  | 'circle_response' | 'question_answers' | 'path' | 'memory' | 'waiting' | 'start' | 'report_outcome' | 'announcement';
+  | 'circle_response' | 'question_answers' | 'path' | 'memory' | 'waiting' | 'start' | 'report_outcome' | 'announcement' | 'tonight';
 
 export const categoryOf: Record<Kind, Category> = {
   recommendation: 'direct', reply: 'direct', message: 'direct', reminder: 'direct',
@@ -25,6 +25,8 @@ export const categoryOf: Record<Kind, Category> = {
   report_outcome: 'direct',
   // Something everyone is told by the people who run Moodie. Rare, and quiet.
   announcement: 'direct',
+  // The person you sent a film to chose it for this evening, and chose to say so.
+  tonight: 'direct',
 };
 export const categories: Category[] = ['direct', 'reactions', 'circle', 'for_you', 'return'];
 /** Categories Moodie plans on its own, as opposed to ones another person's action causes. */

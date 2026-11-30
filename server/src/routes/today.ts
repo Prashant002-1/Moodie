@@ -9,6 +9,7 @@ import { inbox, markOpened, markRead, preferencesFor, setPreferences, unread, va
 import { categories } from '../notifications/policy';
 import { DailyError, answerDaily, clearDaily, dailyFor, dayBefore, defaultDay, memoryFor } from '../services/daily';
 import { enjoymentSchema, summarizeSuggestions } from '../services/suggestionService';
+import { choose, picksFor, tonightFor, unchoose } from '../services/tonight';
 
 // What there is to come back for: today's question, what is waiting, what is new, a memory, one film.
 // Mounted at /api itself, so each route asks for an account on its own: a blanket guard here would answer for every other path.
@@ -40,7 +41,7 @@ router.delete('/daily/answer', authenticateToken, handle(async (req, res, user) 
 
 router.get('/today', authenticateToken, handle(async (req, res, user) => {
   const day = dayOf(req.query.day);
-  const [daily, waiting, activity, memory, paths, unreadCount] = await Promise.all([dailyFor(user, day), summarizeSuggestions(user), activitySeen(user), memoryFor(user, day), filmsFor(user, 1, 0), unread(user)]);
+  const [daily, waiting, activity, memory, paths, unreadCount, tonight] = await Promise.all([dailyFor(user, day), summarizeSuggestions(user), activitySeen(user), memoryFor(user, day), filmsFor(user, 1, 0), unread(user), picksFor(user, day)]);
   res.json({
     day,
     question: { id: daily.question.id, prompt: daily.question.prompt, answered: Boolean(daily.mine), mine: daily.mine, friends: daily.answered.following, total: daily.answered.total },
@@ -48,10 +49,25 @@ router.get('/today', authenticateToken, handle(async (req, res, user) => {
     activity: { unseen: activity.unseen, new_responses: activity.unseenResponses, seen_at: activity.seenAt },
     notifications: { unread: unreadCount },
     memory,
+    tonight,
     film: paths.films[0] ?? null,
     diary: paths.diary,
     connected: paths.connected,
   });
+}));
+
+// Tonight: a few films to choose one from, and the one that was chosen.
+router.get('/tonight', authenticateToken, handle(async (req, res, user) => {
+  res.json(await tonightFor(user, dayOf(req.query.day)));
+}));
+router.put('/tonight/pick', authenticateToken, handle(async (req, res, user) => {
+  const body = z.object({ day: daySchema, movieId: z.number().int().positive(), suggestionId: z.number().int().positive().nullable().optional(), tell: z.boolean().optional() }).strict().parse(req.body);
+  res.json(await choose(user, body.day, body.movieId, body.suggestionId, body.tell));
+}));
+router.delete('/tonight/pick', authenticateToken, handle(async (req, res, user) => {
+  const day = daySchema.parse(req.query.day);
+  await unchoose(user, day);
+  res.json(await tonightFor(user, dayOf(req.query.today ?? day)));
 }));
 
 // The person's notifications: the list, what is unread, and what they have switched off.

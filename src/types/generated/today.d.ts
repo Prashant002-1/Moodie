@@ -194,6 +194,50 @@ export interface paths {
         patch: operations["setNotificationPreferences"];
         trace?: never;
     };
+    "/api/tonight": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A few films to choose tonight's from
+         * @description Drawn from what friends sent, films found through people, and films saved, leaving out what the viewer has watched. The hand turns over each day and is the same within a day.
+         */
+        get: operations["getTonight"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tonight/pick": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Choose tonight's film
+         * @description One a day; sending again replaces it. With tell, and only for a film a friend sent, that friend is notified. Without it nobody is told. 409 for a day that is over.
+         */
+        put: operations["chooseTonight"];
+        post?: never;
+        /**
+         * Take a choice back
+         * @description Any day can be cleared, so last night's can be dismissed. Takes back what the sender was told.
+         */
+        delete: operations["clearTonight"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -295,6 +339,10 @@ export interface components {
             diary: number;
             connected: boolean;
             notifications: components["schemas"]["Unread"];
+            tonight: {
+                pick: components["schemas"]["TonightPick"] | null;
+                last: components["schemas"]["TonightPick"] | null;
+            };
         };
         ActivitySeen: {
             seenAt: string | null;
@@ -321,7 +369,7 @@ export interface components {
         Notification: {
             id: number;
             /** @enum {string} */
-            kind: "recommendation" | "reply" | "message" | "reminder" | "follow" | "like" | "comment" | "circle_response" | "question_answers" | "path" | "memory" | "waiting" | "start" | "report_outcome" | "announcement";
+            kind: "recommendation" | "reply" | "message" | "reminder" | "follow" | "like" | "comment" | "circle_response" | "question_answers" | "path" | "memory" | "waiting" | "start" | "report_outcome" | "announcement" | "tonight";
             /**
              * @description direct: addressed to you by a person, or a reminder you set. reactions: follows, likes, comments. circle: what people you follow did. for_you: a film through a person, a memory. return: sent after days away.
              * @enum {string}
@@ -363,6 +411,55 @@ export interface components {
             };
             /** @description IANA name. Until it is known, nothing is held for the night and nothing is planned. */
             timezone: string | null;
+        };
+        TonightFilm: {
+            id: number;
+            title: string;
+            release_date: string | null;
+            poster_path: string | null;
+            backdrop_path: string | null;
+            /** @description Minutes, when known. */
+            runtime: number | null;
+            overview: string;
+        };
+        /** @description One film to choose from, with who it came through. */
+        TonightCandidate: {
+            film: components["schemas"]["TonightFilm"];
+            /**
+             * @description friend: someone sent it. found: the viewer kept it from someone's response. people: found through people by the engine. saved: the viewer saved it on their own.
+             * @enum {string}
+             */
+            source: "friend" | "found" | "people" | "saved";
+            person: components["schemas"]["PersonRef"] | null;
+            /** @description That person's own words: why they recommended it, or what they wrote after watching. May be empty. */
+            words: string;
+            /** @description For source people: why it reaches the viewer through that person, as a sentence. Otherwise empty. */
+            why: string;
+            suggestion_id: number | null;
+            /** @description The viewer asked to be reminded of it and the time has come. */
+            due: boolean;
+        };
+        TonightPick: {
+            day: string;
+            film: components["schemas"]["TonightFilm"];
+            suggestion_id: number | null;
+            person: components["schemas"]["PersonRef"] | null;
+            /** @description A friend sent this film, so there is someone to tell. */
+            can_tell: boolean;
+            /** @description The viewer chose to tell them. Nobody is told otherwise. */
+            told: boolean;
+            words: string;
+            /** @description The film is in the viewer's diary. */
+            logged: boolean;
+            picked_at: string;
+        };
+        Tonight: {
+            day: string;
+            pick: components["schemas"]["TonightPick"] | null;
+            /** @description The most recent choice of the last week that is not in the diary yet. */
+            last: components["schemas"]["TonightPick"] | null;
+            /** @description At most five, without the film already chosen. The same hand all day. */
+            films: components["schemas"]["TonightCandidate"][];
         };
     };
     responses: never;
@@ -806,6 +903,141 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NotificationPreferences"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getTonight: {
+        parameters: {
+            query?: {
+                day?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Tonight"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    chooseTonight: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * Format: date
+                     * @description The person's own calendar day, YYYY-MM-DD. Within a day of the server's date.
+                     */
+                    day: string;
+                    movieId: number;
+                    /** @description The viewer's own received recommendation of this film. */
+                    suggestionId?: number | null;
+                    tell?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Tonight"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Film or recommendation not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description That day is over */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    clearTonight: {
+        parameters: {
+            query: {
+                day: string;
+                today?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Tonight"];
                 };
             };
             /** @description Invalid input */

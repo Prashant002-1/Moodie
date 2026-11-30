@@ -18,7 +18,7 @@ const position = z.number().int().min(0).max(50);
 
 export const definitions = {
   app_opened: z.object({ source: z.enum(['icon', 'notification', 'link']) }).strict(),
-  screen_viewed: z.object({ screen: z.enum(['home', 'diary', 'people', 'activity', 'notifications', 'film', 'member', 'search', 'recommendations', 'suggestions', 'daily', 'start', 'send', 'respond', 'account']) }).strict(),
+  screen_viewed: z.object({ screen: z.enum(['home', 'diary', 'people', 'activity', 'notifications', 'film', 'member', 'search', 'recommendations', 'suggestions', 'daily', 'start', 'send', 'respond', 'account', 'tonight']) }).strict(),
   path_shown: z.object({ surface, reason, position }).strict(),
   path_acted: z.object({ action: z.enum(['opened', 'saved', 'seen', 'set_aside', 'offered_again']), surface, reason, position: position.optional() }).strict(),
   introduction_acted: z.object({ action: z.enum(['opened', 'followed']), reason: z.enum(['shared', 'mutual', 'follows_you', 'none']) }).strict(),
@@ -27,6 +27,7 @@ export const definitions = {
   notification_permission_answered: z.object({ asked_after: z.enum(['recommendation', 'daily', 'settings']), result: z.enum(['granted', 'provisional', 'denied']) }).strict(),
   notification_list_opened: z.object({ unread: z.number().int().min(0).max(999) }).strict(),
   composer_left: z.object({ kind: z.enum(['response', 'recommendation']), step: z.enum(['film', 'feelings', 'words', 'recipient', 'reason']) }).strict(),
+  tonight_acted: z.object({ action: z.enum(['chose', 'passed', 'told', 'cleared', 'logged']), source: z.enum(['friend', 'found', 'people', 'saved', 'none']), position: position.optional() }).strict(),
   search_done: z.object({ kind: z.enum(['films', 'people', 'feelings']), found: z.boolean() }).strict(),
 } as const;
 export type EventName = keyof typeof definitions;

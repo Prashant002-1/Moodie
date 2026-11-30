@@ -218,7 +218,7 @@ export interface components {
             at: string;
             properties: {
                 /** @enum {string} */
-                screen: "home" | "diary" | "people" | "activity" | "notifications" | "film" | "member" | "search" | "recommendations" | "suggestions" | "daily" | "start" | "send" | "respond" | "account";
+                screen: "home" | "diary" | "people" | "activity" | "notifications" | "film" | "member" | "search" | "recommendations" | "suggestions" | "daily" | "start" | "send" | "respond" | "account" | "tonight";
             };
         } | {
             /**
@@ -345,6 +345,23 @@ export interface components {
                 kind: "response" | "recommendation";
                 /** @enum {string} */
                 step: "film" | "feelings" | "words" | "recipient" | "reason";
+            };
+        } | {
+            /**
+             * Format: uuid
+             * @description Made by the app. Sending the same id again stores nothing new.
+             */
+            id: string;
+            /** @enum {string} */
+            name: "tonight_acted";
+            /** Format: date-time */
+            at: string;
+            properties: {
+                /** @enum {string} */
+                action: "chose" | "passed" | "told" | "cleared" | "logged";
+                /** @enum {string} */
+                source: "friend" | "found" | "people" | "saved" | "none";
+                position?: number;
             };
         } | {
             /**
