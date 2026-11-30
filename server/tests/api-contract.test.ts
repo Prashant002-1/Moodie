@@ -23,15 +23,16 @@ describe('Current HTTP contract', () => {
     expect(response.status).toBe(401);
   });
 
-  it('validates recommendation signals at the route boundary', async () => {
+  it('builds recommendations only for people who are signed in', async () => {
     const response = await request(app).post('/api/recommendations').set('X-Moodie-Request', '1').send({ signal: { happy: 2 } });
-    expect(response.status).toBe(400);
-    expect(response.body.error).toBe('Invalid feeling signal');
+    expect(response.status).toBe(401);
   });
 
-  it('validates public feed limits before querying the database', async () => {
-    const response = await request(app).get('/api/discovery/feed?limit=0');
-    expect(response.status).toBe(400);
+  it('shows what people wrote only to people who are signed in', async () => {
+    // "Everyone" on a response means everyone on Moodie. Without an account nothing of anyone's is readable.
+    for (const path of ['/feed', '/feed?limit=0', '/pulse', '/people', '/people/someone', '/people/someone/connections', '/films/1', '/entries/1', '/entries/1/comments']) {
+      expect((await request(app).get(`/api/discovery${path}`)).status).toBe(401);
+    }
   });
 
   it('uses likes instead of the retired reaction route', async () => {

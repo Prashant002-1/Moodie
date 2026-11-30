@@ -110,7 +110,9 @@ it('updates profile, rotates passwords and recovery codes, revokes sessions, and
   const second = await post('/auth/login').send({ identifier: 'alice', password });
   const profile = await patch('/auth/profile', cookie).send({ bio: 'Films stayed with me.' });
   expect(profile.status).toBe(200);
-  expect((await get('/discovery/people/alice')).body.person.bio).toBe('Films stayed with me.');
+  expect((await get('/discovery/people/alice', cookie)).body.person.bio).toBe('Films stayed with me.');
+  // A profile, like every response, is for people who are signed in. Nobody reads it from outside.
+  expect((await get('/discovery/people/alice')).status).toBe(401);
   const changed = await post('/auth/password', cookie).send({ currentPassword: password, password: 'another-good-password' });
   expect(changed.status).toBe(200);
   expect((await get('/auth/me', cookie)).status).toBe(401);
@@ -128,8 +130,10 @@ it('updates profile, rotates passwords and recovery codes, revokes sessions, and
   expect((await del('/auth/account', current).send({ password: 'wrong' })).status).toBe(400);
   expect((await del('/auth/account', current).send({ password: 'recovered-password' })).status).toBe(204);
   expect((await get('/auth/me', current)).status).toBe(401);
-  expect((await get('/discovery/people/alice')).status).toBe(404);
   for (const table of ['diary_entries','entry_media','sessions','saved_films']) expect((await pool.query(`SELECT * FROM ${table}`)).rowCount).toBe(0);
+  // Someone else, signed in, finds no such person.
+  const witness = cookieOf(await register('witness'));
+  expect((await get('/discovery/people/alice', witness)).status).toBe(404);
 });
 
 it('paginates diary and feed so older records remain reachable', async () => {

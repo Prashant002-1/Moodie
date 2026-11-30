@@ -77,6 +77,8 @@ A test now fails if a column pointing at a person, a response or a recommendatio
 | Time zone | Whatever the machine and the database defaulted to | The server process and every database session are set to UTC |
 | API responses | No-store, no sniffing, no framing | Also a content policy that allows nothing, same-origin resource policy, and HSTS in production |
 
+Since 2026-11-30, reading other people's responses, profiles and comments also needs sign-in. Before that the API answered anyone, so the limits above did nothing against someone collecting everything public without an account.
+
 Follows are limited because each can notify someone: without a limit, following and unfollowing in a loop was a way to pester a person.
 
 The numbers are judgement, not measurement. They are in `server/src/services/rateLimit.ts`.

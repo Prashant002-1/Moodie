@@ -123,6 +123,7 @@ Written 2026-11-30. One person is building what a company would staff with a doz
 | | State | | Notes |
 | --- | --- | --- | --- |
 | Passwords, sessions, transport, rate limits | Has | T | [DATABASE.md](DATABASE.md) |
+| Other people's responses readable only by people signed in | This round | T | Before, the API gave public responses, names and photos to anyone on the internet, though the apps always sign in and the terms say "anyone on Moodie". |
 | Known flaws in packages | This round | T | Six of seven fixed; CI fails on a critical one. The seventh needs a major upgrade of `zod`. |
 | A record of what the operator did | This round | T | |
 | An address for reporting a security problem | Missing | P | |

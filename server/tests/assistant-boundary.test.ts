@@ -37,6 +37,7 @@ it('keeps every assistant tool closed until the person turns AI on, and closes i
   await expect(executeAssistantTool(context, 'read_public_response', { responseId: publicId })).rejects.toThrow('AI features are off');
   // The choice never changes ordinary people-led discovery.
   expect((await request(app).post('/api/recommendations').set('Cookie', a.cookie).set('X-Moodie-Request', '1').send({})).status).toBe(200);
+  expect((await request(app).post('/api/recommendations').set('Cookie', a.cookie).set('X-Moodie-Request', '1').send({ signal: { happy: 2 } })).status).toBe(400);
 });
 it('uses authenticated capabilities, denies model-supplied identities and private responses even for their owner', async () => {
   const a = await account('alice'), b = await account('bob');
