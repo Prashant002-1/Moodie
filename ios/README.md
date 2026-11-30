@@ -4,7 +4,7 @@
 
 A native SwiftUI client for Moodie's existing Express API. Supports iOS 18 and later, iPhone and iPad. Built with the installed Xcode 27 SDK. No third-party iOS packages, JavaScript bridge, WebView shell, analytics SDK, or client-side TMDB secret.
 
-> 2026-11-29: the screens for today, the daily question, films through people, first films, recipients, ordered feelings, the notification list and its settings, opening a tapped notification, and Your data were written without a Mac and **have not been compiled**. The core they rest on is built and tested. Start with [AppStore/TESTFLIGHT.md](AppStore/TESTFLIGHT.md).
+> 2026-11-30: every push is built on a Mac and its UI journeys are run on a simulator by GitHub Actions (`.github/workflows/ci.yml`). The screens written since 2026-11-29 compile; what has and has not been run is in [AppStore/TESTFLIGHT.md](AppStore/TESTFLIGHT.md). Nobody has looked at them yet.
 
 ## Open and run
 

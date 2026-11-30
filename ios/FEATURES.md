@@ -47,6 +47,11 @@ Written without a Mac. The core is compiled and tested (`npm run test:native`); 
 | Notification settings | Account, Notifications (also from the list). One switch for this phone (asks permission when turned on), a switch for each of five kinds with what it covers, quiet hours, and "The day's question" (a local reminder at a chosen time). Nothing is asked at launch. |
 | A tapped notification | Opens the conversation, response, film, person or question it is about, including when the tap starts the app. |
 | Your data | Account, Your data. Whether Moodie may measure how you use it (also asked once on Home after three films, with two equal answers), and a download of everything held about the account. |
+| Joining | Sign up needs two switches turned on by the person: that they are old enough (the age comes from the server) and that they accept the terms. Terms are linked beside Privacy. |
+| Feedback | Account, Send feedback: what kind of thing it is and a few words. They are cleared only once they have been sent. |
+| Where you're signed in | Account: each session with which app it is, and a way to sign another one out, or all the others. |
+| Update and maintenance | When the server says this version is too old, or that it is being worked on, a screen says so over everything, in the server's words. Maintenance can be tried again. |
+| When something fails | A failure caused by the server shows its reference, to quote when reporting it. |
 
 ## Later product decisions
 
