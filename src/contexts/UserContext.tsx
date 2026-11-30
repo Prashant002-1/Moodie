@@ -40,7 +40,9 @@ export const UserProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try { setUser(asUser(await authService.me())); }
     catch (error) {
       if (axios.isAxiosError(error) && error.response?.status === 401) setUser(null);
-      else setSessionError('Your session could not be checked. Try again.');
+      // While the server is being worked on it says so in the operator's words; show those, not a guess.
+      else setSessionError(axios.isAxiosError(error) && error.response?.data?.code === 'maintenance' && typeof error.response.data.error === 'string'
+        ? error.response.data.error : 'Your session could not be checked. Try again.');
     } finally { setLoading(false); }
   }, []);
   useEffect(() => {
