@@ -52,7 +52,7 @@ export default function RecommendationLink() {
       <div className={still ? 'box box--narrow hero hero--still' : 'box box--narrow hero'}>
         <span className="poster poster--xl hero__poster">{poster && <img alt={`Poster for ${film.title}`} src={poster} />}</span>
         <div className="hero__main"><div className="hero__head">
-          <p className="byline shared__from" data-hue={personHue(sender.username)}><Avatar size="sm" to={null} username={sender.username} /><span><strong>{sender.username}</strong> {link.yours ? 'is you' : 'thought of you'}</span></p>
+          <p className="byline shared__from" data-hue={personHue(sender.username)}><Avatar size="sm" to={null} username={sender.username} /><span><strong>{sender.username}</strong> {link.yours ? 'is you' : 'recommends'}</span></p>
           <h1 className="t-display">{film.title}</h1>
           {meta && <p className="meta"><span>{meta}</span></p>}
         </div></div>

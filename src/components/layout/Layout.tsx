@@ -114,6 +114,7 @@ const Layout: React.FC = () => {
   }, []);
   // Onboarding is one decision at a time: nothing competes with keeping the
   // recovery code (still on the sign-up or recovery page) or the first choice.
+  const arriving = location.pathname.startsWith('/r/') ? { from: location.pathname } : (location.state as { from?: string } | null)?.from ? { from: (location.state as { from: string }).from } : undefined;
   const onboarding = Boolean(user) && ['/welcome', '/start', '/signup', '/recover'].includes(location.pathname);
 
   return (
@@ -140,7 +141,8 @@ const Layout: React.FC = () => {
             </div>
           </> : <div className="topbar__actions">
             {/* The front page carries its own two buttons: do not show them twice. */}
-            {!authLoading && location.pathname !== '/' && <><Link className="btn btn--quiet btn--small" to="/signin">Sign in</Link><Link className="btn btn--primary btn--small" to="/signup">Sign up</Link></>}
+            {/* From a recommendation link, joining comes back to the link, so the film can be kept. */}
+            {!authLoading && location.pathname !== '/' && <><Link className="btn btn--quiet btn--small" state={arriving} to="/signin">Sign in</Link><Link className="btn btn--primary btn--small" state={arriving} to="/signup">Sign up</Link></>}
           </div>}
         </div>
       </header>}

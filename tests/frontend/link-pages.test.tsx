@@ -34,7 +34,7 @@ it('shows someone with no account who chose the film and why, and carries the li
   at('/r/abc', '/r/:token', <RecommendationLink />);
   expect(await screen.findByRole('heading', { name: 'Past Lives' })).toBeInTheDocument();
   expect(screen.getByText('The last scene is for you.')).toBeInTheDocument();
-  expect(screen.getByText('thought of you')).toBeInTheDocument();
+  expect(screen.getByText('recommends')).toBeInTheDocument();
   expect(screen.getByText(/Join to keep this one and tell hiro how it landed/)).toBeInTheDocument();
   expect(mocks.read).toHaveBeenCalledWith('abc', expect.anything());
   await waitFor(() => expect(document.title).toBe('hiro recommends Past Lives · Moodie'));
