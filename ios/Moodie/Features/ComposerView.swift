@@ -24,6 +24,9 @@ struct ComposerView: View {
     @State private var suggestionError: String?
     @FocusState private var writing: Bool
     private var dirty: Bool { draft != original }
+    // Kept out of the view builder: worked out inline, the compiler could not type-check the picker in reasonable time.
+    private var openSuggestions: [FilmSuggestion] { suggestions.filter { $0.reply == nil } }
+    private func sourceLabel(_ item: FilmSuggestion) -> String { (item.origin == "sent" ? "From " : "Through ") + item.senderUsername }
     var body: some View {
         let photoLabel = draft.expressionImage == nil ? "Add a photo" : "Replace photo"
         NavigationStack {
@@ -50,8 +53,8 @@ struct ComposerView: View {
                         VStack(alignment: .leading, spacing: 8) {
                             Picker("Recommended by", selection: $draft.suggestionId) {
                                 Text("Found it myself").tag(Int?.none)
-                                ForEach(suggestions.filter { $0.reply == nil }) { item in
-                                    Text("\(item.origin == "sent" ? "From" : "Through") \(item.senderUsername)").tag(Optional(item.id))
+                                ForEach(openSuggestions) { item in
+                                    Text(sourceLabel(item)).tag(Optional(item.id))
                                 }
                                 if let id = draft.suggestionId, !suggestions.contains(where: { $0.id == id && $0.reply == nil }) {
                                     Text("Through \(draft.suggestionName ?? "a recommendation")").tag(Optional(id))
