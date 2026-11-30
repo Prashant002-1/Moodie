@@ -243,7 +243,7 @@ function ResponseComposer({ ownerId, request }: { ownerId: number; request: Comp
       </div>
     </section>
     {storageError && <p className="notice notice--error" role="alert">{storageError} <button className="link" onClick={() => void clearSavedDraft()}>Clear saved draft</button></p>}
-    {discoveryLoading && <p className="status" role="status">Loading</p>}
+    {discoveryLoading && <p className="status status--loading" role="status">Loading</p>}
     {discoveryError && <p className="status" role="alert">{discoveryError} <button className="link" onClick={() => void findNextFilm()}>Retry recommendations</button></p>}
     {draft.film && savedEntry.enjoyment !== 'not_for_me' && savedEntry.enjoyment !== 'mixed' && <PassItOn movieId={draft.film.id} sourceEntryId={savedEntry.visibility === 'public' ? savedEntry.id : undefined} />}
     {nextFilm && <section><header className="section__head"><h2>Through this film</h2></header><div className="paths"><PathCard item={nextFilm} /></div></section>}

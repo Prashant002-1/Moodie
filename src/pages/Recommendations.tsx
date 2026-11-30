@@ -31,7 +31,7 @@ const Recommendations = () => {
     <header className="page__head"><h1>Through people</h1></header>
     {page.error && <p className="notice notice--error" role="alert">Films could not be loaded. <button className="link" onClick={page.refresh} type="button">Try again</button></p>}
     {page.items.length > 0 && <div className="paths">{page.items.map(item => <PathCard headingLevel={2} item={item} key={item.id} />)}</div>}
-    {page.loading && <p className="status" role="status">Loading films</p>}
+    {page.loading && <p className="status status--loading" role="status">Loading films</p>}
     {empty && <div className="stack stack--loose">
       <Mark name={page.metadata?.connected ? 'reel' : 'seats'} />
       <p className="status" style={{ textAlign: 'left', padding: 0 }}>{page.metadata?.connected ? 'Nothing new through the people you know.' : 'Films reach you here through people: the ones you follow, and the ones who felt the way you did about a film.'}</p>

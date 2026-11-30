@@ -48,7 +48,7 @@ export function SavedFilms() {
         </div>
       </article>;
     })}</div>}
-    {page.loading && <p className="status" role="status">Loading saved films</p>}
+    {page.loading && <p className="status status--loading" role="status">Loading saved films</p>}
     {page.loaded && !page.loading && !page.error && !page.items.length && <div className="empty"><p>{term ? 'No saved films match.' : 'No saved films.'}</p>{term ? <button className="link" onClick={() => { setTerm(''); setQuery(''); }}>Clear search</button> : <Link className="link" to="/search">Find a film</Link>}</div>}
     {page.next !== null && <div className="actions"><button className="btn btn--secondary" disabled={page.loading} onClick={page.loadMore}>More saved films</button></div>}
   </section>;

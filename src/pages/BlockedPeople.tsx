@@ -42,7 +42,7 @@ export default function BlockedPeople() {
       <span className="row__main"><span className="strong truncate">@{person.username}</span></span>
       <button aria-label={`Unblock @${person.username}`} className="btn btn--secondary btn--small" disabled={busy !== null} onClick={() => void unblock(person.id, person.username)}>Unblock</button>
     </li>)}</ul>
-    {page.loading && <p className="status" role="status">Loading blocked people</p>}
+    {page.loading && <p className="status status--loading" role="status">Loading blocked people</p>}
     {page.loaded && !page.items.length && !page.error && <p className="status">No blocked people.</p>}
     {page.next !== null && page.next !== undefined && <div className="actions" style={{ marginTop: 'var(--m-space-5)' }}><button className="btn btn--secondary" disabled={page.loading} onClick={page.loadMore}>More people</button></div>}
   </section>;

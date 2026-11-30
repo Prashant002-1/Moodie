@@ -65,7 +65,7 @@ function ResponseReader({ id, viewerId }: { id: number; viewerId: number }) {
   const likes = entry?.like_count || 0;
   const problem = error && <p role="alert" className="notice notice--error">{error} <button className="link" onClick={() => setRevision(value => value + 1)} type="button">Retry</button></p>;
   if (!entry) return <div className="page page--narrow">
-    {loading ? <p className="status" role="status">Loading response</p> : <div className="empty">
+    {loading ? <p className="status status--loading" role="status">Loading response</p> : <div className="empty">
       <h1>{gone ? 'This response is not available' : 'This response could not be loaded'}</h1>
       {gone ? <p>It may have been removed or made private.</p> : problem}
       <Link className="link" to="/feed">Return home</Link>

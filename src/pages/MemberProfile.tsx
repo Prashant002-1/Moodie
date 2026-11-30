@@ -126,7 +126,7 @@ const MemberProfile: React.FC = () => {
           <p className="tile__sub">{releaseYear(entry.release_date)}</p>
         </article>)}
       </section> : !loading && <p className="status">No public films.</p>)}
-      {view !== 'shared' && loading && <p className="status" role="status">Loading</p>}
+      {view !== 'shared' && loading && <p className="status status--loading" role="status">Loading</p>}
       {view !== 'shared' && page.next !== null && <div className="actions" style={{ marginTop: 'var(--m-space-5)' }}><button className="btn btn--secondary" disabled={loading} onClick={page.loadMore} type="button">Load more</button></div>}
     </div>
   </>;
@@ -157,7 +157,7 @@ function Connections({ username, kind, close }: { username: string; kind: 'follo
       {connection.id !== user?.id && <div className="row__aside"><button disabled={busy !== null} aria-label={`${connection.following ? 'Unfollow' : 'Follow'} @${connection.username}`} aria-pressed={connection.following} className="btn btn--secondary btn--small" onClick={() => void follow(connection.id, connection.following)} type="button">{connection.following ? 'Following' : 'Follow'}</button></div>}
     </article>)}</div>
     {page.loaded && !page.items.length && <p className="status">{kind === 'followers' ? 'No followers.' : 'Not following anyone.'}</p>}
-    {page.loading && <p className="status" role="status">Loading people</p>}
+    {page.loading && <p className="status status--loading" role="status">Loading people</p>}
     {page.error && <p className="status" role="alert">{page.error} <button className="link" onClick={page.refresh} type="button">Retry people</button></p>}
     {error && <p className="notice notice--error" role="alert">{error}</p>}
     {page.next !== null && <div className="actions" style={{ marginTop: 'var(--m-space-4)' }}><button className="btn btn--secondary btn--small" disabled={page.loading} onClick={page.loadMore} type="button">Load more people</button></div>}

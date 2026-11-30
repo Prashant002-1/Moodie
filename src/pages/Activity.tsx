@@ -79,7 +79,7 @@ export default function Activity() {
         {event.movie_id && destination && <Link className="poster poster--xs" tabIndex={-1} to={destination}>{poster && <img alt={`Poster for ${event.title}`} loading="lazy" src={poster} />}</Link>}
       </li>;
     })}</ul>
-    {page.loading && <p className="status" role="status">Loading activity</p>}
+    {page.loading && <p className="status status--loading" role="status">Loading activity</p>}
     {page.loaded && !page.loading && !page.error && !page.items.length && <p className="status">No activity.</p>}
     {page.next !== null && <div className="actions" style={{ marginTop: 'var(--m-space-5)' }}><button className="btn btn--secondary" disabled={page.loading} onClick={page.loadMore}>Earlier activity</button></div>}
   </div>;

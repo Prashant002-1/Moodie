@@ -121,7 +121,7 @@ function ViewingHistory({ movieId }: { movieId?: number }) {
         </article>;
       })}</div>
     </section>)}
-    {page.loading && <p className="status" role="status">Loading viewings</p>}
+    {page.loading && <p className="status status--loading" role="status">Loading viewings</p>}
     {page.loaded && !page.loading && !page.error && !page.items.length && <div className="empty">
       {!filtered && !movieId && <Mark name="ticket" />}
       <p>{filtered ? 'No responses match these filters.' : movieId ? 'No viewings of this film.' : 'Your diary is empty.'}</p>

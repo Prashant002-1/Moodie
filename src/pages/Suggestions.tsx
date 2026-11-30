@@ -89,7 +89,7 @@ function SuggestionInbox({ box, onChanged }: { box: InboxBox; onChanged: () => v
     {page.error && <p className="notice notice--error" role="alert">{page.error} <button className="link" onClick={page.refresh}>Retry</button></p>}
     {page.items.length > 0 && <div className="notes">{page.items.map(item =>
       <RecommendationNote compact={box === 'archived'} headingLevel={2} item={item} key={item.id} onChange={change} primary={false} tracker={box === 'sent'} viewerId={user!.id} />)}</div>}
-    {page.loading && <p className="status" role="status">Loading recommendations</p>}
+    {page.loading && <p className="status status--loading" role="status">Loading recommendations</p>}
     {page.loaded && !page.loading && !page.items.length && <div className="empty">
       {!filtered && <Mark name="plane" />}
       <p>{filtered ? 'No recommendations match.' : empty[box]}</p>

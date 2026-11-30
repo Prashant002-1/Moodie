@@ -85,7 +85,7 @@ function SuggestionConversation({ id, viewerId }: { id: number; viewerId: number
     <section className="band band--tight">
       <div className="box box--narrow stack">
         <div className="actions actions--spread t-caption"><Link className="link" to="/suggestions">Recommendations</Link><button className="link" onClick={refresh} disabled={loading || busy}>Refresh</button></div>
-        {loading && !item && <p className="status" role="status">Loading recommendation</p>}
+        {loading && !item && <p className="status status--loading" role="status">Loading recommendation</p>}
         {!loading && !item && <h1>{gone ? 'This recommendation is not available' : 'This recommendation could not be loaded'}</h1>}
         {!loading && !item && gone && <p className="secondary">It may have been removed, or it is between two other people.</p>}
         {item && <RecommendationNote headingLevel={1} item={item} page tracker viewerId={viewerId}>

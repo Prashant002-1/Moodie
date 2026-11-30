@@ -73,7 +73,7 @@ const People: React.FC = () => {
       {page.items.length > 0 && <ul aria-label={view === 'following' ? 'People you follow' : 'People to discover'} className="people">
         {page.items.filter(person => view !== 'discover' || term || !introduced.includes(person.id)).map(person => <PersonRow disabled={busy !== null} key={person.id} onFollow={person => void toggleFollow(person)} person={person} />)}
       </ul>}
-      {page.loading && <p className="status" role="status">Loading people</p>}
+      {page.loading && <p className="status status--loading" role="status">Loading people</p>}
       {page.loaded && !page.loading && !page.error && !page.items.length && (term || view === 'discover'
         ? <p className="status">{term ? <>No people match this search. <button className="link" onClick={() => show({ q: '' })} type="button">Clear search</button></> : 'No one new to discover.'}</p>
         : <div className="empty"><Mark name="seats" /><p>You are not following anyone.</p><button className="btn btn--primary" onClick={() => setView('discover')} type="button">Discover people</button></div>)}

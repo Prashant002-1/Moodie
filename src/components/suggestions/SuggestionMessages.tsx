@@ -50,7 +50,7 @@ export function SuggestionMessages({ id, viewerId, onRevoked }: { id: number; vi
         <Spoiler key={`${message.id}:${message.contains_spoilers}`} hidden={message.contains_spoilers && message.user_id !== viewerId}><blockquote className="quote quote--small">{message.body}</blockquote></Spoiler>
       </div>
     </article>)}</div>}
-    {page.loading && <p className="status" role="status">Loading conversation</p>}
+    {page.loading && <p className="status status--loading" role="status">Loading conversation</p>}
     {page.next != null && <div className="actions"><button className="btn btn--quiet btn--small" disabled={page.loading} onClick={page.loadMore}>More messages</button></div>}
     {sent && <p className="t-caption muted" role="status">Message sent.{page.next != null && ' Newer messages are under More messages.'}</p>}
     <form onSubmit={event => { event.preventDefault(); void submit(); }}>

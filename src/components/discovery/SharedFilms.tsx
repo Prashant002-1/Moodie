@@ -48,7 +48,7 @@ export function SharedFilms({ username }: { username: string }) {
         </div>
       </article>;
     })}</div>
-    {page.loading && <p className="status" role="status">Loading shared films</p>}
+    {page.loading && <p className="status status--loading" role="status">Loading shared films</p>}
     {page.loaded && !page.loading && !page.error && !page.items.length && <div className="empty"><p>No films in common.</p></div>}
     {page.next !== null && <div className="actions" style={{ marginTop: 'var(--m-space-5)' }}><button className="btn btn--secondary" disabled={page.loading} onClick={page.loadMore} type="button">More shared films</button></div>}
   </section>;

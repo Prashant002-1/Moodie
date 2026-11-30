@@ -155,7 +155,7 @@ const Feed = () => {
           <p className="tile__sub">{feelingWords(entry).slice(0, 2).join(' · ') || entry.title}</p>
         </article>)}</div>
       </section>}
-      {recommendations.loading && !recommendations.data && <p className="status" role="status">Loading</p>}
+      {recommendations.loading && !recommendations.data && <p className="status status--loading" role="status">Loading</p>}
       {recommendations.error && <p className="status" role="alert">Recommendations could not be loaded. <button className="link" onClick={recommendations.refresh}>Try again</button></p>}
       {films.length > 0 && <section aria-labelledby="recommendations-title"><header className="section__head"><h2 id="recommendations-title">Through people</h2><Link to="/recommendations">See all<span className="sr-only"> films through people</span></Link></header><div className="paths">{films.map(item => <PathCard item={item} key={item.film.id} />)}</div></section>}
       {today?.memory && <MemoryCard memory={today.memory} />}
@@ -170,7 +170,7 @@ const Feed = () => {
     </div> : <>
       {page.error && <p className="status" role="alert">{page.error} <button className="link" onClick={page.refresh}>Retry responses</button></p>}
       <section aria-label={view === 'following' ? 'Responses from people you follow' : 'Public responses'} className="responses">{page.items.map(card)}</section>
-      {page.loading && <p className="status" role="status">Loading responses</p>}
+      {page.loading && <p className="status status--loading" role="status">Loading responses</p>}
       {page.loaded && !page.loading && !page.error && !page.items.length && <div className="empty"><Mark name="seats" /><p>No responses here yet.</p><div className="actions"><Link className="link" to="/people">Find people</Link><Link className="link" to="/log">Log a film</Link></div></div>}
       {page.next !== null && <div className="actions" style={{ marginTop: 'var(--m-space-5)' }}><button className="btn btn--secondary" disabled={page.loading} onClick={page.loadMore}>Older responses</button></div>}
     </>}

@@ -18,7 +18,7 @@ export function SuggestionViewingPicker({ item, onChoose, onCancel, busy }: {
     {page.items.length > 0 && <ul className="list list--flush">{page.items.map(entry => <li key={entry.id}><button className="row pick" disabled={busy} onClick={() => onChoose(entry.id)}>
       <span className="row__main"><span className="meta"><strong className="secondary">{formatCalendarDate(entry.watched_on, { dateStyle: 'medium' })}</strong><span>{entry.visibility === 'private' ? 'Private response' : 'Public response'}</span></span><span className="note clamp">{entry.note || 'No note.'}</span></span>
     </button></li>)}</ul>}
-    {page.loading && <p className="status" role="status">Loading viewings</p>}
+    {page.loading && <p className="status status--loading" role="status">Loading viewings</p>}
     {page.loaded && !page.items.length && <p className="status">No viewings of this film.</p>}
     {page.next != null && <div className="actions"><button className="btn btn--quiet btn--small" disabled={page.loading || busy} onClick={page.loadMore}>Earlier viewings</button></div>}
   </section>;

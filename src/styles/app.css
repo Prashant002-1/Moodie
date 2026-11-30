@@ -446,6 +446,35 @@ fieldset > legend.legend + .hint { margin-top: calc(var(--m-space-2) * -1); }
   .menu__list > * { min-height: 44px; }
 }
 
+/* ---- Motion ---------------------------------------------------------------
+   A move between pages is one change, not a cut (see usePageTransitions). The page that is left
+   fades, the next rises into place, the bars stay still, and a film's poster travels to its page. */
+.topbar { view-transition-name: topbar; }
+.tabbar { view-transition-name: tabbar; }
+.hero__poster { view-transition-name: film-poster; }
+::view-transition-old(root) { animation: leave 150ms ease-in both; }
+::view-transition-new(root) { animation: arrive var(--m-motion-slow) var(--m-ease-out) both; }
+@keyframes leave { to { opacity: 0; } }
+@keyframes arrive { from { opacity: 0; transform: translateY(10px); } }
+::view-transition-group(film-poster) { animation-duration: var(--m-motion-slow); animation-timing-function: var(--m-ease-out); }
+::view-transition-old(film-poster), ::view-transition-new(film-poster) { width: 100%; height: 100%; object-fit: cover; border-radius: var(--m-radius-poster); }
+::view-transition-group(topbar), ::view-transition-group(tabbar) { animation: none; }
+/* While the browser carries the page across, the page does not also animate itself in. */
+.moving main > * { animation: none; }
+/* A control answers the press it is given. */
+.btn, .chip, .tabbar__link, .tabbar__add, .tabs > * { transition: transform var(--m-motion-fast) var(--m-ease-out), background var(--m-motion-fast) var(--m-ease-out), color var(--m-motion-fast) var(--m-ease-out), opacity var(--m-motion-fast) var(--m-ease-out); }
+.btn:not(:disabled):active, .chip:not(:disabled):active, .tabbar__add:active { transform: scale(0.96); }
+.tabbar__link:active { transform: scale(0.94); }
+a:active > .poster, a.poster:active, .tile:active .poster { transform: scale(0.98); }
+/* Artwork comes up softly when it arrives after the page. */
+.poster img[data-loaded], .hero__still img[data-loaded], .tonight__still img[data-loaded] { animation: develop var(--m-motion-slow) var(--m-ease-out); }
+@keyframes develop { from { opacity: 0; } }
+/* Waiting for a list: its shape in the surface tone, not a word. The word stays for a screen reader. */
+.status--loading { position: relative; min-height: 104px; padding: 0; color: transparent; user-select: none; overflow: hidden; animation: breathe 1.4s ease-in-out infinite alternate; }
+.status--loading::before, .status--loading::after { content: ''; position: absolute; left: 0; border-radius: var(--m-radius-control); background: var(--m-color-surface-raised); }
+.status--loading::before { top: var(--m-space-4); width: 64px; height: 88px; border-radius: var(--m-radius-poster); }
+.status--loading::after { top: var(--m-space-5); left: calc(64px + var(--m-space-4)); right: 18%; height: 16px; box-shadow: 0 30px 0 0 var(--m-color-surface-raised), 0 56px 0 0 var(--m-color-surface); }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }

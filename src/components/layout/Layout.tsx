@@ -4,6 +4,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigationType } from 'react-rou
 import { useToday } from '../../contexts/TodayContext';
 import { useUser } from '../../contexts/UserContext';
 import { usage } from '../../services/usage';
+import { usePageTransitions } from '../../hooks/usePageTransitions';
 import { personHue } from '../../utils/person';
 import BrandMark from '../brand/BrandMark';
 
@@ -29,6 +30,7 @@ const Layout: React.FC = () => {
   const { user, loading: authLoading } = useUser();
   const { unread } = useToday();
   const signedIn = Boolean(user);
+  usePageTransitions(signedIn);
   useEffect(() => {
     const screen = signedIn && screens.find(([pattern]) => pattern.test(location.pathname))?.[1];
     if (screen) usage.log('screen_viewed', { screen });
@@ -105,8 +107,10 @@ const Layout: React.FC = () => {
   // Artwork that fails to load leaves its placeholder, never a broken-image mark.
   useEffect(() => {
     const failed = (event: Event) => { if (event.target instanceof HTMLImageElement) event.target.dataset.failed = ''; };
-    document.addEventListener('error', failed, true);
-    return () => document.removeEventListener('error', failed, true);
+    // Artwork that arrives after the page is shown comes up softly instead of popping in.
+    const loaded = (event: Event) => { if (event.target instanceof HTMLImageElement) event.target.dataset.loaded = ''; };
+    document.addEventListener('error', failed, true); document.addEventListener('load', loaded, true);
+    return () => { document.removeEventListener('error', failed, true); document.removeEventListener('load', loaded, true); };
   }, []);
   // Onboarding is one decision at a time: nothing competes with keeping the
   // recovery code (still on the sign-up or recovery page) or the first choice.

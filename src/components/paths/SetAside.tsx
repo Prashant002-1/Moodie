@@ -26,7 +26,7 @@ export function SetAside() {
   return <details className="disclosure" onToggle={event => { if (event.currentTarget.open) void load(); }}>
     <summary>Films you set aside</summary>
     {error && <p className="notice notice--error" role="alert">{error}</p>}
-    {busy && !films && <p className="status" role="status">Loading</p>}
+    {busy && !films && <p className="status status--loading" role="status">Loading</p>}
     {films && !films.length && <p className="status" style={{ textAlign: 'left', padding: 0 }}>None.</p>}
     {films && films.length > 0 && <ul className="intros" style={{ marginTop: 'var(--m-space-3)' }}>{films.map(film => <li className="intro" key={film.id}>
       <p className="intro__main"><Link className="film-inline" to={`/movie/${film.id}`}>{film.title}</Link>{film.release_date && <span className="t-caption muted">{releaseYear(film.release_date)}</span>}</p>

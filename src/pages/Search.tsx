@@ -58,7 +58,7 @@ function SearchStart() {
   const pulse = useResource(`${user?.id}:pulse`, load, revision);
   return <>
     {!!savedFilms.length && <p className="t-callout" style={{ marginTop: 'var(--m-space-4)' }}><Link className="link" to="/suggestions?box=saved">Saved films</Link></p>}
-    {pulse.loading && <p className="status" role="status">Loading recent responses</p>}
+    {pulse.loading && <p className="status status--loading" role="status">Loading recent responses</p>}
     {pulse.error && <p className="status" role="alert">{pulse.error} <button className="link" onClick={pulse.refresh}>Retry recent responses</button></p>}
     {!!pulse.data?.length && <section aria-labelledby="search-recent-title" className="section">
       <header className="section__head"><h2 id="search-recent-title">Recent responses</h2></header>

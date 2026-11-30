@@ -1,3 +1,4 @@
+import { filmHint } from '../hooks/usePageTransitions';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { ResponseCard } from '../components/response/ResponseCard';
@@ -86,10 +87,20 @@ const MovieDetails: React.FC = () => {
     } finally { actionLocks.current.delete(actionKey); }
   };
 
-  if (!movie && (catalog.loading || responses.loading)) return <div className="loading" role="status">Loading film</div>;
+  if (!movie && (catalog.loading || responses.loading)) {
+    // The poster that was tapped is already known: the page opens with it in place, and the rest follows.
+    const known = filmHint(Number(id));
+    return <section aria-busy="true" className="band"><div className="box hero">
+      <span className="poster poster--xl hero__poster">{known && <img alt="" src={known.src} />}</span>
+      <div className="hero__main"><div className="hero__head">{known?.title ? <h1 className="t-display">{known.title}</h1> : <p className="skeleton skeleton--title" />}<p className="skeleton skeleton--line" style={{ width: '9rem' }} /></div>
+        <div><p className="skeleton skeleton--line" /><p className="skeleton skeleton--line" /><p className="skeleton skeleton--line" style={{ width: '60%' }} /></div></div>
+      <p className="sr-only" role="status">Loading film</p>
+    </div></section>;
+  }
   if (!movie) return <div className="page page--narrow"><div className="empty"><h1>Film could not be loaded</h1><div className="actions"><button className="btn btn--secondary" onClick={() => { catalog.refresh(); responses.refresh(); }} type="button">Retry film</button><Link className="link" to="/search">Search films</Link></div></div></div>;
 
   const poster = imageUrl(movie.poster_path, 'w500');
+  const still = imageUrl(movie.backdrop_path, 'w1280');
   const runtime = formatRuntime(movie.runtime);
   const fromPerson = searchParams.get('from');
   const throughFilm = searchParams.get('through');
@@ -99,8 +110,10 @@ const MovieDetails: React.FC = () => {
 
   return <>
     <section className="band">
-      <div className="box hero">
-        <span className="poster poster--xl">{poster && <img alt={`Poster for ${movie.title}`} src={poster} />}</span>
+      {/* The film's wide still, dimmed evenly, behind the top of the page: the screen in the room. */}
+      {still && <span aria-hidden="true" className="hero__still"><img alt="" src={still} /></span>}
+      <div className={still ? 'box hero hero--still' : 'box hero'}>
+        <span className="poster poster--xl hero__poster">{poster && <img alt={`Poster for ${movie.title}`} src={poster} />}</span>
         <div className="hero__main">
           <div className="hero__head">
             {fromPerson && throughFilm && <p className="byline" data-hue={personHue(fromPerson)}>From <Link to={`/member/${fromPerson}`}>@{fromPerson}</Link>, through {throughFilm}</p>}
@@ -148,7 +161,7 @@ const MovieDetails: React.FC = () => {
           {ordered.length > 0 && <section aria-label={`Public responses to ${movie.title}`} className="columns responses--film">
             {ordered.map(entry => <div id={`response-${entry.id}`} key={entry.id}><ResponseCard entry={entry} onLike={entry => void toggleLike(entry)} ownUserId={user?.id} /></div>)}
           </section>}
-          {responses.loading && <p className="status" role="status">Loading responses</p>}
+          {responses.loading && <p className="status status--loading" role="status">Loading responses</p>}
           {!publicEntries.length && responses.loaded && !responses.loading && <p className="status">{responseScope === 'following' ? 'No responses from people you follow.' : 'No public responses.'}</p>}
           {responses.next !== null && <div className="actions" style={{ marginTop: 'var(--m-space-5)' }}><button className="btn btn--secondary" disabled={responses.loading} onClick={responses.loadMore} type="button">Load more responses</button></div>}
         </>}
@@ -162,7 +175,7 @@ const MovieDetails: React.FC = () => {
 function RelatedFilms({ movieId }: { movieId: number }) {
   const load = useCallback((signal: AbortSignal) => catalogService.related(movieId, signal), [movieId]);
   const related = useResource(String(movieId), load);
-  return <>{related.loading && <p className="status" role="status">Loading related films</p>}
+  return <>{related.loading && <p className="status status--loading" role="status">Loading related films</p>}
     {related.error && <p className="status" role="alert">{related.error} <button className="link" onClick={related.refresh} type="button">Retry related films</button></p>}
     {!!related.data?.length && <div className="wall" style={{ marginTop: 'var(--m-space-5)' }}>{related.data.map(movie => <FilmPoster key={movie.id} movie={movie} />)}</div>}
     {related.loaded && !related.data?.length && <p className="status">No related films found.</p>}
