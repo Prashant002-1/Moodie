@@ -33,7 +33,7 @@ struct HomeView: View {
                             Text(following ? "People you follow" : "Everyone")
                             Image(systemName: "chevron.down").font(.text(.caption2, weight: .semibold))
                         }.font(.text(.subheadline)).foregroundStyle(MoodieTheme.secondary).frame(minHeight: 44).contentShape(Rectangle())
-                    }.accessibilityIdentifier("home-whose")
+                    }.accessibilityLabel("Whose responses: \(following ? "People you follow" : "Everyone")").accessibilityIdentifier("home-whose")
                 }
                 ForEach(responses) { response in ResponseCard(response: response); Divider() }
                 if loading && responses.isEmpty { ProgressView().frame(maxWidth: .infinity).padding(24) }

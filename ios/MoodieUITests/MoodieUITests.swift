@@ -20,11 +20,21 @@ final class MoodieUITests: XCTestCase {
         // Whose words are shown is a filter beside the heading, for someone who wants one.
         let whose = app.buttons["home-whose"]
         for _ in 0..<8 { if whose.exists && whose.isHittable { break }; app.swipeUp() }
-        XCTAssertTrue(whose.isHittable, app.debugDescription); whose.tap()
-        let followed = app.buttons["People you follow"]
-        XCTAssertTrue(followed.waitForExistence(timeout: 30), app.debugDescription); followed.tap()
+        XCTAssertTrue(whose.isHittable, app.debugDescription)
+        // The filter says what it is set to. A tap on a menu that is still opening can be lost on a slow simulator,
+        // so the choice is made until the filter says it took.
+        for _ in 0..<3 where !whose.label.contains("People you follow") {
+            whose.tap()
+            let followed = app.buttons["People you follow"].firstMatch
+            if followed.waitForExistence(timeout: 10) { followed.tap() }
+            sleep(2)
+        }
+        XCTAssertTrue(whose.label.contains("People you follow"), app.debugDescription)
         let publicNote = "I walked home without headphones after this. For once, the ordinary things felt like enough."
-        XCTAssertTrue(app.buttons[publicNote].waitForExistence(timeout: 30))
+        let note = app.buttons[publicNote]
+        if !note.waitForExistence(timeout: 15) { for _ in 0..<6 where !note.exists { app.swipeUp() } }
+        XCTAssertTrue(note.waitForExistence(timeout: 30), app.debugDescription)
+        for _ in 0..<4 where !note.isHittable { app.swipeUp() }
         let feed = XCTAttachment(screenshot: app.screenshot()); feed.name = "Following responses"; feed.lifetime = .keepAlways; add(feed)
         app.buttons[publicNote].tap()
         XCTAssertTrue(app.textFields["comment-body"].waitForExistence(timeout: 30))
