@@ -30,6 +30,7 @@ Written 2026-11-30. One person is building what a company would staff with a doz
 | Password recovery | Partly | P | By a private code shown once at sign-up. **No recovery by email**: a person who loses both is locked out, and only the operator console can help them (this round). Needs an email provider. |
 | Email verification | Missing | P | Anyone can sign up with someone else's address. Needs an email provider. |
 | See and end other sessions | This round | T | |
+| Stopping automated sign-ups | Partly | P | A limit of 40 attempts per address per 15 minutes. No email check and no challenge. |
 | Sign in with Apple, passkeys, two-step sign-in | Missing | L | Not required while there is no third-party sign-in. Passkeys would remove the recovery problem. |
 | Profile picture | Missing | L | A letter in a circle. |
 
@@ -84,6 +85,8 @@ Written 2026-11-30. One person is building what a company would staff with a doz
 | **A way to send feedback from inside the app** | This round | T | The point of a TestFlight is to hear from people. |
 | **Looking up an account to help someone** | This round | T | Operator console. |
 | A support address | Missing | T | The App Store requires one. |
+| Telling everyone something (a change to the terms, an interruption) | This round | T | `ops announce`. The draft terms promise this, so it had to exist. |
+| Asking people to accept changed terms | Missing | P | The version each person accepted is kept; nothing asks again when it changes. |
 | Help pages, common questions | Missing | P | |
 
 ## 7. Releasing the apps
@@ -127,6 +130,7 @@ Written 2026-11-30. One person is building what a company would staff with a doz
 | Other people's responses readable only by people signed in | This round | T | Before, the API gave public responses, names and photos to anyone on the internet, though the apps always sign in and the terms say "anyone on Moodie". |
 | Known flaws in packages | This round | T | Six of seven fixed; CI fails on a critical one. The seventh needs a major upgrade of `zod`. |
 | A record of what the operator did | This round | T | |
+| Changing a secret (operator token, push key, database password) | Partly | P | Each is one setting and a restart. Nothing rotates them on a schedule. |
 | An address for reporting a security problem | Missing | P | |
 | A review by someone else | Missing | P | |
 

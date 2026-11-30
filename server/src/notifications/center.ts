@@ -150,6 +150,7 @@ export function render(row: Row): { title: string; body: string; link: Link } {
     case 'report_outcome': return row.data.outcome === 'removed'
       ? { title: 'Thank you for your report', body: 'It was reviewed, and what you reported has been removed.', link: { kind: 'home' } }
       : { title: 'Thank you for your report', body: 'It was reviewed and left in place: it does not break the guidelines. You can block the person if you would rather not see them.', link: { kind: 'home' } };
+    case 'announcement': return { title: clip(String(row.data.title ?? 'A note from Moodie'), 80), body: clip(String(row.data.body ?? ''), 300), link: { kind: 'home' } };
     case 'start': {
       const titles = row.data.titles as string[] | undefined ?? [];
       return { title: 'Seen any of these?', body: titles.length ? `${listed(titles)}. Say how they were and Moodie has somewhere to start.` : 'Say how a few films were and Moodie has somewhere to start.', link: { kind: 'starter' } };

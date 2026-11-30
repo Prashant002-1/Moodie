@@ -163,6 +163,19 @@ router.post('/feedback/:id/close', wrap(async (req, res) => {
   res.json({ closed: true });
 }));
 
+// Tell everyone something: a change to the terms, a planned interruption. It appears in each person's list, and on
+// their phone quietly if they allow that. Not for promotion: Apple forbids that without asking, and so does Moodie.
+router.post('/announce', wrap(async (req, res) => {
+  const body = z.object({ title: z.string().trim().min(3).max(80), body: z.string().trim().min(3).max(300), reason }).parse(req.body);
+  const key = `announcement:${Date.now()}`;
+  const sent = await pool.query(`INSERT INTO notifications(user_id, kind, category, dedupe_key, data)
+    SELECT u.id, 'announcement', 'direct', $1, $2::jsonb FROM users u
+    WHERE NOT EXISTS (SELECT 1 FROM moderation_actions ma WHERE ma.target_kind = 'person' AND ma.target_id = u.id)
+    ON CONFLICT (user_id, dedupe_key) DO NOTHING RETURNING id`, [key, JSON.stringify({ title: body.title, body: body.body })]);
+  await record('announce', null, null, { title: body.title, body: body.body, reason: body.reason, people: sent.rows.length });
+  res.json({ people: sent.rows.length });
+}));
+
 router.get('/metrics', wrap(async (req, res) => { res.json({ days: await totalsFor(z.coerce.number().int().min(1).max(90).default(14).parse(req.query.days)) }); }));
 router.get('/jobs', wrap(async (_req, res) => { res.json({ jobs: await latestRuns() }); }));
 router.post('/jobs/:name/run', wrap(async (req, res) => {

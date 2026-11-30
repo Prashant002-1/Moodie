@@ -14,6 +14,7 @@
  *   sign-out <who> <why>                   end every session of an account
  *   recovery-code <who> <why>              give a locked-out person a new recovery code (check who they are first)
  *   delete <who> <username again> <why>    delete an account at the person's request
+ *   announce "<title>" "<words>" <why>     tell everyone something (a change to the terms, an interruption)
  *   feedback [closed]                      what people have written to you
  *   close <feedback> [note]                mark feedback as dealt with
  *   metrics [days]                         the daily totals
@@ -45,7 +46,7 @@ const need = (value: string | undefined, what: string) => { if (!value) throw ne
 
 async function main() {
   const [command, ...rest] = process.argv.slice(2);
-  if (!command || command === 'help') { console.log('Commands: overview, reports, resolve, photo, restore, person, restrict, sign-out, recovery-code, delete, feedback, close, metrics, jobs, run, log.\nSee the top of server/src/scripts/ops.ts or docs/RUNBOOK.md.'); return; }
+  if (!command || command === 'help') { console.log('Commands: overview, reports, resolve, photo, restore, announce, person, restrict, sign-out, recovery-code, delete, feedback, close, metrics, jobs, run, log.\nSee the top of server/src/scripts/ops.ts or docs/RUNBOOK.md.'); return; }
   if (!token) throw new Error('Set OPERATOR_TOKEN to the token configured on the server.');
   switch (command) {
     case 'overview': {
@@ -100,6 +101,7 @@ async function main() {
       console.log(`${result.username}'s account and everything in it is deleted.`);
       break;
     }
+    case 'announce': { const result = await call('/announce', { title: need(rest[0], 'a title'), body: need(rest[1], 'the words'), reason: need(rest.slice(2).join(' '), 'why') }); console.log(`${result.people} people will see it in their list.`); break; }
     case 'feedback': {
       const { feedback } = await call(`/feedback?status=${rest[0] === 'closed' ? 'closed' : 'open'}`);
       if (!feedback.length) { console.log('Nothing here.'); break; }

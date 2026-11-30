@@ -286,6 +286,21 @@ describe('the operator console', () => {
     expect((await pool.query('SELECT COUNT(*)::int AS n FROM users')).rows[0].n).toBe(0);
   });
 
+  it('tells everyone something, in their list, quietly', async () => {
+    const a = await register('first_person'), b = await register('second_person'), restricted = await register('restricted_person');
+    await pool.query("INSERT INTO moderation_actions(target_kind,target_id,reason) VALUES ('person',$1,'test')", [restricted.id]);
+    expect((await ops('post', '/announce').send({ title: 'x', body: 'Too short a title.', reason: 'A test.' })).status).toBe(400);
+    const sent = await ops('post', '/announce').send({ title: 'The terms are changing', body: 'From 1 January, replies can be shared. Read the terms in Account.', reason: 'Terms version 2027-01-01.' });
+    expect(sent.body).toEqual({ people: 2 });
+    for (const person of [a, b]) {
+      expect((await api('get', '/notifications', person.cookie)).body.notifications).toEqual([expect.objectContaining({ kind: 'announcement', category: 'direct',
+        title: 'The terms are changing', body: 'From 1 January, replies can be shared. Read the terms in Account.', link: { kind: 'home' }, actor: null, read: false })]);
+    }
+    const { decide } = await import('../src/notifications/policy');
+    expect(decide('announcement', 'direct', { now: Date.now(), localHour: 12, quietStart: 22, quietEnd: 8, lastActive: null, off: new Set(), history: [] })).toMatchObject({ action: 'send', interruption: 'passive' });
+    expect((await ops('get', '/log')).body.log[0]).toMatchObject({ action: 'announce', detail: { people: 2, reason: 'Terms version 2027-01-01.' } });
+  });
+
   it('reads the totals and runs a job on request', async () => {
     expect((await ops('post', '/jobs/upkeep/run').send({})).body).toMatchObject({ ran: true, ok: true });
     expect((await ops('post', '/jobs/nothing/run').send({})).status).toBe(404);

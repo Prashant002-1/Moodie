@@ -1070,7 +1070,8 @@
               "memory",
               "waiting",
               "start",
-              "report_outcome"
+              "report_outcome",
+              "announcement"
             ]
           },
           "category": {

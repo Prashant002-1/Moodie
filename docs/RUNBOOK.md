@@ -38,6 +38,7 @@ While developing: `npm --workspace server run ops -- overview`. It talks to the 
 | `sign-out <who> <why>` | End every session of an account |
 | `recovery-code <who> <why>` | A new recovery code for someone locked out. Shown once. |
 | `delete <who> <username again> <why>` | Delete an account at the person's request |
+| `announce "<title>" "<words>" <why>` | Tell everyone something, in their list: a change to the terms, a planned interruption. Not for promotion. |
 | `feedback`, `close <number> [note]` | What people wrote from inside the app |
 | `metrics [days]` | The daily totals ([ANALYTICS.md](ANALYTICS.md)) |
 | `jobs`, `run <job>` | Scheduled work and how the last run ended; run one now |
