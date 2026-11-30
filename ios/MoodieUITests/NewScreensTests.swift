@@ -78,4 +78,47 @@ final class NewScreensTests: XCTestCase {
         XCTAssertTrue(here.waitForExistence(timeout: 10), app.debugDescription)
         capture(app, "Where you are signed in")
     }
+
+    @MainActor func testJoiningNeedsBothStatements() throws {
+        let app = XCUIApplication(); app.launch()
+        if app.tabBars.buttons["Home"].waitForExistence(timeout: 5) {
+            app.tabBars.buttons["Diary"].tap(); app.buttons["Account"].tap()
+            let signOut = app.buttons["Sign out"]; show(signOut, in: app); signOut.tap()
+            let confirm = app.sheets.buttons["Sign out"]; XCTAssertTrue(confirm.waitForExistence(timeout: 5)); confirm.tap()
+        }
+        let identifier = app.textFields["auth-identifier"]
+        XCTAssertTrue(identifier.waitForExistence(timeout: 12), app.debugDescription)
+        app.buttons["Sign up"].tap()
+        let username = app.textFields["auth-username"]; show(username, in: app)
+        username.tap(); username.typeText("someone_new")
+        show(identifier, in: app); identifier.tap(); identifier.typeText("someone@example.test")
+        let password = app.secureTextFields["auth-password"]; show(password, in: app); password.tap(); password.typeText("a-long-password")
+        let again = app.secureTextFields["auth-password-confirmation"]; show(again, in: app); again.tap(); again.typeText("a-long-password")
+        // Everything is filled in, and it still cannot be sent: neither statement is made for the person.
+        let submit = app.buttons["auth-submit"]; show(submit, in: app)
+        XCTAssertFalse(submit.isEnabled, app.debugDescription)
+        let age = app.switches["auth-age"], terms = app.switches["auth-terms"]
+        show(age, in: app)
+        XCTAssertEqual(age.value as? String, "0"); XCTAssertEqual(terms.value as? String, "0")
+        XCTAssertTrue(age.label.contains("or older"), age.label)
+        age.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        XCTAssertFalse(submit.isEnabled)
+        terms.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        XCTAssertEqual(age.value as? String, "1"); XCTAssertEqual(terms.value as? String, "1")
+        XCTAssertTrue(submit.isEnabled, app.debugDescription)
+        capture(app, "Joining")
+        // The terms are one tap away from here.
+        let termsLink = app.buttons["Terms"]; show(termsLink, in: app); termsLink.tap()
+        XCTAssertTrue(app.navigationBars["Terms of use"].waitForExistence(timeout: 8), app.debugDescription)
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        // No account is made here. Go back to the one the other journeys use.
+        for _ in 0..<12 { if app.buttons["Sign in"].isHittable { break }; app.swipeDown() }
+        app.buttons["Sign in"].tap()
+        show(identifier, in: app); identifier.tap()
+        if let typed = identifier.value as? String, !typed.isEmpty { identifier.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: typed.count)) }
+        identifier.typeText("ios_viewer")
+        show(password, in: app); password.tap(); password.typeText("native-test-password")
+        show(submit, in: app); submit.tap()
+        XCTAssertTrue(app.tabBars.buttons["Home"].waitForExistence(timeout: 15), app.debugDescription)
+    }
 }
