@@ -118,6 +118,7 @@ extension View {
             .navigationDestination(for: SuggestionRoute.self) { SuggestionDetailView(id: $0.id) }
             .navigationDestination(for: SuggestionsRoute.self) { SuggestionsView(personId: $0.personId, personName: $0.personName) }
             .navigationDestination(for: PathsRoute.self) { _ in PathsView() }
+            .navigationDestination(for: LinksRoute.self) { _ in OwnLinksView() }
             .navigationDestination(for: DailyRoute.self) { DailyView(day: $0.day) }
             .navigationDestination(for: NotificationsRoute.self) { _ in NotificationsView() }
     }

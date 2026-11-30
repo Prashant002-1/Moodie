@@ -72,6 +72,11 @@ struct SuggestionsView: View {
                     .listRowBackground(Color.clear).accessibilityIdentifier("suggestion-\(item.id)")
             }
             if let offset { Button("More recommendations") { Task { await load(offset: offset) } }.disabled(loading).listRowBackground(Color.clear) }
+            // Films sent as a link, for people who are not on Moodie yet, live beside the ones sent to followers.
+            if box == "sent" && query.isEmpty && personId == nil {
+                NavigationLink(value: LinksRoute()) { Text("Links you made").font(.text(.subheadline, weight: .medium)).frame(minHeight: 44) }
+                    .listRowBackground(Color.clear).accessibilityIdentifier("open-links")
+            }
             if loading { ProgressView().frame(maxWidth: .infinity).listRowBackground(Color.clear) }
             if let error { InlineError(message: error) { Task { await load() } }.listRowBackground(Color.clear) }
             if !loading && error == nil && items.isEmpty {
@@ -200,5 +205,57 @@ struct SuggestionsForFilm: View {
             let result: SuggestionsPage = try await state.api.get("suggestions", query: params)
             try Task.checkCancellation(); items = result.suggestions; error = nil
         } catch { if !Task.isCancelled { self.error = "Recommendations couldn’t be loaded. Try again." } }
+    }
+}
+
+struct LinksRoute: Hashable {}
+
+/// The links the person made: what each is for, what came of it, and a way to take it back. The address itself is not kept.
+struct OwnLinksView: View {
+    @Environment(AppState.self) private var state
+    @State private var links: [OwnLink] = []
+    @State private var loaded = false
+    @State private var error: String?
+    @State private var asking: OwnLink?
+    @State private var busy = false
+    var body: some View {
+        List {
+            ForEach(links) { link in
+                HStack(alignment: .top, spacing: 14) {
+                    Poster(path: link.film.posterPath, width: 48, title: link.film.title)
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text(link.film.title).font(.display(.headline)).fixedSize(horizontal: false, vertical: true)
+                        Text(link.reason).font(.words(.callout)).foregroundStyle(MoodieTheme.secondary).lineLimit(2)
+                        Text("\(link.state.title) · \(link.outcome)").font(.text(.caption, weight: link.state == .open ? .medium : .regular)).foregroundStyle(MoodieTheme.secondary)
+                        if link.state == .open {
+                            Button("Take it back") { asking = link }.font(.text(.subheadline, weight: .medium)).frame(minHeight: 44).disabled(busy)
+                                .accessibilityLabel("Take back the link to \(link.film.title)")
+                        }
+                    }.frame(maxWidth: .infinity, alignment: .leading)
+                }.listRowBackground(Color.clear)
+            }
+            if let error { InlineError(message: error) { Task { await load() } }.listRowBackground(Color.clear) }
+            if !loaded && error == nil { ProgressView().frame(maxWidth: .infinity).listRowBackground(Color.clear) }
+            if loaded && links.isEmpty && error == nil {
+                ContentUnavailableView("No links yet", systemImage: "link", description: Text("A link is how a film reaches someone who is not on Moodie. Make one when you recommend a film."))
+                    .listRowBackground(Color.clear).listRowSeparator(.hidden)
+            }
+        }.listStyle(.plain).scrollContentBackground(.hidden).moodieScreen()
+            .navigationTitle("Links").navigationBarTitleDisplayMode(.inline)
+            .task { await load() }.refreshable { await load() }
+            .confirmationDialog("Take this link back?", isPresented: Binding(get: { asking != nil }, set: { if !$0 { asking = nil } }), titleVisibility: .visible) {
+                Button("Take it back", role: .destructive) { if let link = asking { Task { await takeBack(link) } } }
+                Button("Keep it open", role: .cancel) { asking = nil }
+            } message: { Text("It will open nothing from now on. Anyone who already kept the film through it keeps it.") }
+    }
+    private func load() async {
+        do { let found: OwnLinks = try await state.api.get("links"); links = found.links; error = nil; loaded = true }
+        catch { if !(error is CancellationError) { self.error = "Your links couldn’t be loaded." } }
+    }
+    private func takeBack(_ link: OwnLink) async {
+        guard !busy else { return }
+        busy = true; defer { busy = false }
+        do { try await state.api.mutate("links/\(link.id)", method: "DELETE", body: EmptyBody()); await load() }
+        catch { state.handle(error) }
     }
 }
