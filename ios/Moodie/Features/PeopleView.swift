@@ -16,8 +16,6 @@ struct PeopleView: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 20) {
                 ReadingTabs(choices: ["Discover", "Following"], selection: $section).padding(.top, 4)
-                // People with a reason to meet them come before the rest, as on the web.
-                if section == "Discover" && query.isEmpty { IntroductionsSection(limit: 4) }
                 ForEach(people) { PersonRow(person: $0); Divider() }
                 if offset != nil { Button("More people") { Task { await load(more: true) } }.disabled(loading) }
                 if loading { ProgressView().frame(maxWidth: .infinity) }

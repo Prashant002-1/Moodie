@@ -84,14 +84,9 @@ final class AdaptiveJourneyTests: XCTestCase {
         XCTAssertTrue(sharedNote.waitForExistence(timeout: 8)); show(sharedNote, in: app); capture(app, "Shared film responses")
         let openFilm = app.buttons["connection-open-film"]; show(openFilm, in: app); openFilm.tap()
         XCTAssertTrue(app.buttons["recommend-film"].waitForExistence(timeout: 8)); capture(app, "Film at reading size")
-        let related = app.buttons["Related films"]
-        show(app.buttons["Responses"], in: app)
-        if !related.isHittable { app.buttons["Responses"].swipeLeft() }
-        show(related, in: app); related.tap()
-        let emptyRelated = app.staticTexts["No related films are available yet."]
-        XCTAssertTrue(emptyRelated.waitForExistence(timeout: 10)); show(emptyRelated, in: app); capture(app, "Related films empty state")
-        if !app.buttons["Responses"].isHittable { related.swipeRight() }
-        app.buttons["Responses"].tap()
+        // The film page has no tabs: responses follow the film, and nothing is said about films there are none of.
+        XCTAssertFalse(app.buttons["Related films"].exists)
+        XCTAssertFalse(app.staticTexts["No related films are available yet."].exists)
         let response = app.buttons["read-response-3"]
         show(response, in: app); response.tap()
         XCTAssertTrue(app.textFields["comment-body"].waitForExistence(timeout: 8)); capture(app, "Reading and commenting")

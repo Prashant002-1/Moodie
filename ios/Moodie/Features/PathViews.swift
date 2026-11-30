@@ -102,6 +102,8 @@ struct PathsView: View {
                     Text(connected ? "Nothing new through the people you know." : "Films reach you here through people: the ones you follow, and the ones who felt the way you did about a film.")
                         .font(.text(.subheadline)).foregroundStyle(MoodieTheme.secondary)
                     StarterFilmsSection()
+                    // When no film has come through anyone yet, the people worth meeting are the next step.
+                    IntroductionsSection(limit: 4)
                 }
                 if next != nil { Button("More films") { Task { await load(reset: false) } }.frame(maxWidth: .infinity).frame(minHeight: 44).disabled(loading) }
                 if loaded { SetAsideSection() }

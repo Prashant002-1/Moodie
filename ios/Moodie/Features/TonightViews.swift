@@ -357,7 +357,7 @@ struct TonightHomeCard: View {
                     VStack(alignment: .leading, spacing: 4) {
                         QuietLabel(text: "Tonight")
                         Text("What are you watching?").font(.display(.title2))
-                        Text("A few films are waiting, each through someone.").font(.text(.subheadline)).foregroundStyle(MoodieTheme.secondary)
+                        Text("A film for this evening, through someone you know.").font(.text(.subheadline)).foregroundStyle(MoodieTheme.secondary)
                     }.frame(maxWidth: .infinity, alignment: .leading)
                     Image(systemName: "chevron.right").font(.caption2.weight(.semibold)).foregroundStyle(MoodieTheme.secondary)
                 }.contentShape(Rectangle())
