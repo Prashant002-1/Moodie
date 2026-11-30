@@ -112,7 +112,12 @@ final class NewScreensTests: XCTestCase {
         // The terms are one tap away from here.
         let termsLink = app.buttons["Terms"]; show(termsLink, in: app); termsLink.tap()
         XCTAssertTrue(app.navigationBars["Terms of use"].waitForExistence(timeout: 8), app.debugDescription)
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.staticTexts["Who can use Moodie"].waitForExistence(timeout: 8), app.debugDescription)
+        // Wait for the page to finish arriving before going back; a tap during the slide is lost.
+        let back = app.navigationBars.buttons.element(boundBy: 0)
+        XCTAssertTrue(back.waitForExistence(timeout: 5)); back.tap()
+        if !submit.waitForExistence(timeout: 5) { back.tap() }
+        XCTAssertTrue(submit.waitForExistence(timeout: 8), app.debugDescription)
         // No account is made here. Go back to the one the other journeys use.
         for _ in 0..<12 { if app.buttons["Sign in"].isHittable { break }; app.swipeDown() }
         app.buttons["Sign in"].tap()
