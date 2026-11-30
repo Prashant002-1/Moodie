@@ -7,6 +7,7 @@
  *   overview                               what needs you, and whether the server is doing its work
  *   reports                                what people have reported
  *   resolve <report> remove|dismiss <why>  act on a report (and every other open report about the same thing)
+ *   photo <response> [file]                save a reported response's photo to a file, to look at it
  *   restore person|response|comment <number> <why>    undo a removal or a restriction
  *   person <username|email|number>         look up an account
  *   restrict <who> <why>                   hide a person from everyone and stop them posting
@@ -28,7 +29,7 @@ async function call(path: string, body?: unknown) {
     headers: { Authorization: `Bearer ${token}`, 'X-Moodie-Request': '1', ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
   const data = await response.json().catch(() => ({})) as Record<string, any>;
-  if (response.status === 404 && !path.startsWith('/people') && !path.startsWith('/reports/') && !path.startsWith('/feedback/') && !path.startsWith('/restore') && !path.startsWith('/jobs/')) {
+  if (response.status === 404 && !path.startsWith('/responses/') && !path.startsWith('/people') && !path.startsWith('/reports/') && !path.startsWith('/feedback/') && !path.startsWith('/restore') && !path.startsWith('/jobs/')) {
     throw new Error('The server has no operator console. Set OPERATOR_TOKEN (32 characters or more) on the server and restart it.');
   }
   if (!response.ok) throw new Error(data.error || `The server answered ${response.status}.`);
@@ -44,7 +45,7 @@ const need = (value: string | undefined, what: string) => { if (!value) throw ne
 
 async function main() {
   const [command, ...rest] = process.argv.slice(2);
-  if (!command || command === 'help') { console.log('Commands: overview, reports, resolve, restore, person, restrict, sign-out, recovery-code, delete, feedback, close, metrics, jobs, run, log.\nSee the top of server/src/scripts/ops.ts or docs/RUNBOOK.md.'); return; }
+  if (!command || command === 'help') { console.log('Commands: overview, reports, resolve, photo, restore, person, restrict, sign-out, recovery-code, delete, feedback, close, metrics, jobs, run, log.\nSee the top of server/src/scripts/ops.ts or docs/RUNBOOK.md.'); return; }
   if (!token) throw new Error('Set OPERATOR_TOKEN to the token configured on the server.');
   switch (command) {
     case 'overview': {
@@ -68,6 +69,15 @@ async function main() {
       const action = need(rest[1], 'remove or dismiss');
       const done = await call(`/reports/${need(rest[0], 'the report number')}/resolve`, { action, reason: need(rest.slice(2).join(' '), 'why') });
       console.log(`${action === 'remove' ? 'Removed' : 'Left in place'}: ${done.kind} ${done.id}. ${done.settled} report${done.settled === 1 ? '' : 's'} settled.`);
+      break;
+    }
+    case 'photo': {
+      const { data_url } = await call(`/responses/${need(rest[0], 'the response number')}/photo`);
+      const found = /^data:image\/(jpeg|png|webp);base64,(.+)$/.exec(String(data_url));
+      if (!found) throw new Error('The photo is not stored in a form this tool can save.');
+      const file = rest[1] || `response-${rest[0]}.${found[1] === 'jpeg' ? 'jpg' : found[1]}`;
+      await (await import('fs/promises')).writeFile(file, Buffer.from(found[2], 'base64'), { mode: 0o600 });
+      console.log(`Saved to ${file}. Delete it when you have looked.`);
       break;
     }
     case 'restore': await call('/restore', { kind: need(rest[0], 'person, response or comment'), id: Number(need(rest[1], 'the number')), reason: need(rest.slice(2).join(' '), 'why') }); console.log('Restored.'); break;

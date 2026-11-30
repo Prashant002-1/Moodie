@@ -240,9 +240,13 @@ describe('the operator console', () => {
     // A removal can be undone.
     expect((await ops('post', '/restore').send({ kind: 'response', id: entry, reason: 'Removed by mistake.' })).body).toEqual({ restored: true });
     expect((await api('get', `/discovery/entries/${entry}`, reader.cookie)).status).toBe(200);
+    // A reported photo can be looked at, and looking is recorded.
+    expect((await ops('get', `/responses/${entry}/photo`)).status).toBe(404);
+    await pool.query("INSERT INTO entry_media(entry_id, kind, asset_path, alt_text) VALUES ($1, 'expression_photo', 'data:image/png;base64,iVBORw0KGgo=', 'A photo')", [entry]);
+    expect((await ops('get', `/responses/${entry}/photo`)).body).toEqual({ data_url: 'data:image/png;base64,iVBORw0KGgo=', alt: 'A photo' });
     const log = (await ops('get', '/log')).body.log;
-    expect(log.map((row: { action: string }) => row.action)).toEqual(['restore', 'report.remove']);
-    expect(log[1]).toMatchObject({ target_kind: 'response', target_id: entry, detail: { reason: 'Harassment of a named person.', settled: 1 } });
+    expect(log.map((row: { action: string }) => row.action)).toEqual(['photo.view', 'restore', 'report.remove']);
+    expect(log[2]).toMatchObject({ target_kind: 'response', target_id: entry, detail: { reason: 'Harassment of a named person.', settled: 1 } });
   });
 
   it('finds an account and helps its owner: restrict, sign out, a new recovery code, deletion on request', async () => {

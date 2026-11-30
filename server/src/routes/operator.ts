@@ -85,6 +85,14 @@ router.post('/reports/:id/resolve', wrap(async (req, res) => {
   await record(`report.${body.action}`, done.kind, done.id, { report: idOf(req.params.id), reason: body.reason, settled: done.settled });
   res.json(done);
 }));
+// A reported photo has to be seen to be judged. Looking is recorded.
+router.get('/responses/:id/photo', wrap(async (req, res) => {
+  const id = idOf(req.params.id);
+  const photo = (await pool.query('SELECT asset_path, alt_text FROM entry_media WHERE entry_id = $1 LIMIT 1', [id])).rows[0];
+  if (!photo) return res.status(404).json({ error: 'That response has no photo.' });
+  await record('photo.view', 'response', id);
+  res.json({ data_url: photo.asset_path, alt: photo.alt_text });
+}));
 router.post('/restore', wrap(async (req, res) => {
   const body = z.object({ kind: z.enum(['person', 'response', 'comment']), id: z.number().int().positive(), reason }).parse(req.body);
   if (!await restore(body.kind, body.id)) return res.status(404).json({ error: 'Nothing is removed or restricted under that number.' });

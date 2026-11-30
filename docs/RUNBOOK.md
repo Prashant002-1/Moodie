@@ -30,6 +30,7 @@ While developing: `npm --workspace server run ops -- overview`. It talks to the 
 | --- | --- |
 | `overview` | What needs you, how many people, whether scheduled work is keeping up, which settings are on |
 | `reports` | What people have reported, with the words and who wrote them |
+| `photo <response> [file]` | Save a reported response's photo to a file so it can be looked at. Looking is recorded. |
 | `resolve <report> remove\|dismiss <why>` | Act on a report. Settles every open report about the same thing. |
 | `restore person\|response\|comment <number> <why>` | Undo a removal or a restriction |
 | `person <username\|email\|number>` | Look up an account. Looking is recorded, because it shows an email address. |
