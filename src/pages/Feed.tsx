@@ -20,11 +20,14 @@ import { apiError } from '../services/apiClient';
 import { pathService } from '../services/pathService';
 import { usePageTitle } from '../hooks/usePageTitle';
 import { Mark } from '../components/common/Mark';
+import { MemoryCard, QuestionCard, TonightCard, UsageAsk } from '../components/today/TodayCards';
+import { useToday } from '../contexts/TodayContext';
 
 type FeedView = 'for-you' | 'following' | 'everyone';
 
 const Feed = () => {
   const { user } = useUser();
+  const { today } = useToday();
   usePageTitle('Home');
   const { summary, revision: diaryRevision, refresh: refreshDiary } = useDiary();
   const [params, setParams] = useSearchParams();
@@ -132,6 +135,8 @@ const Feed = () => {
       {user && <p className="greeting">Good {hour < 12 ? 'morning' : hour < 18 ? 'afternoon' : 'evening'}, <strong>{user.username}</strong>.
         {senders.length > 0 && <span className="greeting__more"> {senders.slice(0, 2).map((name, index) => <span key={name}>{index > 0 && ' and '}<Link className="who" to={`/member/${encodeURIComponent(name)}`}>{name}</Link></span>)}{senders.length > 2 && ' and others'} thought of you.</span>}
       </p>}
+      {today && <TonightCard today={today} />}
+      {today && <QuestionCard today={today} />}
       <DueReminders />
       {notes.error && <p className="status" role="alert">Recommendations could not be loaded. <button className="link" onClick={notes.refresh}>Retry</button></p>}
       {user && fresh.length > 0 && <section aria-label="Personal recommendations">
@@ -153,7 +158,9 @@ const Feed = () => {
       {recommendations.loading && !recommendations.data && <p className="status" role="status">Loading</p>}
       {recommendations.error && <p className="status" role="alert">Recommendations could not be loaded. <button className="link" onClick={recommendations.refresh}>Try again</button></p>}
       {films.length > 0 && <section aria-labelledby="recommendations-title"><header className="section__head"><h2 id="recommendations-title">Through people</h2><Link to="/recommendations">See all<span className="sr-only"> films through people</span></Link></header><div className="paths">{films.map(item => <PathCard item={item} key={item.film.id} />)}</div></section>}
+      {today?.memory && <MemoryCard memory={today.memory} />}
       <Introductions limit={3} more />
+      <UsageAsk />
       <section aria-label="Recent responses"><header className="section__head"><h2>{!others.length && circle.items.length ? 'From people you follow' : 'Recent responses'}</h2><Link to="/people">Find people</Link></header>
         {circle.error && <p className="status" role="alert">Responses could not be loaded. <button className="link" onClick={circle.refresh}>Retry</button></p>}
         {page.error && <p className="status" role="alert">{page.error} <button className="link" onClick={page.refresh}>Retry</button></p>}

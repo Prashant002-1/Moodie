@@ -10,6 +10,23 @@ import { beforeEach, vi } from 'vitest';
 import { IDBFactory } from 'fake-indexeddb';
 import { forgetResources } from '../src/hooks/usePagedResource';
 
+// Today, Tonight and notifications are read by the shell on every signed-in page. Unless a test says
+// otherwise there is nothing new: no unread, no film chosen, a question nobody has answered.
+vi.mock('../src/services/todayService', async original => {
+  const real = await original<typeof import('../src/services/todayService')>();
+  const tonight = { day: '2026-01-01', pick: null, last: null, films: [] };
+  const daily = { day: '2026-01-01', question: { id: 'q', prompt: 'A film for a quiet test', lean: null }, open: true, revealed: false, mine: null, answered: { total: 0, following: [] }, answers: [] };
+  return { ...real, todayService: {
+    today: async () => ({ day: '2026-01-01', question: { id: 'q', prompt: 'A film for a quiet test', answered: false, mine: null, friends: [], total: 0 },
+      waiting: { to_watch: 0, reminders_due: 0, to_reply: 0 }, activity: { unseen: 0, new_responses: 0, seen_at: null }, notifications: { unread: 0 },
+      memory: null, tonight: { pick: null, last: null }, film: null, diary: 0, connected: false }),
+    daily: async () => ({ ...daily, previous: daily }), answer: async () => undefined, clearAnswer: async () => undefined,
+    tonight: async () => tonight, choose: async () => tonight, unchoose: async () => tonight,
+    notifications: async () => ({ notifications: [], next: null, unread: 0 }), markRead: async () => 0, opened: async () => 0,
+    preferences: async () => ({ push: true, categories: [], quiet: { start: 22, end: 8 }, timezone: null }), setPreferences: async () => ({ push: true, categories: [], quiet: { start: 22, end: 8 }, timezone: null }),
+  } };
+});
+
 // Exercise the browser adapter itself, with isolated databases for each test.
 beforeEach(() => { vi.stubGlobal('indexedDB', new IDBFactory()); forgetResources(); });
 

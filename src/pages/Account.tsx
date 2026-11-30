@@ -1,3 +1,4 @@
+import { NotificationChoices } from '../components/today/NotificationChoices';
 import { FormEvent, useEffect, useState } from 'react';
 import { useConfirm } from '../hooks/useConfirm';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
@@ -105,6 +106,8 @@ export default function Account() {
       <label className="check"><input checked={user?.email_notifications ?? true} disabled={busy} type="checkbox"
         onChange={event => { const on = event.target.checked; void run(() => setEmailNotifications(on), on ? 'Email notifications are on.' : 'Email notifications are off.'); }} />Email me when someone recommends a film, replies, or a reminder comes due</label>
       <p className="hint">Moodie is not sending emails yet. Your choice is kept for when it does.</p>
+      <div style={{ marginTop: 'var(--m-space-5)' }}><NotificationChoices /></div>
+      <p><Link className="link" to="/notifications">Open your notifications</Link></p>
     </div>}
     {view === 'ai' && <AiModeChoice disabled={busy} legend="Choose how Moodie works" value={user?.ai_mode ?? null}
       onChange={mode => { if (mode !== user?.ai_mode) void run(() => setAiMode(mode), mode === 'on' ? 'AI is on for your account.' : 'AI is off for your account.'); }} />}

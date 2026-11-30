@@ -5,7 +5,7 @@ import { useDiary } from '../../contexts/DiaryContext';
 import { DraftFilm } from '../../types/responseDraft';
 import { imageUrl, releaseYear } from '../../utils/display';
 
-export function FilmPicker({ onChoose }: { onChoose: (film: DraftFilm) => void }) {
+export function FilmPicker({ onChoose, label = 'Search for a film to log' }: { onChoose: (film: DraftFilm) => void; label?: string }) {
   const { savedFilms } = useDiary();
   const [query, setQuery] = useState('');
   const [term, setTerm] = useState('');
@@ -47,7 +47,7 @@ export function FilmPicker({ onChoose }: { onChoose: (film: DraftFilm) => void }
   </button></li>;
   return <section aria-label="Choose a film" className="stack">
     <form className="search search--lead" role="search" onSubmit={event => { event.preventDefault(); void search(); }}>
-      <input aria-label="Search for a film to log" autoFocus className="input" type="search" placeholder="Film title" value={query} onChange={event => setQuery(event.target.value)} />
+      <input aria-label={label} autoFocus className="input" type="search" placeholder="Film title" value={query} onChange={event => setQuery(event.target.value)} />
       <button className="btn btn--primary" disabled={busy || !query.trim()}>Search</button>
     </form>
     {error && <p className="notice notice--error" role="alert">{error}</p>}

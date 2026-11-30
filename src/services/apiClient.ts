@@ -15,7 +15,9 @@ apiClient.interceptors.response.use(response => response, error => {
     window.dispatchEvent(new Event('moodie:session-expired'));
   }
   // Recommendations are read with a POST. A failed read is shown where it belongs, not as a failed change.
-  if (['post', 'patch', 'delete', 'put'].includes(error.config?.method) && !error.config?.url?.startsWith('/auth/') && error.config?.url !== '/recommendations') {
+  // Measuring and marking a notification read happen behind the person's back: a failure there is never theirs to fix.
+  if (['post', 'patch', 'delete', 'put'].includes(error.config?.method) && !error.config?.url?.startsWith('/auth/') && !['/recommendations', '/events', '/notifications/read'].includes(error.config?.url)
+    && !/^\/notifications\/\d+\/opened$/.test(error.config?.url ?? '')) {
     window.dispatchEvent(new CustomEvent('moodie:action-error', { detail: apiError(error) }));
   }
   return Promise.reject(error);

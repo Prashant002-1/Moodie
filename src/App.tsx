@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Outlet, Routes, Route } from 'react-router-dom
 import { ErrorBoundary, LoadingSpinner, ProtectedRoute } from './components/common';
 import { UserProvider } from './contexts/UserContext';
 import { DiaryProvider } from './contexts/DiaryContext';
+import { TodayProvider } from './contexts/TodayContext';
 import Layout from './components/layout/Layout';
 import { ConfirmProvider } from './components/common/Confirm';
 import Auth from './pages/Auth';
@@ -16,6 +17,9 @@ const MemberProfile = lazy(() => import('./pages/MemberProfile'));
 const People = lazy(() => import('./pages/People'));
 const Search = lazy(() => import('./pages/Search'));
 const Activity = lazy(() => import('./pages/Activity'));
+const Tonight = lazy(() => import('./pages/Tonight'));
+const Daily = lazy(() => import('./pages/Daily'));
+const Notifications = lazy(() => import('./pages/Notifications'));
 const Recommendations = lazy(() => import('./pages/Recommendations'));
 const MovieDetails = lazy(() => import('./pages/MovieDetails'));
 const Suggestions = lazy(() => import('./pages/Suggestions'));
@@ -31,7 +35,7 @@ const Start = lazy(() => import('./pages/Start'));
 const NotFound = lazy(() => import('./pages/NotFound'));
 
 function App() {
-  return <ErrorBoundary><ConfirmProvider><UserProvider><BrowserRouter>
+  return <ErrorBoundary><ConfirmProvider><UserProvider><TodayProvider><BrowserRouter>
     <Suspense fallback={<LoadingSpinner message="Loading page" />}>
       <Routes><Route path="/" element={<Layout />}>
         <Route index element={<Home />} />
@@ -59,6 +63,9 @@ function App() {
           <Route path="people" element={<People />} />
           <Route path="search" element={<Search />} />
           <Route path="activity" element={<Activity />} />
+          <Route path="tonight" element={<Tonight />} />
+          <Route path="daily" element={<Daily />} />
+          <Route path="notifications" element={<Notifications />} />
           <Route path="member/:username" element={<MemberProfile />} />
           <Route path="movie/:id" element={<MovieDetails />} />
         </Route>
@@ -67,6 +74,6 @@ function App() {
         <Route path="*" element={<NotFound />} />
       </Route></Routes>
     </Suspense>
-  </BrowserRouter></UserProvider></ConfirmProvider></ErrorBoundary>;
+  </BrowserRouter></TodayProvider></UserProvider></ConfirmProvider></ErrorBoundary>;
 }
 export default App;

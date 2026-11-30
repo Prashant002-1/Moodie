@@ -1,22 +1,38 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Bell, BookOpen, House, Plus, Search, Send, UsersRound } from 'lucide-react';
+import { Bell, BookOpen, House, Inbox, Moon, Plus, Search, Send, UsersRound } from 'lucide-react';
 import { Link, NavLink, Outlet, useLocation, useNavigationType } from 'react-router-dom';
+import { useToday } from '../../contexts/TodayContext';
 import { useUser } from '../../contexts/UserContext';
+import { usage } from '../../services/usage';
 import { personHue } from '../../utils/person';
 import BrandMark from '../brand/BrandMark';
 
 // One navigation on every platform: the same destinations in the same order,
 // as a top bar on wide screens and Moodie's own bottom bar on a phone.
+// Home is what people are saying, Tonight is what to watch, Diary is what you watched.
+// Recommendations sits in the top bar: a link on wide screens, the tray on a phone.
 const destinations = [
-  { path: '/feed', label: 'Home', short: 'Home', icon: House },
-  { path: '/suggestions', label: 'Recommendations', short: 'Recs', icon: Send },
-  { path: '/people', label: 'People', short: 'People', icon: UsersRound },
-  { path: '/diary', label: 'Diary', short: 'Diary', icon: BookOpen },
+  { path: '/feed', label: 'Home', icon: House },
+  { path: '/tonight', label: 'Tonight', icon: Moon },
+  { path: '/people', label: 'People', icon: UsersRound },
+  { path: '/diary', label: 'Diary', icon: BookOpen },
+];
+// What a page is called when its opening is counted, for someone who agreed to that. Never the address itself.
+const screens: [RegExp, Parameters<typeof usage.log<'screen_viewed'>>[1]['screen']][] = [
+  [/^\/feed/, 'home'], [/^\/tonight/, 'tonight'], [/^\/diary/, 'diary'], [/^\/people/, 'people'], [/^\/activity/, 'activity'], [/^\/notifications/, 'notifications'],
+  [/^\/movie\//, 'film'], [/^\/member\//, 'member'], [/^\/search/, 'search'], [/^\/recommendations/, 'recommendations'], [/^\/suggestions\/new/, 'send'],
+  [/^\/suggestions/, 'suggestions'], [/^\/daily/, 'daily'], [/^\/start/, 'start'], [/^\/log/, 'respond'], [/^\/account/, 'account'],
 ];
 
 const Layout: React.FC = () => {
   const location = useLocation();
   const { user, loading: authLoading } = useUser();
+  const { unread } = useToday();
+  const signedIn = Boolean(user);
+  useEffect(() => {
+    const screen = signedIn && screens.find(([pattern]) => pattern.test(location.pathname))?.[1];
+    if (screen) usage.log('screen_viewed', { screen });
+  }, [location.pathname, signedIn]);
   const [actionError, setActionError] = useState('');
   useEffect(() => {
     // A failed change is said once. Most screens say it themselves, beside the
@@ -106,11 +122,14 @@ const Layout: React.FC = () => {
           <Link aria-label="Moodie home" className="wordmark" to={user ? '/feed' : '/'}><BrandMark />Moodie</Link>
           {user ? <>
             <nav aria-label="Main navigation" className="nav">
-              {destinations.map(item => <NavLink className="nav__link" key={item.path} to={item.path}>{item.label}</NavLink>)}
+              {destinations.slice(0, 2).map(item => <NavLink className="nav__link" key={item.path} to={item.path}>{item.label}</NavLink>)}
+              <NavLink className="nav__link" to="/suggestions">Recommendations</NavLink>
+              {destinations.slice(2).map(item => <NavLink className="nav__link" key={item.path} to={item.path}>{item.label}</NavLink>)}
             </nav>
             <div className="topbar__actions">
               <NavLink aria-label="Search" className="btn btn--icon" to="/search"><Search aria-hidden="true" size={19} strokeWidth={2} /></NavLink>
-              <NavLink aria-label="Activity" className="btn btn--icon" to="/activity"><Bell aria-hidden="true" size={19} strokeWidth={2} /></NavLink>
+              <NavLink aria-label="Recommendations" className="btn btn--icon topbar__narrow" to="/suggestions"><Inbox aria-hidden="true" size={19} strokeWidth={2} /></NavLink>
+              <NavLink aria-label={unread > 0 ? `Notifications, ${unread} unread` : 'Notifications'} className="btn btn--icon bell" to="/notifications"><Bell aria-hidden="true" size={19} strokeWidth={2} />{unread > 0 && <span aria-hidden="true" className="bell__mark">{unread > 9 ? '9+' : unread}</span>}</NavLink>
               <Link className="btn btn--secondary btn--small btn--caps topbar__wide" to="/suggestions/new">Recommend</Link>
               <Link aria-label="Log a film" className="btn btn--primary btn--small btn--caps topbar__wide" to="/log"><Plus aria-hidden="true" size={15} strokeWidth={3} />Log</Link>
               <NavLink aria-label="Account" className="avatar" data-hue={personHue(user.username)} to="/account">{user.username.charAt(0)}</NavLink>
@@ -128,7 +147,7 @@ const Layout: React.FC = () => {
       </main>
 
       {user && !onboarding && <nav aria-label="Phone navigation" className="tabbar">
-        {destinations.slice(0, 2).map(item => <NavLink className="tabbar__link" key={item.path} to={item.path}><item.icon aria-hidden="true" size={21} strokeWidth={1.75} />{item.short}</NavLink>)}
+        {destinations.slice(0, 2).map(item => <NavLink className="tabbar__link" key={item.path} to={item.path}><item.icon aria-hidden="true" size={21} strokeWidth={1.75} />{item.label}</NavLink>)}
         {/* The phone's one add button offers both things a person adds: a response, or a recommendation for someone. */}
         <div className="menu menu--up">
           <button aria-expanded={adding} aria-haspopup="menu" aria-label="Add" className="tabbar__add" onClick={() => setAdding(open => !open)} type="button"><Plus aria-hidden="true" size={22} strokeWidth={2.5} /></button>
@@ -137,7 +156,7 @@ const Layout: React.FC = () => {
             <Link role="menuitem" to="/suggestions/new"><Send aria-hidden="true" size={16} />Recommend a film</Link>
           </div>}
         </div>
-        {destinations.slice(2).map(item => <NavLink className="tabbar__link" key={item.path} to={item.path}><item.icon aria-hidden="true" size={21} strokeWidth={1.75} />{item.short}</NavLink>)}
+        {destinations.slice(2).map(item => <NavLink className="tabbar__link" key={item.path} to={item.path}><item.icon aria-hidden="true" size={21} strokeWidth={1.75} />{item.label}</NavLink>)}
       </nav>}
 
       {!user && (
