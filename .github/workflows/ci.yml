@@ -109,4 +109,6 @@ jobs:
       - if: failure()
         run: |
           grep -E "error:|XCTAssert|failed" test.log | sort -u | head -60 || true
+          # What was on the screen when an expectation failed, as the test printed it.
+          grep -n -A70 "error: -\[" test.log | cut -c1-260 | head -400 || true
           tail -30 fixture.log || true

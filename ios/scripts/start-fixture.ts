@@ -56,6 +56,10 @@ await pool.query('INSERT INTO saved_films(user_id,movie_id) VALUES(1,976893)');
 // Reminders the viewer set for themselves: one already due, one still ahead.
 await pool.query("UPDATE film_suggestions SET remind_at = CURRENT_TIMESTAMP - INTERVAL '2 hours' WHERE id = 1");
 await pool.query("UPDATE film_suggestions SET remind_at = CURRENT_TIMESTAMP + INTERVAL '3 days' WHERE id = 2");
+// What the viewer has been told about the films sent to them, so the list behind the bell is not empty.
+await pool.query(`INSERT INTO notifications(user_id, kind, category, actor_id, suggestion_id, movie_id, dedupe_key, push_state, push_reason)
+  SELECT s.recipient_id, 'recommendation', 'direct', s.sender_id, s.id, s.movie_id, 'recommendation:' || s.id, 'skipped', 'sample data'
+  FROM film_suggestions s WHERE s.origin = 'sent'`);
 // Films the viewer recommended: ananya replied; hiro has not answered yet.
 await pool.query(`INSERT INTO film_suggestions(sender_id,recipient_id,movie_id,origin,reason,linked_entry_id,shared_at,created_at) VALUES
   (1,2,244786,'sent','You play. I want to know if the last scene feels like a win to you.',2,CURRENT_TIMESTAMP - INTERVAL '1 day',CURRENT_TIMESTAMP - INTERVAL '6 days'),

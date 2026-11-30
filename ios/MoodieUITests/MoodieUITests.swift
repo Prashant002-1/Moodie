@@ -15,7 +15,8 @@ final class MoodieUITests: XCTestCase {
         XCTAssertTrue(app.tabBars.buttons["Home"].waitForExistence(timeout: 15))
         // Home opens on today: the day's question first, then what people sent.
         XCTAssertTrue(app.buttons["answer-question"].waitForExistence(timeout: 15))
-        let fromPerson = app.staticTexts["From ananya"]
+        // A film someone sent, with who sent it. It is inside a link, so it is read as part of a button's label.
+        let fromPerson = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "From ")).firstMatch
         for _ in 0..<8 { if fromPerson.exists { break }; app.swipeUp() }
         XCTAssertTrue(fromPerson.waitForExistence(timeout: 15))
         let home = XCTAttachment(screenshot: app.screenshot()); home.name = "Home"; home.lifetime = .keepAlways; add(home)
