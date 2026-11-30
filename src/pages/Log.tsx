@@ -277,10 +277,11 @@ function ResponseComposer({ ownerId, request }: { ownerId: number; request: Comp
       </div>
       <fieldset className="composer" disabled={saving || photoPreparing}>
         <legend className="sr-only">Your response to {draft.film.title}</legend>
-        {!draft.editingId && <AttributionPicker ownerId={ownerId} movieId={draft.film.id} value={draft.suggestionId} name={draft.suggestionName} onChange={chooseAttribution} />}
         <FeelingChoices value={draft.emotions} onChange={emotions => update({ emotions })} />
         <ResponseDetailInputs enjoyment={draft.enjoyment} highlights={draft.highlights} onEnjoyment={enjoyment => update({ enjoyment })} onHighlights={highlights => update({ highlights })} />
         <div className="field"><label htmlFor="entry-note">Note</label><textarea className="textarea" id="entry-note" maxLength={2000} rows={6} value={draft.note} onChange={event => update({ note: event.target.value })} />{draft.note.length > 1800 && <span className="field__hint">{draft.note.length} / 2000</span>}</div>
+        {/* The form opens on what the film left, not on bookkeeping. Who recommended it is asked after the words, and only when someone did. */}
+        {!draft.editingId && <AttributionPicker ownerId={ownerId} movieId={draft.film.id} value={draft.suggestionId} name={draft.suggestionName} onChange={chooseAttribution} />}
         <div className="composer__row">
           <div className="field"><label htmlFor="watched-on">Watched on</label><input className="input" id="watched-on" required max={localDay()} type="date" value={draft.watchedOn} onChange={event => update({ watchedOn: event.target.value })} /></div>
           <fieldset><legend className="legend">Who can see this?</legend><div className="options options--inline">

@@ -92,14 +92,17 @@ function ResponseReader({ id, viewerId }: { id: number; viewerId: number }) {
         <ResponseDetails enjoyment={entry.enjoyment} highlights={entry.highlights} />
         {entry.expression_image_path && <img className="response__photo" src={entry.expression_image_path} alt={entry.expression_image_alt || 'Photo attached to this viewing'} />}
         {entry.visibility === 'public' && <footer className="response__foot">
-          <button aria-label={`${entry.liked ? 'Unlike' : 'Like'} ${entry.username}'s response`} aria-pressed={entry.liked} disabled={busy} onClick={() => void toggleLike()} type="button"><Heart aria-hidden="true" fill={entry.liked ? 'currentColor' : 'none'} size={16} />{likes > 0 && <span>{likes}<span className="sr-only"> {likes === 1 ? 'like' : 'likes'}</span></span>}</button>
+          <button aria-label={`${entry.liked ? 'Unlike' : 'Like'} ${entry.username}'s response`} aria-pressed={entry.liked} disabled={busy} onClick={() => void toggleLike()} type="button"><Heart aria-hidden="true" fill={entry.liked ? 'currentColor' : 'none'} size={16} />{likes > 0 && <span className="sr-only">{likes} {likes === 1 ? 'like' : 'likes'}</span>}</button>
           <ResponseComments entryId={entry.id} initialCount={entry.comment_count} />
           <span className="push"><KeepRecommendation entryId={entry.id} authorId={entry.user_id} movieId={entry.movie_id} /></span>
         </footer>}
+        {/* Your own response: one way to change it. What is rarely wanted is closed until someone opens it. */}
         {viewerId === entry.user_id && <div className="actions">
           <Link className="btn btn--secondary btn--small" to={`/log?entryId=${entry.id}`}>Edit response</Link>
-          <button className="btn btn--quiet btn--small" disabled={busy} onClick={() => void remove()} type="button">Delete viewing</button>
-          <Link className="link t-callout" to={`/suggestions?entryId=${entry.id}`}>Recommendations for this viewing</Link>
+          <details className="disclosure"><summary>Options</summary><div className="actions">
+            <Link className="btn btn--secondary btn--small" to={`/suggestions?entryId=${entry.id}`}>Who recommended it</Link>
+            <button className="btn btn--secondary btn--small" disabled={busy} onClick={() => void remove()} type="button">Delete viewing</button>
+          </div></details>
         </div>}
         <SafetyActions kind="response" targetId={entry.id} personId={entry.user_id} username={entry.username} />
       </div>
