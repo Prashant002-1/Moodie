@@ -76,6 +76,14 @@ In order of how well the evidence supports each:
 4. **Import from Letterboxd.** It gives a newcomer an archive on day one, which is what memories and discovery both need. Letterboxd exports CSV ([Letterboxd](https://letterboxd.com/about/importing-data/)).
 5. **A yearly recap.** Words and films, no counters.
 
+Tonight opens three more, each small once it exists:
+
+6. **Where to watch it.** The film chosen for tonight, with the services it is on in the person's country. TMDB carries this (from JustWatch, which must be credited). It is the one fact missing between choosing a film and pressing play, and the one thing here that makes Moodie the place a person decides rather than the place they decide to leave. It needs the TMDB key in production and a country setting.
+7. **The same film on the same night.** When two people who follow each other both choose a film for tonight and both chose to say so, tell each of them. No watch party, no chat: the fact is the feature, and the conversation afterwards already has a place.
+8. **"How long have you got?"** One control on Tonight that leaves out films longer than the evening. Runtime is already stored.
+
+Not built this round, and why: (6) cannot be checked without the production TMDB key; (7) wants real pairs of people to see whether it reads as warm or as watched; (8) is ten lines once someone asks for it.
+
 ## What is not known
 
 - Whether the daily question holds up after the novelty. BeReal says it might not. Watch whether people still answer in week four, and be ready to make it weekly.

@@ -10,8 +10,9 @@
 /* ---- The bell and the tray in the top bar. */
 .bell { position: relative; }
 .bell__mark { position: absolute; top: 2px; right: 0; min-width: 15px; height: 15px; padding: 0 3px; display: grid; place-items: center; border-radius: var(--m-radius-pill); background: var(--m-color-accent); color: var(--m-color-on-accent); font-size: 0.5625rem; font-weight: 700; line-height: 1; letter-spacing: 0; box-shadow: 0 0 0 2px var(--m-color-canvas); }
-.topbar__narrow { display: none; }
-@media (max-width: 820px) { .topbar__narrow { display: inline-flex; } .topbar__actions { gap: 0; } }
+/* The tray stands in for the Recommendations link where the top bar has no room for links. */
+.topbar .topbar__narrow { display: none; }
+@media (max-width: 820px) { .topbar .topbar__narrow { display: inline-flex; } .topbar .topbar__actions { gap: 0; } }
 
 /* ---- Tonight ------------------------------------------------------------- */
 .tonight__stage, .tonight__chosen { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--m-space-4); isolation: isolate; }
