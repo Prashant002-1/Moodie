@@ -28,7 +28,7 @@ struct AccountView: View {
                         .focused($editingBio)
                         .accessibilityLabel("Bio").accessibilityIdentifier("account-bio").disabled(busy)
                     HStack {
-                        Text("\(bio.count)/240").font(.text(.caption)).foregroundStyle(MoodieTheme.secondary)
+                        if bio.count > 200 { Text("\(bio.count)/240").font(.text(.caption)).foregroundStyle(MoodieTheme.secondary) }
                         Spacer()
                         Button(saved ? "Saved" : "Save profile") { Task { await save() } }.disabled(busy || bio.count > 240 || bio == (state.user?.bio ?? ""))
                     }
