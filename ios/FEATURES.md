@@ -61,6 +61,7 @@ After the owner's word that statuses, counts and extra buttons get in the way ([
 | Person | No follower, following or film counts; Followers and Following are plain links. "Recommend a film" for someone who follows you back. The "Between you" card is gone. |
 | People | People to meet, each with the reason, at the top of Discover. No tray in the top bar. |
 | Diary | No "viewings in the past 30 days" row. |
+| Films through people | Two things to do with a film in the list: keep it, or "Not for me". "Seen it" is gone from the card; someone who has seen it writes about it from the film's page. |
 | Joining | One sentence under the button says what joining means (the age, the terms, the data). No switches. |
 
 ## November 29: today, discovery through people, ordered feelings

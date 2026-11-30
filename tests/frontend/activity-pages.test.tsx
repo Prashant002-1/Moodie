@@ -74,10 +74,12 @@ it('requests filters from the server and hides previous results before the new q
   render(<MemoryRouter><Activity /></MemoryRouter>);
   await screen.findByRole('link', { name: 'liked your response to A Film' });
   mocks.activity.mockReturnValueOnce(new Promise(() => undefined));
-  const filter = within(screen.getByRole('group', { name: 'Filter activity' }));
-  expect(filter.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true');
-  await userEvent.click(filter.getByRole('button', { name: 'Recommendations' }));
-  expect(filter.getByRole('button', { name: 'Recommendations' })).toHaveAttribute('aria-pressed', 'true');
+  // One quiet filter, not a row of tabs.
+  const filter = screen.getByRole('combobox', { name: 'Show' });
+  expect(filter).toHaveValue('all');
+  expect(screen.queryByRole('group', { name: 'Filter activity' })).not.toBeInTheDocument();
+  await userEvent.selectOptions(filter, 'Recommendations');
+  expect(filter).toHaveValue('recommendations');
   expect(screen.queryByRole('link', { name: 'liked your response to A Film' })).not.toBeInTheDocument();
   await waitFor(() => expect(mocks.activity).toHaveBeenLastCalledWith({ limit: 40, offset: undefined, kind: 'recommendations' }, expect.any(AbortSignal)));
 });

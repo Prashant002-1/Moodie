@@ -68,7 +68,7 @@ struct PathCard: View {
     }
     @ViewBuilder private var actions: some View {
         KeepRecommendationButton(sourceEntryId: lead.response.id, compact: true)
-        Button("Seen it") { state.log(.pathActed(.seen, on: surface, reason: lead.reason.usage, position: position)); state.composer = ComposerRequest(film: item.film) }.font(.text(.subheadline)).frame(minHeight: 44)
+        // Keep it, or say it is not for you. Someone who has seen it writes about it from the film's own page.
         Button("Not for me") { Task { await set(hidden: true) } }.font(.text(.subheadline)).frame(minHeight: 44).disabled(busy)
             .accessibilityLabel("\(item.film.title) is not for me")
     }

@@ -110,6 +110,7 @@ final class NewScreensTests: XCTestCase {
         for _ in 0..<12 { if app.buttons["Sign in"].isHittable { break }; app.swipeDown() }
         app.buttons["Sign in"].tap()
         show(identifier, in: app); identifier.tap(); identifier.typeText("ios_viewer")
+        let password = app.secureTextFields["auth-password"]
         show(password, in: app); password.tap(); password.typeText("native-test-password")
         show(submit, in: app); submit.tap()
         XCTAssertTrue(app.tabBars.buttons["Home"].waitForExistence(timeout: 40), app.debugDescription)

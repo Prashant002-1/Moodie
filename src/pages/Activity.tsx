@@ -11,7 +11,7 @@ import { imageUrl } from '../utils/display';
 import { personHue } from '../utils/person';
 import { usePageTitle } from '../hooks/usePageTitle';
 
-const filters: [ActivityFilter, string][] = [['all', 'All'], ['response', 'Responses'], ['recommendations', 'Recommendations'], ['like', 'Likes'], ['comment', 'Comments'], ['follow', 'Follows']];
+const filters: [ActivityFilter, string][] = [['all', 'Everything'], ['response', 'Responses'], ['recommendations', 'Recommendations'], ['like', 'Likes'], ['comment', 'Comments'], ['follow', 'Follows']];
 // What happened, as the words before and after the film title. Follows have no film.
 const phrases: Record<ActivityEvent['kind'], [string, string] | string> = {
   follow: 'followed you',
@@ -57,8 +57,10 @@ export default function Activity() {
   }, [kind]);
   const page = usePagedResource(`${user?.id}:activity:${kind}`, load, revision);
   return <div className="page page--narrow">
-    <header className="page__head"><h1>Activity</h1></header>
-    <div aria-label="Filter activity" className="tabs" role="group">{filters.map(([value, label]) => <button aria-pressed={kind === value} key={value} onClick={() => setKind(value)} type="button">{label}</button>)}</div>
+    <header className="page__head page__head--bar"><h1>Activity</h1>
+      <label className="sr-only" htmlFor="activity-kind">Show</label>
+      <select className="select select--quiet" id="activity-kind" onChange={event => setKind(event.target.value as ActivityFilter)} value={kind}>{filters.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
+    </header>
     {page.error && <p className="notice notice--error" role="alert" style={{ marginTop: 'var(--m-space-4)' }}>{page.error} <button className="link" onClick={page.refresh}>Retry activity</button></p>}
     <ul aria-label="Your activity" className="list">{page.items.map(event => {
       const note = user ? receivedNote(event, user) : null;

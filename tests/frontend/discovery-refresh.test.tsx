@@ -66,7 +66,9 @@ it('shows a film through a person with what they made of it and what the two hav
   expect(within(through).getByRole('link', { name: 'Shared Film' })).toHaveAttribute('href', '/movie/101');
   expect(within(through).getByText('A joyful surprise')).toBeInTheDocument();
   expect(within(through).getByRole('button', { name: 'Save for later' })).toBeInTheDocument();
-  expect(within(through).getByRole('link', { name: 'Seen it' })).toHaveAttribute('href', '/log?movieId=102');
+  // Two things to do with a film in a list: keep it, or say it is not for you.
+  expect(within(through).queryByRole('link', { name: 'Seen it' })).not.toBeInTheDocument();
+  expect(within(through).getAllByRole('button')).toHaveLength(2);
   // No score, percentage or count of agreement anywhere.
   expect(through.textContent).not.toMatch(/%|\bmatch\b|score/i);
 });
@@ -85,7 +87,7 @@ it('says in words why a film comes through someone: a pick that landed, or nothi
   expect(screen.getByRole('article', { name: 'Followed Film' }).querySelector('.path__why')).toBeNull();
   expect(screen.getByRole('article', { name: 'Friend Film' })).toHaveTextContent('clara follows peer.');
   const crowded = screen.getByRole('article', { name: 'Crowded Film' });
-  expect(crowded).toHaveTextContent('Also second and 2 more.');
+  expect(crowded).toHaveTextContent('Also second and others.');
   expect(crowded).toHaveTextContent('Not for doubter.');
 });
 

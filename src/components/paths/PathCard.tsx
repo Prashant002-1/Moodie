@@ -34,7 +34,7 @@ export function PathCard({ item, headingLevel = 3 }: { item: FilmForYou; heading
     <p className="status" role="status"><span className="film-inline">{film.title}</span> will not be offered again. <button className="link" disabled={busy} onClick={() => void set(false)} type="button">Undo</button></p>
     {error && <p className="error t-caption" role="alert">{error}</p>}
   </article>;
-  const also = [...others.map(path => path.person.username), ...(item.more ? [`${item.more} more`] : [])];
+  const also = [...others.map(path => path.person.username), ...(item.more ? ['others'] : [])];
   return <article aria-label={film.title} className="path">
     <Link className="poster poster--sm" tabIndex={-1} to={filmLink}>{poster && <img alt={`Poster for ${film.title}`} loading="lazy" src={poster} />}</Link>
     <div className="path__main">
@@ -53,7 +53,7 @@ export function PathCard({ item, headingLevel = 3 }: { item: FilmForYou; heading
       </p>}
       <div className="actions path__actions">
         <KeepRecommendation authorId={lead.person.id} className="btn btn--secondary btn--small" entryId={lead.response.id} movieId={film.id} />
-        <Link className="btn btn--quiet btn--small" to={`/log?movieId=${film.id}`}>Seen it</Link>
+        {/* Keep it, or say it is not for you. Someone who has seen it writes about it from the film's own page. */}
         <button aria-label={`${film.title} is not for me`} className="btn btn--quiet btn--small" disabled={busy} onClick={() => void set(true)} type="button">Not for me</button>
       </div>
       {error && <p className="error t-caption" role="alert">{error}</p>}
