@@ -25,7 +25,7 @@ export function Introductions({ limit = 3, heading = 'People to meet', more, onS
   const { user } = useUser();
   const { revision, refresh } = useDiary();
   const load = useCallback((signal: AbortSignal) => pathService.introductions(limit, signal), [limit]);
-  const found = useResource(`${user?.id}:introductions:${limit}`, load, revision);
+  const found = useResource(`${user?.id}:introductions:${limit}`, load, revision, { remember: false });
   // A person stays where they are after Follow, so the change can be seen and undone.
   const [followed, setFollowed] = useState<Record<number, boolean>>({});
   const [busy, setBusy] = useState<number | null>(null);

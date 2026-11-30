@@ -24,7 +24,7 @@ export function StarterFilms({ limit = 12, onAnswered }: { limit?: number; onAns
   const { user } = useUser();
   const { createEntry, updateEntry } = useDiary();
   const load = useCallback((signal: AbortSignal) => pathService.starter(limit, signal), [limit]);
-  const found = useResource(`${user?.id}:starter:${limit}`, load);
+  const found = useResource(`${user?.id}:starter:${limit}`, load, 0, { remember: false });
   // The films stay as first shown: an answered poster keeps its place and shows the answer.
   const [films, setFilms] = useState<StarterFilm[] | null>(null);
   useEffect(() => { if (found.data) setFilms(previous => previous ?? found.data); }, [found.data]);

@@ -29,3 +29,27 @@ it('keeps existing content on a transient refresh failure but clears revoked con
   expect(hook.result.current.items).toEqual([]);
   expect(hook.result.current.next).toBe(null);
 });
+
+it('shows what a list last held at once when it is opened again, reads it again, and forgets it on request', async () => {
+  const { forgetResources } = await import('../../src/hooks/usePagedResource');
+  const load = vi.fn().mockResolvedValueOnce({ items: [{ id: 1, title: 'First read' }], next: null });
+  const first = renderHook(() => usePagedResource<Row, number>('kept-1', load));
+  await waitFor(() => expect(first.result.current.loaded).toBe(true));
+  first.unmount();
+
+  const again = pending<ResourcePage<Row, number>>();
+  load.mockReturnValueOnce(again.promise);
+  const second = renderHook(() => usePagedResource<Row, number>('kept-1', load));
+  expect(second.result.current.items).toEqual([{ id: 1, title: 'First read' }]);
+  expect(second.result.current.loaded).toBe(true);
+  expect(second.result.current.loading).toBe(true);
+  await act(async () => { again.resolve({ items: [{ id: 2, title: 'Second read' }], next: null }); });
+  expect(second.result.current.items).toEqual([{ id: 2, title: 'Second read' }]);
+  second.unmount();
+
+  forgetResources();
+  const never = vi.fn().mockReturnValue(pending().promise);
+  const third = renderHook(() => usePagedResource<Row, number>('kept-1', never));
+  expect(third.result.current.items).toEqual([]);
+  expect(third.result.current.loaded).toBe(false);
+});

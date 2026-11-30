@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useState } fr
 import axios from 'axios';
 import { authService, type AiMode, type AuthResponse, type AuthUser } from '../services/authService';
 import { responseDraftStore } from '../services/responseDraftStore';
+import { forgetResources } from '../hooks/usePagedResource';
 
 export interface User extends AuthUser { displayName: string }
 interface UserContextType {
@@ -45,6 +46,9 @@ export const UserProvider: React.FC<{ children: React.ReactNode }> = ({ children
         ? error.response.data.error : 'Your session could not be checked. Try again.');
     } finally { setLoading(false); }
   }, []);
+  // What one account was shown is never kept for the next.
+  const userId = user?.id;
+  useEffect(() => forgetResources, [userId]);
   useEffect(() => {
     authService.clear();
     void refreshSession();

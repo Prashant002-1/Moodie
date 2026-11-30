@@ -1,4 +1,5 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
+import { forgetResources } from '../../src/hooks/usePagedResource';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, expect, it, vi } from 'vitest';
@@ -99,6 +100,8 @@ it('does not reshuffle the films on home when the diary changes, and fills them 
   expect(screen.getByRole('article', { name: 'Next Film' })).toBeInTheDocument();
   expect(screen.queryByRole('article', { name: 'Another Film' })).not.toBeInTheDocument();
   view.unmount();
+  // A new visit: nothing is remembered from the last one.
+  forgetResources();
   state.films.mockResolvedValueOnce(page([], { connected: false, diary: 0 })).mockResolvedValue(page([film(106, 'First Film')], { diary: 2 }));
   const fresh = render(<MemoryRouter><Feed /></MemoryRouter>);
   await screen.findByRole('region', { name: 'Recent responses' });

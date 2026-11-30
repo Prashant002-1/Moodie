@@ -58,7 +58,7 @@ const Feed = () => {
   // A recommendation whose reminder is due is shown once, under Reminders.
   const fresh = notes.items.filter(item => !item.remind_at || new Date(item.remind_at).getTime() > Date.now());
   const loadPaths = useCallback((signal: AbortSignal) => forYou ? pathService.films({ limit: 3 }, signal) : Promise.resolve(null), [forYou]);
-  const recommendations = useResource(`${key}:paths:${forYou}`, loadPaths, version);
+  const recommendations = useResource(`${key}:paths:${forYou}`, loadPaths, version, { remember: false });
   // The three first shown stay until the page is left: setting one aside or saving it does not shuffle the others.
   const [films, setFilms] = useState<NonNullable<typeof recommendations.data>['films']>([]);
   useEffect(() => { if (recommendations.data) setFilms(previous => previous.length ? previous : recommendations.data!.films); }, [recommendations.data]);

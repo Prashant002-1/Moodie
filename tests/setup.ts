@@ -8,9 +8,10 @@
 import '@testing-library/jest-dom';
 import { beforeEach, vi } from 'vitest';
 import { IDBFactory } from 'fake-indexeddb';
+import { forgetResources } from '../src/hooks/usePagedResource';
 
 // Exercise the browser adapter itself, with isolated databases for each test.
-beforeEach(() => { vi.stubGlobal('indexedDB', new IDBFactory()); });
+beforeEach(() => { vi.stubGlobal('indexedDB', new IDBFactory()); forgetResources(); });
 
 /**
  * Mock URL object methods for blob handling
