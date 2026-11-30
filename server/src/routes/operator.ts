@@ -103,7 +103,7 @@ router.post('/restore', wrap(async (req, res) => {
 /** Find one account by username, email or number, to help the person or to act on them. */
 const find = async (who: string) => (await pool.query(`SELECT id, username, email, bio, created_at, last_active_at, timezone, ai_mode, email_notifications, push_notifications,
     usage_analytics, terms_version, terms_accepted_at, age_confirmed_at FROM users
-  WHERE LOWER(username) = LOWER($1) OR LOWER(email) = LOWER($1) OR ($1 ~ '^[0-9]{1,9}$' AND id = $1::int)`, [who.trim()])).rows[0];
+  WHERE LOWER(username) = LOWER($1) OR LOWER(email) = LOWER($1) OR id = CASE WHEN $1 ~ '^[0-9]{1,9}$' THEN $1::int END`, [who.trim()])).rows[0];
 router.get('/people/:who', wrap(async (req, res) => {
   const person = await find(String(req.params.who));
   if (!person) return res.status(404).json({ error: 'Nobody has that username, email or number.' });

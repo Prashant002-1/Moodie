@@ -257,6 +257,10 @@ describe('the operator console', () => {
     expect(found.counts).toMatchObject({ responses: 0, sessions: 1 });
     expect((await ops('get', `/people/${person.id}`)).body.person.username).toBe('locked_out');
     expect((await ops('get', '/people/nobody')).status).toBe(404);
+    // Working through a queue is not held back by the limit on changes from one address.
+    await pool.query(`INSERT INTO auth_attempts(key, attempts, expires_at) VALUES ($1, 500, CURRENT_TIMESTAMP + INTERVAL '5 minutes')`, [hashToken('anonymous:::ffff:127.0.0.1')]);
+    await pool.query(`INSERT INTO auth_attempts(key, attempts, expires_at) VALUES ($1, 500, CURRENT_TIMESTAMP + INTERVAL '5 minutes') ON CONFLICT DO NOTHING`, [hashToken('anonymous:127.0.0.1')]);
+    expect((await ops('post', '/feedback/999/close').send({})).status).toBe(404);
 
     await ops('post', '/people/locked_out/restrict').send({ reason: 'Spam accounts.' });
     expect((await ops('get', '/people/locked_out')).body.restricted.reason).toBe('Spam accounts.');

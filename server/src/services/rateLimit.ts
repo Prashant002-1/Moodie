@@ -54,7 +54,8 @@ export async function accountTriedTooOften(identifier: string) {
 
 /** Every change made through the API is counted against the session making it, or the address when there is none. */
 export const limitWrites = async (req: Request, res: Response, next: NextFunction) => {
-  if (['GET', 'HEAD', 'OPTIONS'].includes(req.method) || req.path.startsWith('/auth/')) return next();
+  // Sign-in routes and the operator console each have their own limit.
+  if (['GET', 'HEAD', 'OPTIONS'].includes(req.method) || req.path.startsWith('/auth/') || req.path.startsWith('/operator/')) return next();
   try {
     const token = readSessionToken(req);
     const [key, limit] = token ? [`writes:${token}`, limits.writes] : [`anonymous:${addressOf(req)}`, limits.anonymous];
