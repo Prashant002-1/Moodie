@@ -227,6 +227,10 @@ struct CreditsView: View {
                 Text("This product uses the TMDB API but is not endorsed or certified by TMDB.")
                 Link("The Movie Database", destination: URL(string: "https://www.themoviedb.org")!)
             }
+            Section("Typefaces") {
+                Text("Cormorant, by Christian Thalmann and the Cormorant project authors, and Jost, by Owen Earl and the Jost project authors. Both are used under the SIL Open Font License 1.1.")
+                Link("SIL Open Font License", destination: URL(string: "https://openfontlicense.org")!)
+            }
             Section("Made for how films feel") { Text("Moodie connects films through people’s first-person responses and the feelings they choose to share.") }
         }.navigationTitle("Credits")
     }

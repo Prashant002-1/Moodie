@@ -37,7 +37,7 @@ People watch a film or two a week. A film diary on its own gives no reason to op
 
 ## What was built from this
 
-All of it is on the server and in the iPhone app's core; the web does not use it yet.
+All of it is on the server and in both apps: the web and the iPhone show the same things in the same places.
 
 1. **The daily question.** One question a day, the same for everyone, answered with one film: "An ending you still think about", "A film you saw too young". Sixty questions to start, in `server/src/services/dailyQuestions.ts`.
    - Before you answer you can see who has answered, not what they chose. Answering shows everyone's films, grouped so that people who chose the same film stand together.
@@ -49,6 +49,12 @@ All of it is on the server and in the iPhone app's core; the web does not use it
 3. **New since you last looked.** The server now stores when a person last opened their activity, so a badge can be honest. Things addressed to you are counted apart from new responses by people you follow.
 4. **Memories.** "A year ago today" from your own diary. Private viewings count, because only you see it.
 5. **Notifications.** A list in the app and, for what is worth it, the phone: what people send you, reactions, what your circle did, a film through a person with the reason, and after days away what is actually waiting. How much is sent follows where the person is and whether they open what they get. See [NOTIFICATIONS.md](NOTIFICATIONS.md).
+6. **Tonight.** Everything else in Moodie fills a list: films friends sent, films found through people, films saved. An evening needs one film, not a list, and choosing is where every catalogue app loses people. Tonight deals at most five films from those lists, one at a time, each with the person it came through and their words, and keeps the one that is chosen.
+   - The hand turns over each day and is the same within a day. It is dealt in turn from each source, so it is never five of one kind while another kind waits. A reminder that has come due leads. Films already in the diary are left out.
+   - Passing a film loses nothing: it is still on the list it came from.
+   - One choice a day. The film chosen is shown at the top of Home. The next day Home asks how it landed, with one tap to write about it and one to say it was not watched. Nothing is asked after a week.
+   - The person who recommended it is told only if the chooser says so ("Tell hiro it's tonight"). Otherwise nobody knows, the same as a save or a private viewing. Taking the choice back takes the word back.
+   - It has its own place in the navigation on both apps, because it is the answer to the question people open a film app with.
 
 The reminder for the daily question is a local notification the phone schedules for itself at a time the person picks. The server is not involved and it is off until they turn it on.
 

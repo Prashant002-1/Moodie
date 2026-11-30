@@ -13,7 +13,9 @@ Written 2026-11-30. One person is building what a company would staff with a doz
 | Diary, responses, feelings, verdicts | Has | T | |
 | Recommendations with a reason, replies, conversations | Has | T | |
 | Discovery through people | Has | T | [DISCOVERY.md](DISCOVERY.md) |
-| Daily question, today, memories | Has | T | [ENGAGEMENT.md](ENGAGEMENT.md) |
+| Daily question, today, memories | Has, on both apps | T | [ENGAGEMENT.md](ENGAGEMENT.md). The web had none of this until this round. |
+| Tonight: a few films to choose one from | This round | T | On the server, the web and the iPhone. [ENGAGEMENT.md](ENGAGEMENT.md) |
+| The two apps looking and working alike | This round | T | Same navigation, same typefaces, both dark by default. The iPhone screens are photographed on a simulator in CI and kept as pictures. |
 | Notifications | Has, not run against Apple | T | [NOTIFICATIONS.md](NOTIFICATIONS.md) |
 | Search (films, people) | Has | T | |
 | Television | Missing | P | Films only. Listed third in [IDENTITY.md](IDENTITY.md). |
@@ -129,6 +131,7 @@ Written 2026-11-30. One person is building what a company would staff with a doz
 | --- | --- | --- | --- |
 | Passwords, sessions, transport, rate limits | Has | T | [DATABASE.md](DATABASE.md) |
 | Other people's responses readable only by people signed in | This round | T | Before, the API gave public responses, names and photos to anyone on the internet, though the apps always sign in and the terms say "anyone on Moodie". |
+| What the web app's pages may load | This round | T | A content policy on every page: its own scripts, artwork from TMDB, nothing inline or third-party to run. Checked in a browser against a production build. |
 | Known flaws in packages | This round | T | Six of seven fixed; CI fails on a critical one. The seventh needs a major upgrade of `zod`. |
 | A record of what the operator did | This round | T | |
 | Changing a secret (operator token, push key, database password) | Partly | P | Each is one setting and a restart. Nothing rotates them on a schedule. |

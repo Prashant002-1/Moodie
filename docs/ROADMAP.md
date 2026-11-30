@@ -42,10 +42,14 @@ In rough priority order.
 
 ## 3. Design system
 
-The web runs on one stylesheet (`src/styles/app.css`) built from `design/tokens.json`, in light and dark, with one navigation. See [DESIGN.md](../DESIGN.md).
+The web runs on one stylesheet (`src/styles/app.css`) built from `design/tokens.json`, in light and dark, with one navigation: Home, Tonight, People, Diary, and recommendations in the top bar. See [DESIGN.md](../DESIGN.md).
 
 - [ ] Your review of the web design: palette, type, navigation, composer. Everything else waits on this.
-- [ ] Move the iPhone app to the same system: its own bottom bar instead of the system tab bar, the new feelings picker, no feeling colours, the same copy rules.
+- [x] The iPhone app in the same look as the web: the same two typefaces, dark by default, the same destinations in the same order (2026-11-30). It keeps the system's tab bar, which is what a phone expects.
+- [x] The web has everything the iPhone had and it lacked: today's question, memories, the notification list and its choices, the measuring question (2026-11-30).
+- [x] Tonight on both: a few films to choose one from ([ENGAGEMENT.md](ENGAGEMENT.md)).
+- [x] Moving between pages on the web is one change, with the poster carried to the film's page; a film's page has its still.
+- [ ] On the iPhone: swiping a film away in Tonight, and the poster growing into the film's page. Both want a device in hand to get right.
 - [ ] A pictorial brand mark and app icon. The interface uses a wordmark only.
 - [ ] A separate product page for people who have never heard of Moodie. The signed-out front page is deliberately one sentence.
 - [ ] Motion: one considered set of transitions shared by the clients.

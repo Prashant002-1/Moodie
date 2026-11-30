@@ -30,6 +30,20 @@ Implemented the missing save continuation, diary reading/history/search, recomme
 
 The expanded native test covers a saved draft, confirmed save, reading the saved response, opening viewing history, entering Diary, and restoring the session after relaunch. API tests cover complete-history search before pagination, literal query characters, owner-only rewatch history, the 30-day summary, actual follow state in connection lists, and private/blocked activity boundaries. This does not establish native acceptance for every row in the table.
 
+## November 30: Tonight, the web's look, the same tabs
+
+Built and run on a simulator in CI (`iphone-app`, `iphone-ui`); the pictures of every screen are the run's `iphone-screens` artifact. Until this round the app had only been seen in those pictures in light, in the system's typefaces.
+
+| Area | Interface and behavior |
+| --- | --- |
+| Tabs | Home, Tonight, People, Diary, Search: the web's four destinations in the same order, with Search as the phone's own fifth. Changing tab answers with a light tap. |
+| Tonight | At most five films, one at a time, each with who it came through and their words: the front poster with the next two behind it, tap one behind to bring it forward. "This one tonight" keeps it; "Not tonight" shows the next; nothing passed is lost. The chosen film is shown with its still, "Tell hiro it's tonight" (nobody is told otherwise), "I watched it" and "Choose another". Uses `/api/tonight`. |
+| Home | Opens with the way into Tonight: the film chosen, or the film chosen on an earlier evening with "Write about it" and "I didn't watch it", or the invitation. |
+| Typefaces | Cormorant for film titles, page titles and people's words; Jost for everything the interface says, through `Font.display(_:)` and `Font.text(_:)` in `Design/Typography.swift`. Both are bundled under the SIL Open Font License (`Resources/Fonts`, licences beside them, named in Credits) and scale with the person's text size. |
+| Appearance | Dark from the first launch, as on the web. Account, Appearance offers Dark, Light and Match this iPhone. The launch screen is dark either way. |
+
+Not done here: swiping the front card away (a drag inside a scrolling page needs a device to get right), and the poster growing into the film's page.
+
 ## November 29: today, discovery through people, ordered feelings
 
 Written without a Mac. The core is compiled and tested (`npm run test:native`); the screens pass a syntax check only and have not been built. See [AppStore/TESTFLIGHT.md](AppStore/TESTFLIGHT.md).

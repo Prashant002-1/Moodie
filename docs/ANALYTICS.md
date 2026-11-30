@@ -10,9 +10,11 @@ Written 2026-11-29. What is measured, what a person can say about it, how long i
 | --- | --- | --- | --- |
 | **Totals** (`metrics_daily`) | Counts for a day: accounts, people active, retention, things made, what became of notifications. No row is about a person. | Everyone's rows are counted, except as below | Indefinitely |
 | **Days used** (`active_days`) | One row for each day a person used Moodie, and on which app. Not what they did or how often. | Everyone who has not said no, and whose browser does not send the Global Privacy Control signal | 13 months |
-| **Events** (`usage_events`) | What the app observed, from a closed list of eleven: a screen was viewed, a film through people was shown or saved, the daily question was opened. | Only people who said yes | 13 months |
+| **Events** (`usage_events`) | What the app observed, from a closed list of twelve: a screen was viewed, a film through people was shown or saved, the daily question was opened, a film was chosen or passed in Tonight (which kind of source it came from, never which film). | Only people who said yes | 13 months |
 
 An event can hold only fixed names and values from the list in `server/src/analytics/events.ts`. It cannot hold words a person wrote, a film, another person, a location or anything that identifies a device. A test fails if a field that could carry free text is added. The list is published in `docs/api/account.openapi.json`, and a test keeps the two the same.
+
+The web app sends the same events as the iPhone app, under the same choice, and asks the same question on Home once a few films are in the diary.
 
 Nothing is stored on the device for measuring. A "session" is a random string the app makes up each time it starts and keeps only in memory.
 

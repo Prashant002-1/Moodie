@@ -41,7 +41,7 @@ Colors, spacing and radii come from `design/tokens.json`. Run `npm run tokens` a
 - Account-scoped, atomic, file-protected local drafts, kept out of backup. Private is the default. Failed writes retain the form. Saving confirms the response and offers a real next-film path. Diary supports reading, month groups, complete-history search, recent feelings, per-film rewatch history, editing and deletion. Saved films have a separate view.
 - People discovery, following, profiles, follower/following lists, likes, comments, activity including circle responses, reports, and standalone reciprocal blocks enforced by the backend.
 - Personal recommendations with a recipient and reason, keeping a film through someone's response, received/sent/archived history, private viewing attribution, an explicit reply after viewing, and participant conversations. Enjoyment and memorable details supplement feelings; precise intensity sliders remain available.
-- System tab bars and navigation stacks, Dynamic Type, light/dark appearances, accessible feeling labels, native keyboard handling, retry/error/empty states, and a privacy cover in the app switcher.
+- System tab bars and navigation stacks, Moodie's own two typefaces (bundled, scaling with Dynamic Type), dark by default with Light and system as choices, accessible feeling labels, native keyboard handling, retry/error/empty states, and a privacy cover in the app switcher.
 
 ## Architecture
 

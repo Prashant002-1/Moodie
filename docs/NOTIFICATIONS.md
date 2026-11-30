@@ -32,11 +32,13 @@ Every notification is a row in a list the person can read in the app, whether or
 
 | Category | What | Phone, by default | How it arrives |
 | --- | --- | --- | --- |
-| `direct` | Someone sent you a film. Someone told you how your pick landed. A message in that conversation. A reminder you set. | On, never capped | With sound |
+| `direct` | Someone sent you a film. Someone told you how your pick landed. A message in that conversation. A reminder you set. Someone you sent a film to chose it for this evening and chose to tell you. | On, never capped | With sound |
 | `reactions` | A follow ("You both wrote about Past Lives"). Likes, collected into one. A comment. | On, three a day | Quietly; a follow or a comment with sound |
 | `circle` | Someone you follow wrote about a film that is waiting for you or that you saved. Friends answered today's question and you have not. | On | Quietly |
 | `for_you` | A film through a person, with the reason ("You both felt melancholy after Past Lives"). A viewing from a year ago. | On | Quietly |
 | `return` | After days away: what is actually waiting. | On | Quietly |
+
+The web shows the same list behind its bell, with the count of what is unread, and the same switches and quiet hours under Account, Notifications. A choice made in one app is the choice in the other.
 
 Each category has its own switch. Switching one off keeps it in the list and off the phone.
 

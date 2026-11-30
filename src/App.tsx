@@ -34,6 +34,14 @@ const Welcome = lazy(() => import('./pages/Welcome'));
 const Start = lazy(() => import('./pages/Start'));
 const NotFound = lazy(() => import('./pages/NotFound'));
 
+// The pages most often opened next are fetched while the browser is idle, so the first move to one does not wait for it.
+const ahead = [() => import('./pages/Feed'), () => import('./pages/Tonight'), () => import('./pages/MovieDetails'), () => import('./pages/Suggestions'),
+  () => import('./pages/People'), () => import('./pages/Diary'), () => import('./pages/Notifications'), () => import('./pages/MemberProfile'), () => import('./pages/Log')];
+if (typeof window !== 'undefined' && import.meta.env.PROD) {
+  const idle = window.requestIdleCallback ?? ((run: () => void) => window.setTimeout(run, 1500));
+  idle(() => { for (const load of ahead) void load().catch(() => undefined); });
+}
+
 function App() {
   return <ErrorBoundary><ConfirmProvider><UserProvider><TodayProvider><BrowserRouter>
     <Suspense fallback={<LoadingSpinner message="Loading page" />}>

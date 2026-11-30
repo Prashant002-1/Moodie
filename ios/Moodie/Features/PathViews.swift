@@ -104,6 +104,7 @@ struct PathsView: View {
                     StarterFilmsSection()
                 }
                 if next != nil { Button("More films") { Task { await load(reset: false) } }.frame(maxWidth: .infinity).frame(minHeight: 44).disabled(loading) }
+                if loaded { SetAsideSection() }
             }.padding(.horizontal, 20).padding(.vertical, 16).frame(maxWidth: 680).frame(maxWidth: .infinity)
         }.moodieScreen().navigationTitle("Through people").navigationBarTitleDisplayMode(.inline)
             .refreshable { await load(reset: true) }.task { if !loaded { await load(reset: true) } }
@@ -119,6 +120,50 @@ struct PathsView: View {
             films = (reset ? [] : films) + page.films.filter { !known.contains($0.id) }
             next = page.nextOffset; connected = page.connected; loaded = true
         } catch { if !(error is CancellationError) { self.error = "Films couldn’t be loaded." } }
+    }
+}
+
+/// Films the person said were not for them. Shown only when asked for, and any one can be offered again.
+struct SetAsideSection: View {
+    @Environment(AppState.self) private var state
+    @State private var open = false
+    @State private var films: [Film]?
+    @State private var busy = false
+    @State private var error: String?
+    var body: some View {
+        DisclosureGroup(isExpanded: $open) {
+            VStack(alignment: .leading, spacing: 4) {
+                if let error { InlineError(message: error) { Task { await load() } } }
+                if busy && films == nil { ProgressView().frame(maxWidth: .infinity).padding(12) }
+                if let films, films.isEmpty { Text("None.").font(.text(.subheadline)).foregroundStyle(MoodieTheme.secondary).frame(minHeight: 44) }
+                ForEach(films ?? []) { film in
+                    HStack {
+                        NavigationLink(value: film) { Text(film.title).font(.display(.headline)).multilineTextAlignment(.leading) }.buttonStyle(.plain)
+                        if !film.year.isEmpty { Text(film.year).font(.text(.caption)).foregroundStyle(MoodieTheme.secondary) }
+                        Spacer()
+                        Button("Offer again") { Task { await restore(film) } }.font(.text(.subheadline, weight: .medium)).frame(minHeight: 44).disabled(busy)
+                            .accessibilityLabel("Offer \(film.title) again")
+                    }
+                }
+            }.padding(.top, 6)
+        } label: { Text("Films you set aside").font(.text(.subheadline, weight: .medium)).frame(minHeight: 44) }
+            .tint(MoodieTheme.secondary).accessibilityIdentifier("set-aside")
+            .onChange(of: open) { _, now in if now && films == nil { Task { await load() } } }
+    }
+    private func load() async {
+        guard !busy else { return }
+        busy = true; error = nil; defer { busy = false }
+        do { let found: StarterFilms = try await state.api.get("discovery/for-you/hidden"); films = found.films }
+        catch { if !(error is CancellationError) { self.error = "These films couldn’t be loaded." } }
+    }
+    private func restore(_ film: Film) async {
+        guard !busy else { return }
+        busy = true; defer { busy = false }
+        do {
+            try await state.api.mutate("discovery/for-you/\(film.id)/hidden", method: "DELETE", body: EmptyBody())
+            films = films?.filter { $0.id != film.id }
+            state.log(.pathActed(.offeredAgain, on: .list, reason: .none))
+        } catch { state.handle(error) }
     }
 }
 

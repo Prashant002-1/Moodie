@@ -9,6 +9,8 @@ struct MoodieApp: App {
     @AppStorage(Appearance.key) private var appearance = Appearance.dark.rawValue
     init() {
         Typeface.applyToBars()
+        // Posters and stills are the same files every time: keep them, so a list that was seen once draws at once.
+        URLCache.shared = URLCache(memoryCapacity: 48 * 1024 * 1024, diskCapacity: 320 * 1024 * 1024)
         do { state = AppState(api: try AppConfiguration.client()); configurationError = nil }
         catch { state = nil; configurationError = error.localizedDescription }
     }
