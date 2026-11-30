@@ -33,8 +33,8 @@ struct ChoiceButton: View {
         Button(action: action) {
             HStack(spacing: 6) {
                 Text(title).fixedSize(horizontal: false, vertical: true)
-                Image(systemName: "checkmark").font(.caption2.weight(.bold)).foregroundStyle(color).opacity(selected ? 1 : 0).accessibilityHidden(true)
-            }.font(.subheadline.weight(selected ? .medium : .regular)).padding(.vertical, 6).frame(minHeight: 44)
+                Image(systemName: "checkmark").font(.text(.caption2, weight: .bold)).foregroundStyle(color).opacity(selected ? 1 : 0).accessibilityHidden(true)
+            }.font(.text(.subheadline, weight: selected ? .medium : .regular)).padding(.vertical, 6).frame(minHeight: 44)
                 .padding(.horizontal, 13)
                 .foregroundStyle(selected ? MoodieTheme.ink : MoodieTheme.secondary)
                 .background(selected ? color.opacity(0.10) : .clear, in: RoundedRectangle(cornerRadius: 10))
@@ -60,7 +60,7 @@ struct FeelingPicker: View {
                     .accessibilityLabel(position.map { "\(feeling.title), \(["strongest", "second", "third"][min($0, 2)])" } ?? feeling.title)
                 }
             }
-            Text("Up to three. The first is the strongest.").font(.caption).foregroundStyle(MoodieTheme.secondary)
+            Text("Up to three. The first is the strongest.").font(.text(.caption)).foregroundStyle(MoodieTheme.secondary)
         }.sensoryFeedback(.selection, trigger: feelings)
     }
 }
@@ -71,8 +71,8 @@ struct ResponseDetails: View {
     var body: some View {
         if enjoyment != nil || !highlights.isEmpty {
             VStack(alignment: .leading, spacing: 5) {
-                if let enjoyment { Text(enjoyment.title).font(.subheadline.weight(.medium)) }
-                if !highlights.isEmpty { Text(highlights.map(\.title).joined(separator: " · ")).font(.caption).foregroundStyle(MoodieTheme.secondary) }
+                if let enjoyment { Text(enjoyment.title).font(.text(.subheadline, weight: .medium)) }
+                if !highlights.isEmpty { Text(highlights.map(\.title).joined(separator: " · ")).font(.text(.caption)).foregroundStyle(MoodieTheme.secondary) }
             }
         }
     }

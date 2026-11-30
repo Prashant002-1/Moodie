@@ -140,7 +140,7 @@ struct NotificationSettingsView: View {
             } footer: { Text("One reminder a day, at the time you choose. Moodie does not count the days you answer.") }
             if blocked {
                 Section {
-                    Text("Notifications are turned off for Moodie in Settings.").font(.subheadline)
+                    Text("Notifications are turned off for Moodie in Settings.").font(.text(.subheadline))
                     if let url = URL(string: UIApplication.openSettingsURLString) { Link("Open Settings", destination: url) }
                 }
             }

@@ -79,31 +79,31 @@ struct SuggestionDetailView: View {
                     Avatar(name: received ? item.senderUsername : item.recipientUsername, size: 34)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(received ? (item.origin == "sent" ? "\(item.senderUsername) thought of you" : "Found through \(item.senderUsername)") : (item.origin == "sent" ? "You thought of \(item.recipientUsername)" : "\(item.recipientUsername) found this through you"))
-                            .font(.subheadline.weight(.semibold))
-                        Text(Day.timestamp(from: item.createdAt) ?? Date(), format: .dateTime.month(.abbreviated).day()).font(.caption).foregroundStyle(MoodieTheme.secondary)
+                            .font(.text(.subheadline, weight: .semibold))
+                        Text(Day.timestamp(from: item.createdAt) ?? Date(), format: .dateTime.month(.abbreviated).day()).font(.text(.caption)).foregroundStyle(MoodieTheme.secondary)
                     }
                     Spacer(minLength: 0)
-                    Image(systemName: "chevron.right").font(.caption2).foregroundStyle(MoodieTheme.secondary)
+                    Image(systemName: "chevron.right").font(.text(.caption2)).foregroundStyle(MoodieTheme.secondary)
                 }
             }.buttonStyle(.plain)
             NavigationLink(value: item.film) {
                 HStack(alignment: .center, spacing: 20) {
                     VStack(alignment: .leading, spacing: 9) {
-                        Text(item.title).font(.system(.largeTitle, design: .serif)).tracking(-0.7).fixedSize(horizontal: false, vertical: true)
-                        Text(item.film.year).font(.subheadline).foregroundStyle(MoodieTheme.secondary)
+                        Text(item.title).font(.display(.largeTitle)).tracking(-0.7).fixedSize(horizontal: false, vertical: true)
+                        Text(item.film.year).font(.text(.subheadline)).foregroundStyle(MoodieTheme.secondary)
                     }.frame(maxWidth: .infinity, alignment: .leading)
                     Poster(path: item.posterPath, width: 88, title: item.title)
                 }
             }.buttonStyle(.plain)
-            Text(item.context).font(.system(.title3, design: .serif)).lineSpacing(5).textSelection(.enabled)
+            Text(item.context).font(.display(.title3)).lineSpacing(5).textSelection(.enabled)
             if item.origin == "discovered" && !item.canConverse {
-                Text("Kept from their response. Only you can see this.").font(.caption).foregroundStyle(MoodieTheme.secondary)
+                Text("Kept from their response. Only you can see this.").font(.text(.caption)).foregroundStyle(MoodieTheme.secondary)
             }
             HStack(alignment: .firstTextBaseline) {
-                Text(item.archived ? "Archived" : item.statusTitle).font(.caption).foregroundStyle(MoodieTheme.secondary)
+                Text(item.archived ? "Archived" : item.statusTitle).font(.text(.caption)).foregroundStyle(MoodieTheme.secondary)
                 Spacer(minLength: 8)
                 if let source = item.sourceEntryId {
-                    NavigationLink("Their response", value: ActivityResponseRoute(id: source)).font(.caption.weight(.medium)).frame(minHeight: 44)
+                    NavigationLink("Their response", value: ActivityResponseRoute(id: source)).font(.text(.caption, weight: .medium)).frame(minHeight: 44)
                 }
             }
         }
@@ -113,17 +113,17 @@ struct SuggestionDetailView: View {
         VStack(alignment: .leading, spacing: 12) {
             if let entry = item.linkedEntryId {
                 NavigationLink("Read your viewing", value: ActivityResponseRoute(id: entry))
-                if item.reply == nil { Button("Change linked viewing") { choosingViewing = true }.font(.subheadline) }
+                if item.reply == nil { Button("Change linked viewing") { choosingViewing = true }.font(.text(.subheadline)) }
                 Button(item.reply == nil ? "Tell \(item.senderUsername) how it landed" : "Edit your reply", systemImage: "text.bubble") {
                     Task { await openReply(entry: entry) }
                 }.buttonStyle(MoodieActionStyle()).disabled(busy).accessibilityIdentifier("reply-to-recommendation")
-                if item.reply == nil { Text("Your viewing is private to you here until you choose what to send.").font(.caption).foregroundStyle(MoodieTheme.secondary) }
+                if item.reply == nil { Text("Your viewing is private to you here until you choose what to send.").font(.text(.caption)).foregroundStyle(MoodieTheme.secondary) }
             } else {
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 12) { viewingButtons(item) }
                     VStack(alignment: .leading, spacing: 12) { viewingButtons(item) }
                 }
-                Button("Link an existing viewing") { choosingViewing = true }.font(.subheadline).frame(minHeight: 44)
+                Button("Link an existing viewing") { choosingViewing = true }.font(.text(.subheadline)).frame(minHeight: 44)
             }
         }
     }
@@ -139,20 +139,20 @@ struct SuggestionDetailView: View {
     private func replyContent(_ reply: SuggestionReply, item: FilmSuggestion) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             Text(item.recipientId == state.user?.id ? "Your reply" : "\(item.recipientUsername)’s reply")
-                .font(.title3.weight(.semibold))
+                .font(.display(.title2))
             SpoilerContent(hidden: reply.containsSpoilers && item.recipientId != state.user?.id) {
                 VStack(alignment: .leading, spacing: 12) {
                     ResponseDetails(enjoyment: reply.enjoyment, highlights: reply.highlights)
-                    if !reply.note.isEmpty { Text(reply.note).lineSpacing(3).textSelection(.enabled) }
+                    if !reply.note.isEmpty { Text(reply.note).font(.display(.title3, weight: .medium, italic: true)).lineSpacing(3).textSelection(.enabled) }
                     if let feelings = reply.feelings { FeelingTrace(feelings: feelings) }
                 }
                 if let theirs = item.sourceFeelings, let received = reply.feelings {
                     DisclosureGroup("Two ways this film felt") {
                         VStack(alignment: .leading, spacing: 14) {
-                            Text(item.senderUsername).font(.subheadline.weight(.medium)); FeelingTrace(feelings: theirs)
-                            Text(item.recipientUsername).font(.subheadline.weight(.medium)); FeelingTrace(feelings: received)
+                            Text(item.senderUsername).font(.text(.subheadline, weight: .medium)); FeelingTrace(feelings: theirs)
+                            Text(item.recipientUsername).font(.text(.subheadline, weight: .medium)); FeelingTrace(feelings: received)
                         }.padding(.top, 12)
-                    }.font(.subheadline)
+                    }.font(.text(.subheadline))
                 }
             }
         }
@@ -160,11 +160,11 @@ struct SuggestionDetailView: View {
 
     private func conversation(_ item: FilmSuggestion) -> some View {
         VStack(alignment: .leading, spacing: 16) {
-            if !messages.isEmpty { Text("Conversation").font(.headline) }
+            if !messages.isEmpty { Text("Conversation").font(.text(.headline)) }
             ForEach(messages) { message in
                 VStack(alignment: .leading, spacing: 8) {
                     HStack {
-                        Text(message.userId == state.user?.id ? "You" : message.username).font(.subheadline.weight(.semibold))
+                        Text(message.userId == state.user?.id ? "You" : message.username).font(.text(.subheadline, weight: .semibold))
                         Spacer()
                         if message.userId == state.user?.id {
                             Menu { Button("Delete message", role: .destructive) { Task { await deleteMessage(message) } } }
@@ -180,7 +180,7 @@ struct SuggestionDetailView: View {
     }
     private var messageComposer: some View {
         VStack(alignment: .leading, spacing: 6) {
-            if messageSpoilers { Label("Spoilers hidden until opened", systemImage: "eye.slash").font(.caption).foregroundStyle(MoodieTheme.secondary) }
+            if messageSpoilers { Label("Spoilers hidden until opened", systemImage: "eye.slash").font(.text(.caption)).foregroundStyle(MoodieTheme.secondary) }
             HStack(alignment: .bottom, spacing: 10) {
                 Menu {
                     Toggle("Contains spoilers", isOn: $messageSpoilers)
@@ -188,15 +188,15 @@ struct SuggestionDetailView: View {
                     Image(systemName: messageSpoilers ? "eye.slash" : "ellipsis").frame(width: 36, height: 44)
                 }.accessibilityLabel("Message options").disabled(sendingMessage)
                 TextField("Talk about the film…", text: $message, axis: .vertical).lineLimit(1...5)
-                    .font(.body).padding(.vertical, 12).accessibilityIdentifier("recommendation-message").disabled(sendingMessage)
+                    .font(.text(.body)).padding(.vertical, 12).accessibilityIdentifier("recommendation-message").disabled(sendingMessage)
                 Button { Task { await sendMessage() } } label: {
-                    Image(systemName: "arrow.up").font(.body.weight(.semibold)).frame(width: 44, height: 44)
+                    Image(systemName: "arrow.up").font(.text(.body, weight: .semibold)).frame(width: 44, height: 44)
                         .foregroundStyle(MoodieTheme.canvas).background(MoodieTheme.ink, in: Circle())
                 }.buttonStyle(.plain).disabled(sendingMessage || message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || message.count > 1000)
                     .opacity(message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.3 : 1)
                     .accessibilityLabel("Send message").accessibilityIdentifier("send-recommendation-message")
             }
-            if message.count > 900 { Text("\(message.count)/1,000").font(.caption).foregroundStyle(message.count > 1000 ? .red : MoodieTheme.secondary) }
+            if message.count > 900 { Text("\(message.count)/1,000").font(.text(.caption)).foregroundStyle(message.count > 1000 ? .red : MoodieTheme.secondary) }
         }.padding(.horizontal, 16).padding(.vertical, 10).background(.bar)
     }
     private func load() async {

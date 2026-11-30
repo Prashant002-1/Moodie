@@ -37,7 +37,7 @@ struct ReadingTabs: View {
             HStack(spacing: 26) {
                 ForEach(choices, id: \.self) { choice in
                     Button { withAnimation(reduceMotion ? nil : .easeOut(duration: 0.18)) { selection = choice } } label: {
-                        Text(choice).font(.subheadline.weight(selection == choice ? .semibold : .regular))
+                        Text(choice).font(.text(.subheadline, weight: selection == choice ? .semibold : .regular))
                             .foregroundStyle(selection == choice ? MoodieTheme.ink : MoodieTheme.secondary)
                             .padding(.vertical, 13).frame(minHeight: 44).contentShape(Rectangle())
                             .overlay(alignment: .bottom) {
@@ -54,7 +54,7 @@ struct MoodieActionStyle: ButtonStyle {
     var primary = true
     @Environment(\.isEnabled) private var enabled
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label.font(.subheadline.weight(.semibold))
+        configuration.label.font(.text(.subheadline, weight: .semibold))
             .padding(.vertical, 8).frame(minHeight: 46).padding(.horizontal, 18)
             .foregroundStyle(primary ? MoodieTheme.canvas : MoodieTheme.ink)
             .background(primary ? MoodieTheme.ink : MoodieTheme.surface, in: RoundedRectangle(cornerRadius: 12))
@@ -66,7 +66,7 @@ struct MoodieActionStyle: ButtonStyle {
 struct QuietLabel: View {
     let text: String
     var body: some View {
-        Text(text.uppercased()).font(.caption2.weight(.semibold)).tracking(1.3).foregroundStyle(MoodieTheme.secondary)
+        Text(text.uppercased()).font(.text(.caption2, weight: .semibold)).tracking(1.3).foregroundStyle(MoodieTheme.secondary)
     }
 }
 
@@ -77,9 +77,9 @@ struct WritingSection<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .firstTextBaseline) {
-                Text(title).font(.headline)
+                Text(title).font(.text(.headline))
                 Spacer(minLength: 8)
-                if let hint { Text(hint).font(.caption).foregroundStyle(MoodieTheme.secondary) }
+                if let hint { Text(hint).font(.text(.caption)).foregroundStyle(MoodieTheme.secondary) }
             }
             content()
         }.frame(maxWidth: .infinity, alignment: .leading)

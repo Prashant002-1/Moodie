@@ -31,7 +31,7 @@ struct SearchView: View {
                     ReadingTabs(choices: ["Films", "Feelings", "People"], selection: $section).padding(.top, 4)
                 }
                 if section == "Feelings" {
-                    Text("How would you like to feel?").font(.system(.title2, design: .serif)).padding(.top, 6)
+                    Text("How would you like to feel?").font(.display(.title2)).padding(.top, 6)
                     WrappingLayout {
                         ForEach(Feeling.allCases) { item in
                             ChoiceButton(title: item.title, selected: feeling == item, color: MoodieTheme.color(item)) { feeling = item }
@@ -44,17 +44,17 @@ struct SearchView: View {
                         if selectFilm == nil {
                             FilmShelf(title: "Saved for later", films: Array(state.saved.prefix(8)).map(\.film), more: { showAllSaved = true })
                         } else {
-                            Text("Saved films").font(.headline)
+                            Text("Saved films").font(.text(.headline))
                             ForEach(Array(state.saved.prefix(6))) { saved in filmResult(saved.film); Divider() }
                             Button("All saved films") { showAllSaved = true }
                         }
                     }
                     if !community.isEmpty {
-                        Text("Recently watched").font(.headline).padding(.top, 8)
+                        Text("Recently watched").font(.text(.headline)).padding(.top, 8)
                         ForEach(community) { item in
                             filmResult(item.film)
                             if let username = item.latestUsername, selectFilm == nil {
-                                NavigationLink(value: MemberRoute(username: username)) { Text("Recently watched by \(username)").font(.caption) }
+                                NavigationLink(value: MemberRoute(username: username)) { Text("Recently watched by \(username)").font(.text(.caption)) }
                             }
                             Divider()
                         }

@@ -38,16 +38,16 @@ struct AIModeOption: View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: MoodieTokens.Space.s3) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text(mode.numeral).font(.system(.callout, design: .serif)).italic().foregroundStyle(MoodieTokens.Palette.inkMuted)
+                    Text(mode.numeral).font(.display(.callout)).italic().foregroundStyle(MoodieTokens.Palette.inkMuted)
                     Spacer()
-                    Image(systemName: selected ? "largecircle.fill.circle" : "circle").font(.title3)
+                    Image(systemName: selected ? "largecircle.fill.circle" : "circle").font(.text(.title3))
                         .foregroundStyle(selected ? MoodieTokens.Palette.ink : MoodieTokens.Palette.ruleStrong)
                 }
-                Text(mode.title).font(.system(.title2, design: .serif)).foregroundStyle(MoodieTokens.Palette.ink)
-                Text(mode.summary).font(.callout).foregroundStyle(MoodieTokens.Palette.inkSecondary)
+                Text(mode.title).font(.display(.title2)).foregroundStyle(MoodieTokens.Palette.ink)
+                Text(mode.summary).font(.text(.callout)).foregroundStyle(MoodieTokens.Palette.inkSecondary)
                 Divider().overlay(MoodieTokens.Palette.rule)
-                ForEach(mode.points, id: \.self) { Text($0).font(.callout).foregroundStyle(MoodieTokens.Palette.ink) }
-                if let footnote = mode.footnote { Text(footnote).font(.caption).foregroundStyle(MoodieTokens.Palette.inkMuted) }
+                ForEach(mode.points, id: \.self) { Text($0).font(.text(.callout)).foregroundStyle(MoodieTokens.Palette.ink) }
+                if let footnote = mode.footnote { Text(footnote).font(.text(.caption)).foregroundStyle(MoodieTokens.Palette.inkMuted) }
             }
             .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading).padding(MoodieTokens.Space.s5)
             .background(MoodieTokens.Palette.surface, in: RoundedRectangle(cornerRadius: MoodieTokens.Radius.surface))
@@ -70,19 +70,19 @@ struct WelcomeChoiceView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: MoodieTokens.Space.s5) {
-                HStack(spacing: MoodieTokens.Space.s3) { BrandMark(size: 26); Text("Moodie").font(.system(.title3, design: .serif)) }
+                HStack(spacing: MoodieTokens.Space.s3) { BrandMark(size: 26); Text("Moodie").font(.display(.title3)) }
                 VStack(alignment: .leading, spacing: MoodieTokens.Space.s3) {
-                    Text("BEFORE THE FIRST FILM").font(.caption2.weight(.semibold)).kerning(0.9).foregroundStyle(MoodieTokens.Palette.inkMuted)
-                    Text("How should Moodie work for you?").font(.system(.largeTitle, design: .serif)).foregroundStyle(MoodieTokens.Palette.ink)
+                    Text("BEFORE THE FIRST FILM").font(.text(.caption2, weight: .semibold)).kerning(0.9).foregroundStyle(MoodieTokens.Palette.inkMuted)
+                    Text("How should Moodie work for you?").font(.display(.largeTitle)).foregroundStyle(MoodieTokens.Palette.ink)
                         .accessibilityAddTraits(.isHeader)
                     Text("Moodie runs on people: what someone recommends to you and why, and what others felt about the films you have both seen. That is the same either way. The one thing to decide is whether AI is part of it.")
-                        .font(.body).foregroundStyle(MoodieTokens.Palette.inkSecondary)
+                        .font(.text(.body)).foregroundStyle(MoodieTokens.Palette.inkSecondary)
                 }.padding(.top, MoodieTokens.Space.s5)
                 ForEach(AIMode.allCases) { mode in
                     AIModeOption(mode: mode, selected: choice == mode) { choice = mode }.disabled(busy)
                 }
                 if let error { InlineError(message: error) }
-                Text("You can change this at any time in Account.").font(.footnote).foregroundStyle(MoodieTokens.Palette.inkMuted)
+                Text("You can change this at any time in Account.").font(.text(.footnote)).foregroundStyle(MoodieTokens.Palette.inkMuted)
             }.padding(.horizontal, MoodieTokens.Space.s5).padding(.vertical, MoodieTokens.Space.s5)
         }
         .safeAreaInset(edge: .bottom) {
@@ -115,7 +115,7 @@ struct AIModeSettingsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: MoodieTokens.Space.s4) {
                 Text("Moodie runs on people either way. This decides whether AI is part of your account. The change applies immediately.")
-                    .font(.callout).foregroundStyle(MoodieTokens.Palette.inkSecondary)
+                    .font(.text(.callout)).foregroundStyle(MoodieTokens.Palette.inkSecondary)
                 ForEach(AIMode.allCases) { mode in
                     AIModeOption(mode: mode, selected: current == mode) { Task { await set(mode) } }.disabled(busy)
                 }

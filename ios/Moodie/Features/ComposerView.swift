@@ -35,9 +35,9 @@ struct ComposerView: View {
                 Poster(path: film.posterPath, width: 70, title: film.title)
                 VStack(alignment: .leading, spacing: 8) {
                     QuietLabel(text: "Your viewing")
-                    Text(film.title).font(.system(.title2, design: .serif)).fixedSize(horizontal: false, vertical: true)
-                    Text(film.year).font(.subheadline).foregroundStyle(MoodieTheme.secondary)
-                    if draft.editingID == nil { Button("Change film") { choosingFilm = true }.font(.caption).frame(minHeight: 30) }
+                    Text(film.title).font(.display(.title2)).fixedSize(horizontal: false, vertical: true)
+                    Text(film.year).font(.text(.subheadline)).foregroundStyle(MoodieTheme.secondary)
+                    if draft.editingID == nil { Button("Change film") { choosingFilm = true }.font(.text(.caption)).frame(minHeight: 30) }
                 }
                 Spacer(minLength: 0)
             }
@@ -57,9 +57,9 @@ struct ComposerView: View {
                     if let id = draft.suggestionId, !suggestions.contains(where: { $0.id == id && $0.reply == nil }) {
                         Text("Through \(draft.suggestionName ?? "a recommendation")").tag(Optional(id))
                     }
-                }.font(.subheadline).tint(MoodieTheme.ink)
+                }.font(.text(.subheadline)).tint(MoodieTheme.ink)
                 if let selected = suggestions.first(where: { $0.id == draft.suggestionId }) {
-                    Text(selected.context).font(.subheadline).foregroundStyle(MoodieTheme.secondary).lineLimit(3)
+                    Text(selected.context).font(.text(.subheadline)).foregroundStyle(MoodieTheme.secondary).lineLimit(3)
                 }
             }.padding(14).frame(maxWidth: .infinity, alignment: .leading)
                 .background(MoodieTheme.ink.opacity(0.035), in: RoundedRectangle(cornerRadius: 10))
@@ -68,13 +68,13 @@ struct ComposerView: View {
     @ViewBuilder private var noteSection: some View {
         WritingSection(title: "Your response") {
             TextField("What will you remember?", text: $draft.note, axis: .vertical)
-                .font(.body).lineSpacing(5).lineLimit(4...12).focused($writing)
+                .font(.text(.body)).lineSpacing(5).lineLimit(4...12).focused($writing)
                 .padding(16).frame(maxWidth: .infinity, alignment: .leading)
                 .background(MoodieTheme.surface, in: RoundedRectangle(cornerRadius: 12))
                 .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(MoodieTheme.rule, lineWidth: 0.6))
                 .accessibilityIdentifier("response-note")
             if draft.note.count > 1800 {
-                Text("\(draft.note.count)/2,000").font(.caption).foregroundStyle(draft.note.count > 2000 ? Color.red : MoodieTheme.secondary)
+                Text("\(draft.note.count)/2,000").font(.text(.caption)).foregroundStyle(draft.note.count > 2000 ? Color.red : MoodieTheme.secondary)
             }
         }
     }
@@ -83,9 +83,9 @@ struct ComposerView: View {
             HighlightPicker(values: Binding(get: { draft.highlights ?? [] }, set: { draft.highlights = $0 })).padding(.top, 12)
         } label: {
             VStack(alignment: .leading, spacing: 5) {
-                Text("What stayed with you?").font(.headline)
+                Text("What stayed with you?").font(.text(.headline))
                 if let highlights = draft.highlights, !highlights.isEmpty {
-                    Text(highlights.map(\.title).joined(separator: " · ")).font(.caption).foregroundStyle(MoodieTheme.secondary)
+                    Text(highlights.map(\.title).joined(separator: " · ")).font(.text(.caption)).foregroundStyle(MoodieTheme.secondary)
                 }
             }.frame(minHeight: 44)
         }.tint(MoodieTheme.secondary)
@@ -109,7 +109,7 @@ struct ComposerView: View {
                 Label(photoLabel, systemImage: "photo").frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
             }.disabled(loadingPhoto)
             if loadingPhoto { ProgressView("Preparing photo…") }
-        }.font(.subheadline)
+        }.font(.text(.subheadline))
     }
     private var photoLabel: String { draft.expressionImage == nil ? "Add a photo" : "Replace photo" }
     var body: some View {
@@ -120,11 +120,11 @@ struct ComposerView: View {
                 VStack(alignment: .leading, spacing: 28) {
                     filmHeader
                     sourcePicker
-                    if let suggestionError { Text(suggestionError).font(.caption).foregroundStyle(MoodieTheme.secondary) }
+                    if let suggestionError { Text(suggestionError).font(.text(.caption)).foregroundStyle(MoodieTheme.secondary) }
                     noteSection
                     WritingSection(title: "How did it feel?") {
                         FeelingPicker(feelings: $draft.feelings)
-                        if !draft.feelings.hasSelection { Text("Choose the feelings that stayed.").font(.caption).foregroundStyle(MoodieTheme.secondary) }
+                        if !draft.feelings.hasSelection { Text("Choose the feelings that stayed.").font(.text(.caption)).foregroundStyle(MoodieTheme.secondary) }
                     }
                     Divider()
                     WritingSection(title: "Did it work for you?", hint: "Optional") { EnjoymentPicker(value: $draft.enjoyment) }
@@ -133,7 +133,7 @@ struct ComposerView: View {
                     detailsSection
                     if draft.suggestionId != nil {
                         Text("After saving, you can choose a separate reply for \(draft.suggestionName ?? "the person who recommended it").")
-                            .font(.caption).foregroundStyle(MoodieTheme.secondary)
+                            .font(.text(.caption)).foregroundStyle(MoodieTheme.secondary)
                     }
                     if let error { InlineError(message: error) }
                 }.padding(24).frame(maxWidth: 620).frame(maxWidth: .infinity)

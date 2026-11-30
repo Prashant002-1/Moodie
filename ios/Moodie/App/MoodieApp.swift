@@ -6,15 +6,17 @@ struct MoodieApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     private let state: AppState?
     private let configurationError: String?
+    @AppStorage(Appearance.key) private var appearance = Appearance.dark.rawValue
     init() {
+        Typeface.applyToBars()
         do { state = AppState(api: try AppConfiguration.client()); configurationError = nil }
         catch { state = nil; configurationError = error.localizedDescription }
     }
     var body: some Scene {
         WindowGroup {
-            if let state { RootView().environment(state).tint(MoodieTheme.accent) }
+            if let state { RootView().environment(state).tint(MoodieTheme.accent).environment(\.font, Font.text(.body)).preferredColorScheme(Appearance.stored(appearance).scheme) }
             else { ContentUnavailableView("Unable to connect", systemImage: "network.slash",
-                description: Text(configurationError ?? "Moodie’s service is unavailable.")) }
+                description: Text(configurationError ?? "Moodie’s service is unavailable.")).preferredColorScheme(.dark) }
         }
     }
 }
@@ -73,7 +75,7 @@ struct RootView: View {
 
 private struct LaunchView: View {
     var body: some View {
-        VStack(spacing: 24) { BrandMark(size: 56); Text("Moodie").font(.system(.largeTitle, design: .serif)); ProgressView() }
+        VStack(spacing: 24) { BrandMark(size: 56); Text("Moodie").font(.display(.largeTitle)); ProgressView() }
             .frame(maxWidth: .infinity, maxHeight: .infinity).background(MoodieTheme.canvas)
     }
 }
@@ -82,12 +84,16 @@ struct MainTabs: View {
     @Environment(AppState.self) private var state
     var body: some View {
         @Bindable var state = state
+        // The same destinations as the web: Home is what people are saying, Tonight is what to watch,
+        // Diary is what you watched. Search is the phone's own fifth tab.
         TabView(selection: $state.selectedTab) {
             NavigationStack(path: $state.homePath) { HomeView().appDestinations() }.tabItem { Label("Home", systemImage: "house") }.tag(AppTab.home)
-            NavigationStack { SearchView().appDestinations() }.tabItem { Label("Search", systemImage: "magnifyingglass") }.tag(AppTab.search)
+            NavigationStack { TonightView().appDestinations() }.tabItem { Label("Tonight", systemImage: "moon") }.tag(AppTab.tonight)
             NavigationStack { PeopleView().appDestinations() }.tabItem { Label("People", systemImage: "person.2") }.tag(AppTab.people)
             NavigationStack { DiaryView().appDestinations() }.tabItem { Label("Diary", systemImage: "book.closed") }.tag(AppTab.diary)
+            NavigationStack { SearchView().appDestinations() }.tabItem { Label("Search", systemImage: "magnifyingglass") }.tag(AppTab.search)
         }
+        .sensoryFeedback(.selection, trigger: state.selectedTab)
     }
 }
 struct MemberRoute: Hashable { let username: String }

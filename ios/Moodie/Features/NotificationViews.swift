@@ -27,7 +27,7 @@ struct NotificationsView: View {
                     .listRowBackground(Color.clear)
             }
             if next != nil { Button("Earlier") { Task { await load(more: true) } }.disabled(busy).listRowBackground(Color.clear) }
-            NavigationLink(value: ActivityRoute()) { Text("Everything from your circle").font(.subheadline) }
+            NavigationLink(value: ActivityRoute()) { Text("Everything from your circle").font(.text(.subheadline)) }
                 .listRowBackground(Color.clear).accessibilityIdentifier("open-activity")
         }.listStyle(.plain).scrollContentBackground(.hidden).moodieScreen().navigationTitle("Notifications")
             .toolbar {
@@ -80,9 +80,9 @@ private struct NotificationRow: View {
             else if let film = item.film { Poster(path: film.posterPath, width: 34, title: film.title) }
             else { Image(systemName: "sparkle").frame(width: 34, height: 34).foregroundStyle(MoodieTheme.secondary).accessibilityHidden(true) }
             VStack(alignment: .leading, spacing: 4) {
-                Text(item.title).font(item.read ? .subheadline : .subheadline.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
-                if !item.body.isEmpty { Text(item.body).font(.subheadline).foregroundStyle(MoodieTheme.secondary).lineLimit(3) }
-                if let when { Text(when, format: .relative(presentation: .named)).font(.caption).foregroundStyle(MoodieTheme.secondary) }
+                Text(item.title).font(item.read ? .text(.subheadline) : .text(.subheadline, weight: .semibold)).fixedSize(horizontal: false, vertical: true)
+                if !item.body.isEmpty { Text(item.body).font(.text(.subheadline)).foregroundStyle(MoodieTheme.secondary).lineLimit(3) }
+                if let when { Text(when, format: .relative(presentation: .named)).font(.text(.caption)).foregroundStyle(MoodieTheme.secondary) }
             }.frame(maxWidth: .infinity, alignment: .leading)
             if item.actor != nil, let film = item.film { Poster(path: film.posterPath, width: 30, title: film.title) }
         }.padding(.vertical, 6).contentShape(Rectangle())

@@ -28,12 +28,12 @@ struct FilmDetailView: View {
             LazyVStack(alignment: .leading, spacing: 22) {
                 HStack(alignment: .top, spacing: 20) {
                     VStack(alignment: .leading, spacing: 10) {
-                        Text(current.title).font(.system(.largeTitle, design: .serif))
+                        Text(current.title).font(.display(.largeTitle))
                             .fixedSize(horizontal: false, vertical: true)
                         Text([current.year, current.runtime.flatMap { $0 > 0 ? "\($0) min" : nil } ?? ""].filter { !$0.isEmpty }.joined(separator: " · "))
-                            .font(.subheadline).foregroundStyle(MoodieTheme.secondary)
+                            .font(.text(.subheadline)).foregroundStyle(MoodieTheme.secondary)
                         if let genres = current.genres, !genres.isEmpty {
-                            Text(genres.map(\.name).joined(separator: " · ")).font(.caption).foregroundStyle(MoodieTheme.secondary)
+                            Text(genres.map(\.name).joined(separator: " · ")).font(.text(.caption)).foregroundStyle(MoodieTheme.secondary)
                         }
                     }.frame(maxWidth: .infinity, alignment: .leading)
                     Poster(path: current.posterPath, width: typeSize.isAccessibilitySize ? 60 : 92, title: current.title)
@@ -48,8 +48,8 @@ struct FilmDetailView: View {
                         HStack(spacing: 10) {
                             Avatar(name: source.username, size: 28)
                             Text("You and \(source.username) on \(source.sharedFilmTitle)")
-                                .font(.subheadline).frame(maxWidth: .infinity, alignment: .leading)
-                            Image(systemName: "chevron.right").font(.caption2)
+                                .font(.text(.subheadline)).frame(maxWidth: .infinity, alignment: .leading)
+                            Image(systemName: "chevron.right").font(.text(.caption2))
                         }.frame(minHeight: 44).contentShape(Rectangle())
                     }.buttonStyle(.plain).accessibilityLabel("Compare your responses to \(source.sharedFilmTitle)")
                 }
@@ -57,7 +57,7 @@ struct FilmDetailView: View {
                 SuggestionsForFilm(movieId: film.id)
                 if let overview = current.overview, !overview.isEmpty {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text(overview).font(.subheadline).lineSpacing(4).lineLimit(aboutExpanded ? nil : 3).textSelection(.enabled)
+                        Text(overview).font(.text(.subheadline)).lineSpacing(4).lineLimit(aboutExpanded ? nil : 3).textSelection(.enabled)
                         if aboutExpanded, let url = Artwork.url(path: current.backdropPath, width: 780) {
                             AsyncImage(url: url) { image in image.resizable().scaledToFill() }
                             placeholder: { MoodieTheme.surface }
@@ -65,7 +65,7 @@ struct FilmDetailView: View {
                         }
                         if overview.count > 170 || current.backdropPath != nil {
                             Button(aboutExpanded ? "Show less" : "More about this film") { aboutExpanded.toggle() }
-                                .font(.caption).frame(minHeight: 44)
+                                .font(.text(.caption)).frame(minHeight: 44)
                         }
                     }
                 }
@@ -73,7 +73,7 @@ struct FilmDetailView: View {
                 ReadingTabs(choices: ["Responses", "Related films"], selection: $section)
                 if section == "Responses" {
                     ReadingTabs(choices: ["Everyone", "Following"], selection: $scope)
-                    if let total { Text("\(total) \(total == 1 ? "response" : "responses")").font(.caption).foregroundStyle(MoodieTheme.secondary) }
+                    if let total { Text("\(total) \(total == 1 ? "response" : "responses")").font(.text(.caption)).foregroundStyle(MoodieTheme.secondary) }
                     if let error { InlineError(message: error) { Task { await load() } } }
                     if loading && responses.isEmpty { ProgressView().frame(maxWidth: .infinity) }
                     ForEach(responses) { ResponseCard(response: $0, showsFilm: false); Divider() }
@@ -88,9 +88,9 @@ struct FilmDetailView: View {
                         NavigationLink(value: relatedFilm) { FilmRow(film: relatedFilm) }.buttonStyle(.plain)
                         Divider()
                     }
-                    if related.isEmpty && relatedLoaded && relatedError == nil { Text("No related films are available yet.").font(.subheadline).foregroundStyle(MoodieTheme.secondary) }
+                    if related.isEmpty && relatedLoaded && relatedError == nil { Text("No related films are available yet.").font(.text(.subheadline)).foregroundStyle(MoodieTheme.secondary) }
                 }
-                Text("Film information and artwork from TMDB.").font(.caption2).foregroundStyle(MoodieTheme.secondary).padding(.top, 8)
+                Text("Film information and artwork from TMDB.").font(.text(.caption2)).foregroundStyle(MoodieTheme.secondary).padding(.top, 8)
             }.padding(.horizontal, 20).padding(.bottom, 30).frame(maxWidth: 680).frame(maxWidth: .infinity)
         }.moodieScreen().navigationTitle("Film").navigationBarTitleDisplayMode(.inline)
             .task(id: responseKey) { await load() }

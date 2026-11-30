@@ -60,7 +60,7 @@ struct SessionsView: View {
                         VStack(alignment: .leading, spacing: 3) {
                             Text(session.current ? "\(session.name), this one" : session.name)
                             if let date = Self.parser.date(from: session.signedInAt) {
-                                Text("Signed in \(date.formatted(date: .abbreviated, time: .omitted))").font(.caption).foregroundStyle(MoodieTheme.secondary)
+                                Text("Signed in \(date.formatted(date: .abbreviated, time: .omitted))").font(.text(.caption)).foregroundStyle(MoodieTheme.secondary)
                             }
                         }
                         Spacer()
@@ -96,8 +96,8 @@ struct GateView: View {
     var body: some View {
         VStack(spacing: 18) {
             BrandMark(size: 50)
-            Text(mustUpdate ? "Time to update" : "Back soon").font(.system(.title, design: .serif))
-            Text(gate.localizedDescription).font(.subheadline).foregroundStyle(MoodieTheme.secondary).multilineTextAlignment(.center)
+            Text(mustUpdate ? "Time to update" : "Back soon").font(.display(.title))
+            Text(gate.localizedDescription).font(.text(.subheadline)).foregroundStyle(MoodieTheme.secondary).multilineTextAlignment(.center)
             // Nothing can be done about an old version from inside it; maintenance can simply be tried again.
             if !mustUpdate { Button("Try again") { Task { await state.retryAfterGate() } }.buttonStyle(.bordered) }
         }.padding(32).frame(maxWidth: .infinity, maxHeight: .infinity).background(MoodieTheme.canvas)

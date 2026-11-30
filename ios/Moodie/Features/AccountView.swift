@@ -11,6 +11,7 @@ struct AccountView: View {
     @State private var loaded = false
     @State private var discardChanges = false
     @FocusState private var editingBio: Bool
+    @AppStorage(Appearance.key) private var appearance = Appearance.dark.rawValue
     private var hasChanges: Bool { bio != (state.user?.bio ?? "") }
     var body: some View {
         NavigationStack {
@@ -19,15 +20,15 @@ struct AccountView: View {
                     HStack(spacing: 14) {
                         Avatar(name: state.user?.username ?? "", size: 50)
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(state.user?.username ?? "").font(.headline)
-                            Text(state.user?.email ?? "").font(.subheadline).foregroundStyle(MoodieTheme.secondary).privacySensitive()
+                            Text(state.user?.username ?? "").font(.text(.headline))
+                            Text(state.user?.email ?? "").font(.text(.subheadline)).foregroundStyle(MoodieTheme.secondary).privacySensitive()
                         }
                     }.padding(.vertical, 8)
                     TextField("A little about you", text: $bio, axis: .vertical).lineLimit(3...5)
                         .focused($editingBio)
                         .accessibilityLabel("Bio").accessibilityIdentifier("account-bio").disabled(busy)
                     HStack {
-                        Text("\(bio.count)/240").font(.caption).foregroundStyle(MoodieTheme.secondary)
+                        Text("\(bio.count)/240").font(.text(.caption)).foregroundStyle(MoodieTheme.secondary)
                         Spacer()
                         Button(saved ? "Saved" : "Save profile") { Task { await save() } }.disabled(busy || bio.count > 240 || bio == (state.user?.bio ?? ""))
                     }
@@ -42,6 +43,11 @@ struct AccountView: View {
                         LabeledContent("AI", value: state.user?.aiMode == "on" ? "On" : "Off")
                     }.accessibilityIdentifier("account-ai")
                 } footer: { Text("Moodie runs on people either way. This decides whether AI is part of your account.") }
+                Section {
+                    Picker("Appearance", selection: $appearance) {
+                        ForEach(Appearance.allCases) { choice in Text(choice.title).tag(choice.rawValue) }
+                    }.accessibilityIdentifier("account-appearance")
+                } footer: { Text("Dark is how Moodie is meant to look: a room with the lights down.") }
                 Section {
                     NavigationLink("Notifications") { NotificationSettingsView() }.accessibilityIdentifier("account-notifications")
                     NavigationLink("Your data") { PrivacyChoicesView() }.accessibilityIdentifier("account-data")
@@ -141,7 +147,7 @@ struct DeleteAccountView: View {
     var body: some View {
         Form {
             Section {
-                Text("Delete your account").font(.system(.title2, design: .serif))
+                Text("Delete your account").font(.display(.title2))
                 Text("This permanently removes your account, diary, photos, saved films, follows, likes, and comments. This cannot be undone.")
                 SecureField("Confirm with your password", text: $password).textContentType(.password)
             }
@@ -180,7 +186,7 @@ struct PolicyView: View {
         }.moodieScreen().navigationTitle(title).navigationBarTitleDisplayMode(.inline)
     }
     @ViewBuilder private var privacy: some View {
-        Text("Your diary belongs to you.").font(.system(.title, design: .serif))
+        Text("Your diary belongs to you.").font(.display(.title))
         Text("Moodie stores your account email, username, profile, film responses, selected feelings, saved films, and social activity to provide the service.")
         Text("New responses default to private. Private notes and photos are not shown to other people. Your selected feelings can help find connections with public responses to films you’ve both seen.")
         Text("Photos are optional. Moodie does not analyze faces, infer emotions from photos, or use photos for recommendations. The photo picker shares only the image you select.")
@@ -190,7 +196,7 @@ struct PolicyView: View {
         if let url = AppConfiguration.link("MoodiePrivacyURL") { Link("Read the full privacy policy", destination: url) }
     }
     @ViewBuilder private var community: some View {
-        Text("Make room for a different response.").font(.system(.title, design: .serif))
+        Text("Make room for a different response.").font(.display(.title))
         Text("Speak from your own experience. A film can mean something different to someone else.")
         Text("Harassment, threats, hate speech, sexual exploitation, graphic violence, spam, and sharing someone’s private information are not allowed. Only upload images you have the right to share.")
         Text("Report a response, comment, or person from their options menu. Reports are sent for review. Blocking a person removes their content from your experience and prevents direct interaction.")
@@ -199,7 +205,7 @@ struct PolicyView: View {
     }
     // The same words as the web's terms page. A draft until the owner has reviewed them.
     @ViewBuilder private var terms: some View {
-        Text("In effect from 30 November 2026.").font(.caption).foregroundStyle(MoodieTheme.secondary)
+        Text("In effect from 30 November 2026.").font(.text(.caption)).foregroundStyle(MoodieTheme.secondary)
         Text("Moodie is a place to keep what films made you feel, and to pass films between people. By creating an account you agree to these terms.")
         clause("Who can use Moodie", "You must be old enough to join, as stated when you sign up, and you must give a real email address that is yours. One person, one account. Keep your password and your recovery code to yourself.")
         clause("What you post", "What you write and upload stays yours. You give Moodie permission to store it and to show it to the people you chose: only you for a private response, anyone on Moodie for a public one, and the person you sent it to for a recommendation or a reply. That permission ends when you delete the thing or your account. Only post what you have the right to share. Do not upload photos of other people without their agreement.")
@@ -210,7 +216,7 @@ struct PolicyView: View {
         clause("Changes to these terms", "If these terms change in a way that matters, you will be told in the app before the change takes effect.")
     }
     private func clause(_ heading: String, _ words: String) -> some View {
-        VStack(alignment: .leading, spacing: 6) { Text(heading).font(.headline); Text(words) }
+        VStack(alignment: .leading, spacing: 6) { Text(heading).font(.text(.headline)); Text(words) }
     }
 }
 struct CreditsView: View {

@@ -15,6 +15,8 @@ for p in sorted((root/'Moodie').rglob('*.swift')):
     path=str(p.relative_to(root)); f=ref(path,'sourcecode.swift'); files.append(f); sources.append(build(path,f))
 for path, kind in [('Moodie/Resources/Assets.xcassets','folder.assetcatalog'),('Moodie/Resources/PrivacyInfo.xcprivacy','text.xml')]:
     f=ref(path,kind); files.append(f); resources.append(build(path,f))
+for p in sorted((root/'Moodie'/'Resources'/'Fonts').glob('*.ttf')):
+    path=str(p.relative_to(root)); f=ref(path,'file'); files.append(f); resources.append(build(path,f))
 config_refs={c:ref('Config/'+c+'.xcconfig','text.xcconfig') for c in ['Debug','Release']}
 files += list(config_refs.values())
 app=add('app-product',dict(isa='PBXFileReference',explicitFileType='wrapper.application',includeInIndex='0',path='Moodie.app',sourceTree='BUILT_PRODUCTS_DIR'))

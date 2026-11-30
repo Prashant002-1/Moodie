@@ -117,6 +117,8 @@ public struct Today: Decodable, Sendable {
     public let connected: Bool
     /// How many notifications are unread. Absent on a server from before the list existed.
     public let notifications: Unread?
+    /// Tonight's film and last night's. Absent on a server from before Tonight existed.
+    public let tonight: TonightChoices?
 }
 public struct ActivitySeen: Decodable, Sendable { public let seenAt: String?; public let unseen: Int; public let unseenResponses: Int }
 

@@ -30,7 +30,7 @@ public struct UsageEvent: Encodable, Hashable, Sendable {
     }
 
     public enum Source: String, Sendable { case icon, notification, link }
-    public enum Screen: String, CaseIterable, Sendable { case home, diary, people, activity, notifications, film, member, search, recommendations, suggestions, daily, start, send, respond, account }
+    public enum Screen: String, CaseIterable, Sendable { case home, diary, people, activity, notifications, film, member, search, recommendations, suggestions, daily, start, send, respond, account, tonight }
     public enum Surface: String, CaseIterable, Sendable { case home, list, film, member, notification, search, afterResponse = "after_response" }
     public enum Reason: String, CaseIterable, Sendable { case shared, landed, following, friend, returned, none }
     public enum PathAction: String, CaseIterable, Sendable { case opened, saved, seen, setAside = "set_aside", offeredAgain = "offered_again" }
@@ -42,6 +42,8 @@ public struct UsageEvent: Encodable, Hashable, Sendable {
     public enum ComposerKind: String, Sendable { case response, recommendation }
     public enum ComposerStep: String, Sendable { case film, feelings, words, recipient, reason }
     public enum SearchKind: String, Sendable { case films, people, feelings }
+    public enum TonightAction: String, Sendable { case chose, passed, told, cleared, logged }
+    public enum TonightFrom: String, Sendable { case friend, found, people, saved, none }
 
     public static func appOpened(_ source: Source) -> UsageEvent { .init("app_opened", ["source": .text(source.rawValue)]) }
     public static func screenViewed(_ screen: Screen) -> UsageEvent { .init("screen_viewed", ["screen": .text(screen.rawValue)]) }
@@ -63,6 +65,9 @@ public struct UsageEvent: Encodable, Hashable, Sendable {
     }
     public static func notificationListOpened(unread: Int) -> UsageEvent { .init("notification_list_opened", ["unread": .number(min(999, max(0, unread)))]) }
     public static func composerLeft(_ kind: ComposerKind, at step: ComposerStep) -> UsageEvent { .init("composer_left", ["kind": .text(kind.rawValue), "step": .text(step.rawValue)]) }
+    public static func tonightActed(_ action: TonightAction, from source: TonightFrom, position: Int? = nil) -> UsageEvent {
+        .init("tonight_acted", ["action": .text(action.rawValue), "source": .text(source.rawValue), "position": position.map { .number(min(50, max(0, $0))) }])
+    }
     public static func searchDone(_ kind: SearchKind, found: Bool) -> UsageEvent { .init("search_done", ["kind": .text(kind.rawValue), "found": .flag(found)]) }
 }
 public extension PathReason {

@@ -22,31 +22,31 @@ struct SuggestionReplyView: View {
                     HStack(spacing: 12) {
                         Avatar(name: suggestion.senderUsername, size: 40)
                         VStack(alignment: .leading, spacing: 4) {
-                            Text("For \(suggestion.senderUsername)").font(.headline)
-                            Text(response.title).font(.system(.subheadline, design: .serif)).foregroundStyle(MoodieTheme.secondary)
+                            Text("For \(suggestion.senderUsername)").font(.text(.headline))
+                            Text(response.title).font(.display(.subheadline)).foregroundStyle(MoodieTheme.secondary)
                         }
                         Spacer(minLength: 0)
                         Poster(path: response.posterPath, width: 40, title: response.title)
                     }
                     DisclosureGroup("Their recommendation") {
-                        Text(suggestion.context).font(.subheadline).foregroundStyle(MoodieTheme.secondary).padding(.top, 8)
-                    }.font(.subheadline).tint(MoodieTheme.secondary)
+                        Text(suggestion.context).font(.text(.subheadline)).foregroundStyle(MoodieTheme.secondary).padding(.top, 8)
+                    }.font(.text(.subheadline)).tint(MoodieTheme.secondary)
                     WritingSection(title: "How did it land?") { EnjoymentPicker(value: $enjoyment) }
                     WritingSection(title: "Tell them what you thought") {
                         TextField("What would you tell \(suggestion.senderUsername)?", text: $note, axis: .vertical).lineLimit(4...10)
-                            .font(.body).lineSpacing(4).padding(16)
+                            .font(.text(.body)).lineSpacing(4).padding(16)
                             .background(MoodieTheme.surface, in: RoundedRectangle(cornerRadius: 12))
                             .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(MoodieTheme.rule, lineWidth: 0.6))
                             .accessibilityIdentifier("suggestion-reply-note")
-                        Text("This is separate from your diary note.").font(.caption).foregroundStyle(MoodieTheme.secondary)
-                        if note.count > 900 { Text("\(note.count)/1,000").font(.caption).foregroundStyle(note.count > 1000 ? .red : MoodieTheme.secondary) }
+                        Text("This is separate from your diary note.").font(.text(.caption)).foregroundStyle(MoodieTheme.secondary)
+                        if note.count > 900 { Text("\(note.count)/1,000").font(.text(.caption)).foregroundStyle(note.count > 1000 ? .red : MoodieTheme.secondary) }
                     }
                     DisclosureGroup {
                         HighlightPicker(values: $highlights).padding(.top, 12)
                     } label: {
                         VStack(alignment: .leading, spacing: 5) {
-                            Text("What stayed with you?").font(.subheadline.weight(.medium))
-                            if !highlights.isEmpty { Text(highlights.map(\.title).joined(separator: " · ")).font(.caption).foregroundStyle(MoodieTheme.secondary) }
+                            Text("What stayed with you?").font(.text(.subheadline, weight: .medium))
+                            if !highlights.isEmpty { Text(highlights.map(\.title).joined(separator: " · ")).font(.text(.caption)).foregroundStyle(MoodieTheme.secondary) }
                         }.frame(minHeight: 44)
                     }.tint(MoodieTheme.secondary)
                     Divider()
@@ -54,16 +54,16 @@ struct SuggestionReplyView: View {
                         Toggle("Include my feelings", isOn: $shareFeelings)
                         if shareFeelings { FeelingTrace(feelings: response.feelings).frame(maxWidth: .infinity, alignment: .leading) }
                         Toggle("Contains spoilers", isOn: $spoilers)
-                    }.font(.subheadline)
+                    }.font(.text(.subheadline))
                     DisclosureGroup("Preview reply") {
                         VStack(alignment: .leading, spacing: 12) {
                             ResponseDetails(enjoyment: enjoyment, highlights: highlights)
                             if !note.isEmpty { Text(note) }
                             if shareFeelings { FeelingTrace(feelings: response.feelings) }
-                            if spoilers { Label("Marked as spoilers", systemImage: "eye.slash").font(.caption) }
+                            if spoilers { Label("Marked as spoilers", systemImage: "eye.slash").font(.text(.caption)) }
                             if enjoyment == nil { Text("Choose how it landed to send your reply.").foregroundStyle(MoodieTheme.secondary) }
                         }.padding(.vertical, 12)
-                    }.font(.subheadline).tint(MoodieTheme.secondary)
+                    }.font(.text(.subheadline)).tint(MoodieTheme.secondary)
                     if let error { InlineError(message: error) }
                 }.padding(24).frame(maxWidth: 620).frame(maxWidth: .infinity)
             }.disabled(busy).scrollDismissesKeyboard(.interactively).moodieScreen()

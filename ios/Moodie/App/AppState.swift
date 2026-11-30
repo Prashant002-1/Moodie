@@ -204,7 +204,7 @@ final class AppState {
 
 }
 
-enum AppTab: Hashable { case home, search, people, diary }
+enum AppTab: Hashable { case home, tonight, people, diary, search }
 
 struct ComposerRequest: Identifiable {
     let id = UUID()

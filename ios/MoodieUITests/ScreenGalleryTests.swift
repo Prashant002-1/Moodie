@@ -53,6 +53,17 @@ final class ScreenGalleryTests: XCTestCase {
         for _ in 0..<5 where !(paths.exists && paths.isHittable) { app.swipeUp() }
         if tap(paths, wait: 2) { sleep(2); snap(app, "\(scheme)-paths"); back(app) }
 
+        app.tabBars.buttons["Tonight"].tap(); sleep(4); snap(app, "\(scheme)-tonight")
+        if tap(app.buttons["tonight-pass"], wait: 3) { sleep(2); snap(app, "\(scheme)-tonight-second") }
+        if tap(app.buttons["tonight-pass"], wait: 3) { sleep(2); snap(app, "\(scheme)-tonight-third") }
+        if tap(app.buttons["tonight-choose"], wait: 3) {
+            sleep(3); snap(app, "\(scheme)-tonight-chosen")
+            app.swipeUp(); sleep(1); snap(app, "\(scheme)-tonight-chosen-2"); app.swipeDown(); sleep(1)
+            app.tabBars.buttons["Home"].tap(); sleep(3); snap(app, "\(scheme)-home-with-tonight")
+            app.tabBars.buttons["Tonight"].tap(); sleep(2)
+            if tap(app.buttons["tonight-clear"], wait: 3) { sleep(2) }
+        }
+
         app.tabBars.buttons["Search"].tap(); sleep(2); snap(app, "\(scheme)-search")
         let field = app.searchFields.firstMatch
         if tap(field, wait: 4) {
@@ -89,8 +100,8 @@ final class ScreenGalleryTests: XCTestCase {
     }
 
     @MainActor func testPictureOfEveryScreen() {
-        XCUIDevice.shared.appearance = .dark
-        let app = XCUIApplication(); app.launch()
+        // The app owns how it looks: dark unless the person chose otherwise. The choice is read from its settings.
+        let app = XCUIApplication(); app.launchArguments += ["-appearance", "dark"]; app.launch()
         let identifier = app.textFields["auth-identifier"]
         if identifier.waitForExistence(timeout: 8) {
             snap(app, "dark-sign-in")
@@ -101,11 +112,12 @@ final class ScreenGalleryTests: XCTestCase {
         }
         walk(app, "dark")
         // The same first screens in light, to see that both hold up.
-        XCUIDevice.shared.appearance = .light
-        sleep(2)
-        app.tabBars.buttons["Home"].tap(); sleep(2); snap(app, "light-home")
-        app.tabBars.buttons["People"].tap(); sleep(2); snap(app, "light-people")
-        app.tabBars.buttons["Diary"].tap(); sleep(2); snap(app, "light-diary")
-        XCUIDevice.shared.appearance = .unspecified
+        app.terminate()
+        let light = XCUIApplication(); light.launchArguments += ["-appearance", "light"]; light.launch()
+        guard light.tabBars.buttons["Home"].waitForExistence(timeout: 20) else { snap(light, "light-no-home"); return }
+        sleep(3); snap(light, "light-home")
+        light.tabBars.buttons["Tonight"].tap(); sleep(3); snap(light, "light-tonight")
+        light.tabBars.buttons["People"].tap(); sleep(2); snap(light, "light-people")
+        light.tabBars.buttons["Diary"].tap(); sleep(2); snap(light, "light-diary")
     }
 }

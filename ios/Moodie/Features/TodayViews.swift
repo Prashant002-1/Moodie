@@ -13,13 +13,14 @@ struct TodaySection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 24) {
             if let today {
+                if let tonight = today.tonight { TonightHomeCard(choices: tonight) }
                 question(today)
                 if !today.waiting.isEmpty {
                     NavigationLink(value: SuggestionsRoute()) {
                         HStack(alignment: .firstTextBaseline) {
-                            Text(Phrase.listed(today.waiting.lines).capitalizedSentence + ".").font(.subheadline.weight(.medium))
+                            Text(Phrase.listed(today.waiting.lines).capitalizedSentence + ".").font(.text(.subheadline, weight: .medium))
                                 .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-                            Image(systemName: "chevron.right").font(.caption2.weight(.semibold)).foregroundStyle(MoodieTheme.secondary)
+                            Image(systemName: "chevron.right").font(.text(.caption2, weight: .semibold)).foregroundStyle(MoodieTheme.secondary)
                         }.frame(minHeight: 44).contentShape(Rectangle())
                     }.buttonStyle(.plain).accessibilityIdentifier("today-waiting")
                 }
@@ -28,9 +29,9 @@ struct TodaySection: View {
                 if let film = today.film, !film.paths.isEmpty {
                     VStack(alignment: .leading, spacing: 14) {
                         HStack {
-                            Text("Through people").font(.title3.weight(.semibold))
+                            Text("Through people").font(.display(.title2))
                             Spacer()
-                            NavigationLink("See all", value: PathsRoute()).font(.caption.weight(.medium)).frame(minHeight: 44)
+                            NavigationLink("See all", value: PathsRoute()).font(.text(.caption, weight: .medium)).frame(minHeight: 44)
                                 .accessibilityIdentifier("open-paths")
                         }
                         PathCard(item: film)
@@ -48,28 +49,28 @@ struct TodaySection: View {
     }
     @ViewBuilder private func question(_ today: Today) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Today’s question").font(.caption.weight(.semibold)).foregroundStyle(MoodieTheme.secondary)
-            Text(today.question.prompt).font(.system(.title2, design: .serif)).fixedSize(horizontal: false, vertical: true)
+            Text("Today’s question").font(.text(.caption, weight: .semibold)).foregroundStyle(MoodieTheme.secondary)
+            Text(today.question.prompt).font(.display(.title2)).fixedSize(horizontal: false, vertical: true)
             if let mine = today.question.mine {
                 NavigationLink(value: DailyRoute(day: today.day)) {
                     HStack(spacing: 12) {
                         Poster(path: mine.film.posterPath, width: 40, title: mine.film.title)
                         VStack(alignment: .leading, spacing: 3) {
-                            Text(mine.film.title).font(.system(.headline, design: .serif))
-                            Text(today.question.total == 0 ? "You are the first to answer." : "See what everyone chose").font(.subheadline).foregroundStyle(MoodieTheme.secondary)
+                            Text(mine.film.title).font(.display(.headline))
+                            Text(today.question.total == 0 ? "You are the first to answer." : "See what everyone chose").font(.text(.subheadline)).foregroundStyle(MoodieTheme.secondary)
                         }
                         Spacer(minLength: 0)
-                        Image(systemName: "chevron.right").font(.caption2.weight(.semibold)).foregroundStyle(MoodieTheme.secondary)
+                        Image(systemName: "chevron.right").font(.text(.caption2, weight: .semibold)).foregroundStyle(MoodieTheme.secondary)
                     }.contentShape(Rectangle())
                 }.buttonStyle(.plain).accessibilityIdentifier("open-daily")
             } else {
                 if !today.question.friends.isEmpty {
                     Text("\(Phrase.listed(today.question.friends.prefix(2).map(\.username), more: today.question.friends.count - 2)) \(today.question.friends.count == 1 ? "has" : "have") answered.")
-                        .font(.subheadline).foregroundStyle(MoodieTheme.secondary)
+                        .font(.text(.subheadline)).foregroundStyle(MoodieTheme.secondary)
                 }
                 HStack(spacing: 16) {
                     Button("Answer with a film") { answering = true }.buttonStyle(MoodieActionStyle()).accessibilityIdentifier("answer-question")
-                    NavigationLink("Yesterday", value: DailyRoute(day: today.day)).font(.subheadline).frame(minHeight: 44)
+                    NavigationLink("Yesterday", value: DailyRoute(day: today.day)).font(.text(.subheadline)).frame(minHeight: 44)
                 }
             }
         }
@@ -93,10 +94,10 @@ struct MemoryRow: View {
             HStack(alignment: .top, spacing: 14) {
                 Poster(path: memory.entry.posterPath, width: 48, title: memory.entry.title)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(memory.title).font(.caption.weight(.semibold)).foregroundStyle(MoodieTheme.secondary)
-                    Text(memory.entry.title).font(.system(.headline, design: .serif))
-                    if let enjoyment = memory.entry.enjoyment { Text(enjoyment.title).font(.subheadline).foregroundStyle(MoodieTheme.secondary) }
-                    if !memory.entry.note.isEmpty { Text(memory.entry.note).font(.subheadline).lineLimit(2) }
+                    Text(memory.title).font(.text(.caption, weight: .semibold)).foregroundStyle(MoodieTheme.secondary)
+                    Text(memory.entry.title).font(.display(.headline))
+                    if let enjoyment = memory.entry.enjoyment { Text(enjoyment.title).font(.text(.subheadline)).foregroundStyle(MoodieTheme.secondary) }
+                    if !memory.entry.note.isEmpty { Text(memory.entry.note).font(.display(.callout)).lineLimit(2) }
                 }.frame(maxWidth: .infinity, alignment: .leading)
             }.contentShape(Rectangle())
         }.buttonStyle(.plain).accessibilityIdentifier("today-memory")
@@ -115,18 +116,18 @@ struct DailyView: View {
             VStack(alignment: .leading, spacing: 24) {
                 if let daily {
                     VStack(alignment: .leading, spacing: 10) {
-                        Text("Today’s question").font(.caption.weight(.semibold)).foregroundStyle(MoodieTheme.secondary)
-                        Text(daily.question.prompt).font(.system(.title, design: .serif)).fixedSize(horizontal: false, vertical: true)
+                        Text("Today’s question").font(.text(.caption, weight: .semibold)).foregroundStyle(MoodieTheme.secondary)
+                        Text(daily.question.prompt).font(.display(.title)).fixedSize(horizontal: false, vertical: true)
                         if daily.revealed {
-                            if daily.answers.isEmpty { Text("Nobody has answered yet.").font(.subheadline).foregroundStyle(MoodieTheme.secondary) }
+                            if daily.answers.isEmpty { Text("Nobody has answered yet.").font(.text(.subheadline)).foregroundStyle(MoodieTheme.secondary) }
                         } else if let waiting = daily.waitingLine {
-                            Text(waiting).font(.subheadline).foregroundStyle(MoodieTheme.secondary)
+                            Text(waiting).font(.text(.subheadline)).foregroundStyle(MoodieTheme.secondary)
                         }
                         if daily.open {
                             HStack(spacing: 16) {
                                 Button(daily.mine == nil ? "Answer with a film" : "Change your answer") { answering = true }
                                     .buttonStyle(MoodieActionStyle(primary: daily.mine == nil)).accessibilityIdentifier("answer-question")
-                                if daily.mine != nil { Button("Take it back") { Task { await clear() } }.font(.subheadline).frame(minHeight: 44) }
+                                if daily.mine != nil { Button("Take it back") { Task { await clear() } }.font(.text(.subheadline)).frame(minHeight: 44) }
                             }
                         }
                     }
@@ -134,8 +135,8 @@ struct DailyView: View {
                     if let previous = daily.previous, !previous.answers.isEmpty {
                         Divider()
                         VStack(alignment: .leading, spacing: 16) {
-                            Text("Yesterday").font(.caption.weight(.semibold)).foregroundStyle(MoodieTheme.secondary)
-                            Text(previous.question.prompt).font(.system(.title3, design: .serif)).fixedSize(horizontal: false, vertical: true)
+                            Text("Yesterday").font(.text(.caption, weight: .semibold)).foregroundStyle(MoodieTheme.secondary)
+                            Text(previous.question.prompt).font(.display(.title3)).fixedSize(horizontal: false, vertical: true)
                             ForEach(previous.answers) { group in DailyGroupRow(group: group) }
                         }
                     }
@@ -166,11 +167,11 @@ struct DailyGroupRow: View {
             HStack(alignment: .top, spacing: 14) {
                 Poster(path: group.film.posterPath, width: 52, title: group.film.title)
                 VStack(alignment: .leading, spacing: 5) {
-                    Text(group.film.title).font(.system(.headline, design: .serif)).fixedSize(horizontal: false, vertical: true)
-                    if !group.film.year.isEmpty { Text(group.film.year).font(.caption).foregroundStyle(MoodieTheme.secondary) }
+                    Text(group.film.title).font(.display(.headline)).fixedSize(horizontal: false, vertical: true)
+                    if !group.film.year.isEmpty { Text(group.film.year).font(.text(.caption)).foregroundStyle(MoodieTheme.secondary) }
                     HStack(spacing: 8) {
                         HStack(spacing: -6) { ForEach(group.people.prefix(4)) { person in Avatar(name: person.username, size: 22) } }
-                        Text(group.who).font(.subheadline.weight(group.you ? .semibold : .regular)).fixedSize(horizontal: false, vertical: true)
+                        Text(group.who).font(.text(.subheadline, weight: group.you ? .semibold : .regular)).fixedSize(horizontal: false, vertical: true)
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading)
             }.contentShape(Rectangle())
@@ -195,7 +196,7 @@ struct DailyAnswerSheet: View {
     var body: some View {
         NavigationStack {
             List {
-                Section { Text(prompt).font(.system(.title3, design: .serif)).listRowBackground(Color.clear) }
+                Section { Text(prompt).font(.display(.title3)).listRowBackground(Color.clear) }
                 if let chosen {
                     Section {
                         FilmRow(film: chosen)

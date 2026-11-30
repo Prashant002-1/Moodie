@@ -95,6 +95,7 @@ private func encoded<T: Encodable>(_ value: T) throws -> [String: Any] {
         .introductionActed(.followed, reason: .followsYou), .recipientChosen(suggested: true, position: 1), .recipientChosen(suggested: false),
         .dailyOpened(from: .notification, answered: false), .notificationPermissionAnswered(after: .recommendation, result: .provisional),
         .notificationListOpened(unread: 4), .composerLeft(.recommendation, at: .reason), .searchDone(.people, found: false),
+        .tonightActed(.chose, from: .friend, position: 0), .tonightActed(.cleared, from: .none),
     ]
     @Test func everyEventTheAppCanSendIsOnThePublishedListWithAllowedValues() throws {
         let list = try published()

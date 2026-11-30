@@ -35,7 +35,7 @@ struct Avatar: View {
     var body: some View {
         let tones: [Color] = [MoodieTheme.accent, MoodieTheme.color(.sad), MoodieTheme.color(.surprised), MoodieTheme.color(.fearful)]
         let index = name.unicodeScalars.reduce(0) { ($0 + Int($1.value)) % tones.count }
-        Text(String(name.prefix(1)).uppercased()).font(.system(size: size * 0.42, weight: .medium))
+        Text(String(name.prefix(1)).uppercased()).font(.custom(Typeface.text(.bold), size: size * 0.42))
             .frame(width: size, height: size).foregroundStyle(MoodieTheme.ink)
             .background(tones[index].opacity(0.13), in: Circle())
             .overlay(Circle().strokeBorder(tones[index].opacity(0.12), lineWidth: 0.6)).accessibilityHidden(true)
@@ -49,7 +49,7 @@ struct Poster: View {
         AsyncImage(url: Artwork.url(path: path)) { image in image.resizable().scaledToFill() }
         placeholder: {
             Rectangle().fill(MoodieTheme.ink.opacity(0.07)).overlay(alignment: .bottomLeading) {
-                if let title { Text(title).font(.system(size: min(14, width * 0.18), design: .serif)).lineLimit(4).padding(8).foregroundStyle(MoodieTheme.secondary) }
+                if let title { Text(title).font(.custom(Typeface.display(.semibold), size: min(15, width * 0.19))).lineLimit(4).padding(8).foregroundStyle(MoodieTheme.secondary) }
             }
         }
         .frame(width: width, height: width * 1.5).clipShape(RoundedRectangle(cornerRadius: 4))
@@ -64,7 +64,7 @@ struct FeelingTrace: View {
     var body: some View {
         let words = feelings.ordered.map(\.title)
         if !words.isEmpty {
-            Text(words.joined(separator: " · ")).font(.caption.weight(.medium)).foregroundStyle(MoodieTheme.secondary)
+            Text(words.joined(separator: " · ")).font(.text(.caption, weight: .medium)).foregroundStyle(MoodieTheme.secondary)
                 .accessibilityLabel("Feelings: \(words.joined(separator: ", "))")
         }
     }
@@ -74,7 +74,7 @@ struct InlineError: View {
     var retry: (() -> Void)?
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Label(message, systemImage: "exclamationmark.circle").font(.callout)
+            Label(message, systemImage: "exclamationmark.circle").font(.text(.callout))
             if let retry { Button("Try again", action: retry).buttonStyle(.bordered) }
         }.padding().frame(maxWidth: .infinity, alignment: .leading)
             .background(MoodieTheme.surface, in: RoundedRectangle(cornerRadius: 12))
@@ -87,9 +87,9 @@ struct FilmRow: View {
         HStack(alignment: .center, spacing: 16) {
             Poster(path: film.posterPath, width: 58, title: film.title)
             VStack(alignment: .leading, spacing: 5) {
-                Text(film.title).font(.system(.title3, design: .serif)).foregroundStyle(MoodieTheme.ink)
-                if !film.year.isEmpty { Text(film.year).font(.subheadline).foregroundStyle(MoodieTheme.secondary) }
-                if let runtime = film.runtime, runtime > 0 { Text("\(runtime) min").font(.caption).foregroundStyle(MoodieTheme.secondary) }
+                Text(film.title).font(.display(.title3)).foregroundStyle(MoodieTheme.ink)
+                if !film.year.isEmpty { Text(film.year).font(.text(.subheadline)).foregroundStyle(MoodieTheme.secondary) }
+                if let runtime = film.runtime, runtime > 0 { Text("\(runtime) min").font(.text(.caption)).foregroundStyle(MoodieTheme.secondary) }
             }
             Spacer(minLength: 0)
         }.padding(.vertical, 7).contentShape(Rectangle())
@@ -107,8 +107,8 @@ struct PageHeading: View {
     var subtitle: String?
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(title).font(.system(.largeTitle, design: .serif)).foregroundStyle(MoodieTheme.ink)
-            if let subtitle { Text(subtitle).font(.subheadline).foregroundStyle(MoodieTheme.secondary) }
+            Text(title).font(.display(.largeTitle)).foregroundStyle(MoodieTheme.ink)
+            if let subtitle { Text(subtitle).font(.text(.subheadline)).foregroundStyle(MoodieTheme.secondary) }
         }.frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 12)
     }
 }

@@ -20,9 +20,9 @@ struct PathCard: View {
             EmptyView()
         } else if aside {
             HStack(alignment: .firstTextBaseline) {
-                Text("\(item.film.title) will not be offered again.").font(.subheadline).foregroundStyle(MoodieTheme.secondary)
+                Text("\(item.film.title) will not be offered again.").font(.text(.subheadline)).foregroundStyle(MoodieTheme.secondary)
                 Spacer(minLength: 8)
-                Button("Undo") { Task { await set(hidden: false) } }.font(.subheadline.weight(.medium)).frame(minHeight: 44).disabled(busy)
+                Button("Undo") { Task { await set(hidden: false) } }.font(.text(.subheadline, weight: .medium)).frame(minHeight: 44).disabled(busy)
             }
         } else {
             HStack(alignment: .top, spacing: 16) {
@@ -31,29 +31,29 @@ struct PathCard: View {
                 VStack(alignment: .leading, spacing: 8) {
                     NavigationLink(value: item.film) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(item.film.title).font(.system(.title3, design: .serif)).fixedSize(horizontal: false, vertical: true)
-                            if !item.film.year.isEmpty { Text(item.film.year).font(.caption).foregroundStyle(MoodieTheme.secondary) }
+                            Text(item.film.title).font(.display(.title3)).fixedSize(horizontal: false, vertical: true)
+                            if !item.film.year.isEmpty { Text(item.film.year).font(.text(.caption)).foregroundStyle(MoodieTheme.secondary) }
                         }.frame(maxWidth: .infinity, alignment: .leading)
                     }.buttonStyle(.plain)
                     NavigationLink(value: MemberRoute(username: lead.person.username)) {
                         HStack(spacing: 8) {
                             Avatar(name: lead.person.username, size: 22)
-                            Text(lead.lead).font(.subheadline.weight(.medium)).fixedSize(horizontal: false, vertical: true)
+                            Text(lead.lead).font(.text(.subheadline, weight: .medium)).fixedSize(horizontal: false, vertical: true)
                         }.frame(minHeight: 30, alignment: .leading)
                     }.buttonStyle(.plain)
                     if !lead.response.feelings.isEmpty {
-                        Text(lead.response.feelings.map(\.title).joined(separator: " · ")).font(.caption).foregroundStyle(MoodieTheme.secondary)
+                        Text(lead.response.feelings.map(\.title).joined(separator: " · ")).font(.text(.caption)).foregroundStyle(MoodieTheme.secondary)
                     }
                     if !lead.response.note.isEmpty {
                         NavigationLink(value: ActivityResponseRoute(id: lead.response.id)) {
-                            Text(lead.response.note).font(.body).lineSpacing(3).lineLimit(3).frame(maxWidth: .infinity, alignment: .leading)
+                            Text(lead.response.note).font(.display(.body)).lineSpacing(3).lineLimit(3).frame(maxWidth: .infinity, alignment: .leading)
                         }.buttonStyle(.plain)
                     }
                     if let why = lead.reason.sentence(person: lead.person.username) {
-                        Text(why).font(.subheadline).foregroundStyle(MoodieTheme.secondary).fixedSize(horizontal: false, vertical: true)
+                        Text(why).font(.text(.subheadline)).foregroundStyle(MoodieTheme.secondary).fixedSize(horizontal: false, vertical: true)
                     }
-                    if let also = item.also { Text(also).font(.caption).foregroundStyle(MoodieTheme.secondary) }
-                    if let notFor = item.notFor { Text(notFor).font(.caption).foregroundStyle(MoodieTheme.secondary) }
+                    if let also = item.also { Text(also).font(.text(.caption)).foregroundStyle(MoodieTheme.secondary) }
+                    if let notFor = item.notFor { Text(notFor).font(.text(.caption)).foregroundStyle(MoodieTheme.secondary) }
                     ViewThatFits(in: .horizontal) {
                         HStack(spacing: 16) { actions }
                         VStack(alignment: .leading, spacing: 0) { actions }
@@ -68,8 +68,8 @@ struct PathCard: View {
     }
     @ViewBuilder private var actions: some View {
         KeepRecommendationButton(sourceEntryId: lead.response.id, compact: true)
-        Button("Seen it") { state.log(.pathActed(.seen, on: surface, reason: lead.reason.usage, position: position)); state.composer = ComposerRequest(film: item.film) }.font(.subheadline).frame(minHeight: 44)
-        Button("Not for me") { Task { await set(hidden: true) } }.font(.subheadline).frame(minHeight: 44).disabled(busy)
+        Button("Seen it") { state.log(.pathActed(.seen, on: surface, reason: lead.reason.usage, position: position)); state.composer = ComposerRequest(film: item.film) }.font(.text(.subheadline)).frame(minHeight: 44)
+        Button("Not for me") { Task { await set(hidden: true) } }.font(.text(.subheadline)).frame(minHeight: 44).disabled(busy)
             .accessibilityLabel("\(item.film.title) is not for me")
     }
     private func set(hidden: Bool) async {
@@ -100,7 +100,7 @@ struct PathsView: View {
                 if let error { InlineError(message: error) { Task { await load(reset: true) } } }
                 if loaded && films.isEmpty && error == nil {
                     Text(connected ? "Nothing new through the people you know." : "Films reach you here through people: the ones you follow, and the ones who felt the way you did about a film.")
-                        .font(.subheadline).foregroundStyle(MoodieTheme.secondary)
+                        .font(.text(.subheadline)).foregroundStyle(MoodieTheme.secondary)
                     StarterFilmsSection()
                 }
                 if next != nil { Button("More films") { Task { await load(reset: false) } }.frame(maxWidth: .infinity).frame(minHeight: 44).disabled(loading) }
@@ -132,18 +132,18 @@ struct IntroductionsSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             if !people.isEmpty {
-                Text("People to meet").font(.title3.weight(.semibold))
+                Text("People to meet").font(.display(.title2))
                 ForEach(people) { person in
                     HStack(alignment: .top, spacing: 12) {
                         NavigationLink(value: MemberRoute(username: person.username)) { Avatar(name: person.username, size: 34) }
                             .buttonStyle(.plain).accessibilityLabel("Open \(person.username)’s profile")
                         VStack(alignment: .leading, spacing: 3) {
-                            NavigationLink(value: MemberRoute(username: person.username)) { Text(person.username).font(.headline) }.buttonStyle(.plain)
-                            Text(person.reasons.joined(separator: " ")).font(.subheadline).foregroundStyle(MoodieTheme.secondary)
+                            NavigationLink(value: MemberRoute(username: person.username)) { Text(person.username).font(.text(.headline)) }.buttonStyle(.plain)
+                            Text(person.reasons.joined(separator: " ")).font(.text(.subheadline)).foregroundStyle(MoodieTheme.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
                         }.frame(maxWidth: .infinity, alignment: .leading)
                         Button(followed.contains(person.id) ? "Following" : "Follow") { Task { await toggle(person) } }
-                            .font(.caption.weight(.medium)).padding(.horizontal, 12).frame(minHeight: 44)
+                            .font(.text(.caption, weight: .medium)).padding(.horizontal, 12).frame(minHeight: 44)
                             .background(MoodieTheme.ink.opacity(followed.contains(person.id) ? 0.04 : 0.08), in: RoundedRectangle(cornerRadius: 10))
                             .buttonStyle(.plain).disabled(busy != nil)
                             .accessibilityLabel(followed.contains(person.id) ? "Unfollow \(person.username)" : "Follow \(person.username)")
@@ -184,8 +184,8 @@ struct StarterFilmsSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             if !films.isEmpty {
-                Text("Seen any of these?").font(.title3.weight(.semibold))
-                Text("Tap a film and say how it was.").font(.subheadline).foregroundStyle(MoodieTheme.secondary)
+                Text("Seen any of these?").font(.display(.title2))
+                Text("Tap a film and say how it was.").font(.text(.subheadline)).foregroundStyle(MoodieTheme.secondary)
                 LazyVGrid(columns: columns, alignment: .leading, spacing: 16) {
                     ForEach(films) { film in
                         Button { asking = film } label: {
@@ -194,11 +194,11 @@ struct StarterFilmsSection: View {
                                     .opacity(answers[film.id] == nil ? 1 : 0.3)
                                     .overlay {
                                         if let given = answers[film.id] {
-                                            Text(given.title).font(.system(.headline, design: .serif).italic()).multilineTextAlignment(.center)
+                                            Text(given.title).font(.display(.headline, weight: .medium, italic: true)).multilineTextAlignment(.center)
                                                 .rotationEffect(.degrees(-7)).padding(6)
                                         }
                                     }
-                                Text(film.title).font(.caption).foregroundStyle(MoodieTheme.secondary).lineLimit(2)
+                                Text(film.title).font(.text(.caption)).foregroundStyle(MoodieTheme.secondary).lineLimit(2)
                             }.frame(width: 96, alignment: .leading)
                         }.buttonStyle(.plain).disabled(busy)
                             .accessibilityLabel(answers[film.id].map { "\(film.title): \($0.title). Change" } ?? "I have seen \(film.title)")
@@ -208,7 +208,7 @@ struct StarterFilmsSection: View {
                 Picker("Who can see these answers", selection: $everyone) {
                     Text("Everyone").tag(true); Text("Only me").tag(false)
                 }.pickerStyle(.segmented).disabled(busy)
-                Text("Who can see these answers").font(.caption).foregroundStyle(MoodieTheme.secondary)
+                Text("Who can see these answers").font(.text(.caption)).foregroundStyle(MoodieTheme.secondary)
             }
         }
         .task(id: state.user?.id) { await load() }
@@ -252,7 +252,7 @@ struct FilmVoicesLine: View {
             if let voices, !voices.voices.isEmpty {
                 HStack(alignment: .top, spacing: 10) {
                     HStack(spacing: -6) { ForEach(voices.voices.prefix(4)) { voice in Avatar(name: voice.person.username, size: 22) } }
-                    Text(voices.sentence).font(.subheadline).foregroundStyle(MoodieTheme.secondary).fixedSize(horizontal: false, vertical: true)
+                    Text(voices.sentence).font(.text(.subheadline)).foregroundStyle(MoodieTheme.secondary).fixedSize(horizontal: false, vertical: true)
                 }.accessibilityElement(children: .combine)
             }
         }.task(id: "\(filmId)-\(state.revision)") {
@@ -269,7 +269,7 @@ struct TieLines: View {
     var body: some View {
         Group {
             if let tie, !tie.sentences(person: username).isEmpty {
-                Text(tie.sentences(person: username).joined(separator: " ")).font(.subheadline).foregroundStyle(MoodieTheme.secondary)
+                Text(tie.sentences(person: username).joined(separator: " ")).font(.text(.subheadline)).foregroundStyle(MoodieTheme.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }.task(id: username) {
@@ -288,16 +288,16 @@ struct PassItOnSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             if !people.isEmpty {
-                Text("Who might like it?").font(.headline)
+                Text("Who might like it?").font(.text(.headline))
                 ForEach(people) { person in
                     Button { compose(SuggestionComposerRequest(film: film, recipient: Member(id: person.id, username: person.username, bio: person.bio), sourceEntryId: sourceEntryId)) } label: {
                         HStack(alignment: .top, spacing: 12) {
                             Avatar(name: person.username, size: 30)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(person.username).font(.subheadline.weight(.semibold))
-                                if let why = person.why { Text(why).font(.caption).foregroundStyle(MoodieTheme.secondary).fixedSize(horizontal: false, vertical: true) }
+                                Text(person.username).font(.text(.subheadline, weight: .semibold))
+                                if let why = person.why { Text(why).font(.text(.caption)).foregroundStyle(MoodieTheme.secondary).fixedSize(horizontal: false, vertical: true) }
                             }.frame(maxWidth: .infinity, alignment: .leading)
-                            Image(systemName: "paperplane").font(.caption).foregroundStyle(MoodieTheme.secondary).padding(.top, 4)
+                            Image(systemName: "paperplane").font(.text(.caption)).foregroundStyle(MoodieTheme.secondary).padding(.top, 4)
                         }.frame(minHeight: 44).contentShape(Rectangle())
                     }.buttonStyle(.plain).accessibilityLabel("Recommend \(film.title) to \(person.username)")
                 }

@@ -21,7 +21,7 @@ struct HomeView: View {
                     TodaySection()
                     SuggestionsHomeSection()
                 }
-                if scope == "For you", !responses.isEmpty { Text(responseHeading).font(.title3.weight(.semibold)) }
+                if scope == "For you", !responses.isEmpty { Text(responseHeading).font(.display(.title2)) }
                 ForEach(responses) { response in ResponseCard(response: response); Divider() }
                 if loading && responses.isEmpty { ProgressView().frame(maxWidth: .infinity).padding(24) }
                 if let error { InlineError(message: error) { Task { await load() } } }
@@ -45,7 +45,7 @@ struct HomeView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .principal) {
-                    Text("Moodie").font(.system(.title2, design: .serif).weight(.medium))
+                    Text("Moodie").font(.display(.title2, weight: .medium))
                 }
                 ToolbarItem(placement: .topBarLeading) {
                     NavigationLink(value: NotificationsRoute()) { Label(state.unread > 0 ? "Notifications, \(state.unread) unread" : "Notifications", systemImage: state.unread > 0 ? "bell.badge" : "bell").labelStyle(.iconOnly) }
@@ -101,9 +101,9 @@ struct FilmShelf: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Text(title).font(.headline)
+                Text(title).font(.text(.headline))
                 Spacer()
-                if let more { Button("See all", action: more).font(.caption).frame(minHeight: 44) }
+                if let more { Button("See all", action: more).font(.text(.caption)).frame(minHeight: 44) }
             }
             ScrollView(.horizontal) {
                 HStack(alignment: .top, spacing: 16) {
@@ -111,8 +111,8 @@ struct FilmShelf: View {
                         NavigationLink(value: film) {
                             VStack(alignment: .leading, spacing: 9) {
                                 Poster(path: film.posterPath, width: 110, title: film.title)
-                                Text(film.title).font(.subheadline.weight(.medium)).foregroundStyle(MoodieTheme.ink).lineLimit(2)
-                                if let source = film.recommendedBy?.first { Text("Through \(source.username)").font(.caption).foregroundStyle(MoodieTheme.secondary) }
+                                Text(film.title).font(.text(.subheadline, weight: .medium)).foregroundStyle(MoodieTheme.ink).lineLimit(2)
+                                if let source = film.recommendedBy?.first { Text("Through \(source.username)").font(.text(.caption)).foregroundStyle(MoodieTheme.secondary) }
                             }.frame(width: 110, alignment: .leading)
                         }.buttonStyle(.plain)
                     }
@@ -135,14 +135,14 @@ struct RecommendationCard: View {
                         NavigationLink(value: MemberRoute(username: source.username)) {
                             HStack(spacing: 8) {
                                 Avatar(name: source.username, size: 24)
-                                Text("Through \(source.username)").font(.caption.weight(.medium))
+                                Text("Through \(source.username)").font(.text(.caption, weight: .medium))
                             }
                         }.buttonStyle(.plain)
                     }
                     NavigationLink(value: film) {
                         VStack(alignment: .leading, spacing: 5) {
-                            Text(film.title).font(.system(.title2, design: .serif)).fixedSize(horizontal: false, vertical: true)
-                            Text(film.year).font(.caption).foregroundStyle(MoodieTheme.secondary)
+                            Text(film.title).font(.display(.title2)).fixedSize(horizontal: false, vertical: true)
+                            Text(film.year).font(.text(.caption)).foregroundStyle(MoodieTheme.secondary)
                         }.frame(maxWidth: .infinity, alignment: .leading)
                     }.buttonStyle(.plain)
                 }
@@ -151,17 +151,17 @@ struct RecommendationCard: View {
             }
             if let source = film.recommendedBy?.first {
                 NavigationLink(value: ActivityResponseRoute(id: source.responseId)) {
-                    Text(source.responseNote).font(.body).lineSpacing(3).lineLimit(3)
+                    Text(source.responseNote).font(.text(.body)).lineSpacing(3).lineLimit(3)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }.buttonStyle(.plain)
                 Text(source.responseFeelings.map(\.title).joined(separator: " · "))
-                    .font(.caption.weight(.medium)).foregroundStyle(MoodieTheme.secondary)
+                    .font(.text(.caption, weight: .medium)).foregroundStyle(MoodieTheme.secondary)
                 (typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))) {
                     Button { comparison = true } label: {
                         HStack(spacing: 6) {
                             Text("Through ") + Text(source.sharedFilmTitle).fontWeight(.medium)
-                            Image(systemName: "arrow.up.right").font(.caption2)
-                        }.font(.caption).foregroundStyle(MoodieTheme.secondary).frame(minHeight: 44, alignment: .leading)
+                            Image(systemName: "arrow.up.right").font(.text(.caption2))
+                        }.font(.text(.caption)).foregroundStyle(MoodieTheme.secondary).frame(minHeight: 44, alignment: .leading)
                     }.buttonStyle(.plain).accessibilityLabel("Your common ground: \(source.sharedFilmTitle)")
                     if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
                     KeepRecommendationButton(sourceEntryId: source.responseId, compact: true)
@@ -189,24 +189,24 @@ struct ConnectionView: View {
                         }.buttonStyle(.plain)
                     } else { PageHeading(title: source.sharedFilmTitle, subtitle: "The film you have in common") }
                     VStack(alignment: .leading, spacing: 10) {
-                        Text("You").font(.headline); Text(source.viewerSharedNote.isEmpty ? "You recorded feelings for this film." : source.viewerSharedNote)
+                        Text("You").font(.text(.headline)); Text(source.viewerSharedNote.isEmpty ? "You recorded feelings for this film." : source.viewerSharedNote)
                         if let feelings = source.viewerSharedFeelings { FeelingTrace(feelings: feelings) }
                     }
                     Divider()
                     VStack(alignment: .leading, spacing: 10) {
-                        NavigationLink(value: MemberRoute(username: source.username)) { Text(source.username).font(.headline) }
+                        NavigationLink(value: MemberRoute(username: source.username)) { Text(source.username).font(.text(.headline)) }
                         Text(source.personSharedNote)
                         if let feelings = source.personSharedFeelings { FeelingTrace(feelings: feelings) }
-                        else { Text(source.sharedFeelings.map(\.title).joined(separator: " · ")).font(.subheadline).foregroundStyle(MoodieTheme.secondary) }
+                        else { Text(source.sharedFeelings.map(\.title).joined(separator: " · ")).font(.text(.subheadline)).foregroundStyle(MoodieTheme.secondary) }
                         if let id = source.sharedResponseId {
                             NavigationLink(value: ActivityResponseRoute(id: id)) { Text("Read their response").frame(minHeight: 44).contentShape(Rectangle()) }
                         }
                     }
                     Divider()
-                    Text("Then, \(source.username) watched \(film.title).").font(.system(.title2, design: .serif))
+                    Text("Then, \(source.username) watched \(film.title).").font(.display(.title2))
                     Text(source.responseNote)
                     Text(source.responseFeelings.map(\.title).joined(separator: " · "))
-                        .font(.subheadline).foregroundStyle(MoodieTheme.secondary)
+                        .font(.text(.subheadline)).foregroundStyle(MoodieTheme.secondary)
                     NavigationLink(value: ActivityResponseRoute(id: source.responseId)) {
                         Text("Read the response to \(film.title)").frame(minHeight: 44).contentShape(Rectangle())
                     }

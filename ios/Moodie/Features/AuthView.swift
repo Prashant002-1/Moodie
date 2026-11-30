@@ -30,20 +30,20 @@ struct AuthView: View {
             ScrollViewReader { scroll in
             ScrollView {
                 VStack(alignment: .leading, spacing: 28) {
-                    HStack(spacing: 10) { BrandMark(); Text("Moodie").font(.system(.title2, design: .serif)) }
+                    HStack(spacing: 10) { BrandMark(); Text("Moodie").font(.display(.title2)) }
                         .padding(.top, 24).id("account-start")
                     if mode == .register {
                         VStack(alignment: .leading, spacing: 12) {
-                            Text("No two people feel the same.").font(.system(.largeTitle, design: .serif))
+                            Text("No two people feel the same.").font(.display(.largeTitle))
                                 .fixedSize(horizontal: false, vertical: true)
                             Text("Keep what a film left with you. Find your next one through someone else.")
-                                .font(.subheadline).foregroundStyle(MoodieTheme.secondary)
+                                .font(.text(.subheadline)).foregroundStyle(MoodieTheme.secondary)
                         }
                     } else if mode == .recover {
                         VStack(alignment: .leading, spacing: 12) {
-                            Text("Recover your account").font(.system(.title, design: .serif))
+                            Text("Recover your account").font(.display(.title))
                             Text("Use the recovery code you saved when you created your account.")
-                                .font(.subheadline).foregroundStyle(MoodieTheme.secondary)
+                                .font(.text(.subheadline)).foregroundStyle(MoodieTheme.secondary)
                         }
                     }
                     VStack(alignment: .leading, spacing: 18) {
@@ -65,7 +65,7 @@ struct AuthView: View {
                                     .focused($focused, equals: .username).submitLabel(.next)
                                     .onSubmit { focused = .password }.accessibilityIdentifier("auth-username")
                             }
-                            Text("3–30 lowercase letters, numbers, or underscores.").font(.caption).foregroundStyle(MoodieTheme.secondary)
+                            Text("3–30 lowercase letters, numbers, or underscores.").font(.text(.caption)).foregroundStyle(MoodieTheme.secondary)
                         }
                         if mode == .recover {
                             field("Recovery code") {
@@ -94,19 +94,19 @@ struct AuthView: View {
                         }.buttonStyle(MoodieActionStyle()).disabled(!valid || busy).accessibilityIdentifier("auth-submit")
                         if mode == .signIn {
                             Button("Forgot your password?") { mode = .recover; error = nil; password = "" }
-                                .font(.subheadline).frame(minHeight: 44).disabled(busy)
+                                .font(.text(.subheadline)).frame(minHeight: 44).disabled(busy)
                         } else if mode == .recover {
                             Button("Back to sign in") { mode = .signIn; error = nil; password = "" }
-                                .font(.subheadline).frame(minHeight: 44).disabled(busy)
+                                .font(.text(.subheadline)).frame(minHeight: 44).disabled(busy)
                         }
                     }
                     VStack(alignment: .leading, spacing: 10) {
-                        if mode == .register { Text("Your diary starts private. You choose which responses to share.").font(.footnote) }
+                        if mode == .register { Text("Your diary starts private. You choose which responses to share.").font(.text(.footnote)) }
                         WrappingLayout(spacing: 20, rowSpacing: 0) {
                             NavigationLink("Privacy") { PolicyView(kind: .privacy) }.frame(minHeight: 44)
                             NavigationLink("Terms") { PolicyView(kind: .terms) }.frame(minHeight: 44)
                             NavigationLink("Community guidelines") { PolicyView(kind: .community) }.frame(minHeight: 44)
-                        }.font(.footnote)
+                        }.font(.text(.footnote))
                     }.foregroundStyle(MoodieTheme.secondary)
                 }.frame(maxWidth: 470).padding(.horizontal, 24).padding(.bottom, 30).frame(maxWidth: .infinity)
             }.scrollDismissesKeyboard(.interactively).moodieScreen()
@@ -122,8 +122,8 @@ struct AuthView: View {
         VStack(alignment: .leading, spacing: 4) {
             Toggle("I am \(minimumAge) or older", isOn: $oldEnough).accessibilityIdentifier("auth-age")
             Toggle("I accept the terms of use", isOn: $acceptedTerms).accessibilityIdentifier("auth-terms")
-            Text("The terms and how Moodie handles your data are linked below.").font(.caption).foregroundStyle(MoodieTheme.secondary)
-        }.font(.subheadline).disabled(busy)
+            Text("The terms and how Moodie handles your data are linked below.").font(.text(.caption)).foregroundStyle(MoodieTheme.secondary)
+        }.font(.text(.subheadline)).disabled(busy)
             .task {
                 // The age is the server's to say. If it cannot be asked, the app's own number stands.
                 if let needs: JoinRequirements = try? await state.api.get("auth/requirements") { minimumAge = needs.minimumAge }
@@ -131,7 +131,7 @@ struct AuthView: View {
     }
     private func field<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(title).font(.subheadline.weight(.medium))
+            Text(title).font(.text(.subheadline, weight: .medium))
             content().accessibilityLabel(title).disabled(busy)
                 .padding(14).background(MoodieTheme.surface, in: RoundedRectangle(cornerRadius: 10))
                 .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(MoodieTheme.rule, lineWidth: 0.6))
@@ -161,7 +161,7 @@ struct RecoveryCodeView: View {
         NavigationStack {
             Form {
                 Section {
-                    Text("Keep your recovery code").font(.system(.title, design: .serif))
+                    Text("Keep your recovery code").font(.display(.title))
                     Text("Save this in your password manager. You’ll need it to reset your password if you lose access.")
                     Text(code).font(.body.monospaced()).textSelection(.enabled).privacySensitive()
                 }

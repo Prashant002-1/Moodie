@@ -20,20 +20,20 @@ struct ResponseCard: View {
                         NavigationLink(value: MemberRoute(username: response.username)) {
                             HStack(spacing: 8) {
                                 Avatar(name: response.username, size: 26)
-                                Text(response.username).font(.subheadline.weight(.semibold))
+                                Text(response.username).font(.text(.subheadline, weight: .semibold))
                             }.frame(minHeight: 44, alignment: .leading).contentShape(Rectangle())
                         }.buttonStyle(.plain)
                     }
                     if showsFilm {
                         NavigationLink(value: response.film) {
-                            Text(response.title).font(.system(expanded ? .title : .title2, design: .serif))
+                            Text(response.title).font(.display(expanded ? .title : .title2))
                                 .fixedSize(horizontal: false, vertical: true)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                         }.buttonStyle(.plain)
                     }
                     Text((Day.date(from: String(response.watchedOn.prefix(10))) ?? Date()).formatted(.dateTime.month(.abbreviated).day().year())
                          + (response.visibility == "private" ? " · Private" : ""))
-                        .font(.caption).foregroundStyle(MoodieTheme.secondary)
+                        .font(.text(.caption)).foregroundStyle(MoodieTheme.secondary)
                 }.frame(maxWidth: .infinity, alignment: .leading)
                 if showsFilm {
                     NavigationLink(value: response.film) {
@@ -43,11 +43,11 @@ struct ResponseCard: View {
             }
             if !response.note.isEmpty {
                 if expanded {
-                    Text(response.note).font(.body).lineSpacing(5).textSelection(.enabled)
+                    Text(response.note).font(.display(.title3, weight: .medium)).lineSpacing(5).textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 } else {
                     NavigationLink(value: ResponseRoute(response: response)) {
-                        Text(response.note).font(.body).lineSpacing(4).lineLimit(5)
+                        Text(response.note).font(.display(.body)).lineSpacing(4).lineLimit(5)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }.buttonStyle(.plain).accessibilityIdentifier("read-response-\(response.id)")
                 }
@@ -81,7 +81,7 @@ struct ResponseCard: View {
                     } label: { Image(systemName: "ellipsis").frame(width: 44, height: 44) }
                         .foregroundStyle(MoodieTheme.secondary).accessibilityLabel("Response options")
                 }
-            }.font(.subheadline).buttonStyle(.borderless)
+            }.font(.text(.subheadline)).buttonStyle(.borderless)
             if expanded && response.userId == state.user?.id {
                 RecommendFilmButton(title: "Recommend this film", film: response.film, sourceEntryId: response.visibility == "public" ? response.id : nil)
             }
@@ -150,16 +150,16 @@ struct ResponseDetailView: View {
                 if let error { InlineError(message: error) { Task { await load() } } }
                 if current?.visibility == "public" {
                 Divider()
-                Text(commentTotal.map { "Comments · \($0)" } ?? "Comments").font(.headline)
+                Text(commentTotal.map { "Comments · \($0)" } ?? "Comments").font(.text(.headline))
                 if let commentsError { InlineError(message: commentsError) { Task { await loadComments() } } }
-                if let receipt { Text(receipt).font(.caption).accessibilityAddTraits(.updatesFrequently) }
+                if let receipt { Text(receipt).font(.text(.caption)).accessibilityAddTraits(.updatesFrequently) }
                 if commentsLoading { ProgressView().frame(maxWidth: .infinity) }
-                if comments.isEmpty && !commentsLoading && commentTotal != nil && error == nil && commentsError == nil { Text("No comments yet.").font(.subheadline).foregroundStyle(MoodieTheme.secondary) }
+                if comments.isEmpty && !commentsLoading && commentTotal != nil && error == nil && commentsError == nil { Text("No comments yet.").font(.text(.subheadline)).foregroundStyle(MoodieTheme.secondary) }
                 ForEach(comments) { comment in
                     HStack(alignment: .top, spacing: 12) {
                         Avatar(name: comment.username)
                         VStack(alignment: .leading, spacing: 6) {
-                            NavigationLink(value: MemberRoute(username: comment.username)) { Text(comment.username).font(.subheadline.weight(.semibold)) }.buttonStyle(.plain)
+                            NavigationLink(value: MemberRoute(username: comment.username)) { Text(comment.username).font(.text(.subheadline, weight: .semibold)) }.buttonStyle(.plain)
                             Text(comment.body).textSelection(.enabled)
                         }
                         Spacer(minLength: 0)

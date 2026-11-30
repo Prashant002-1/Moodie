@@ -10,29 +10,29 @@ struct SuggestionsHomeSection: View {
         VStack(alignment: .leading, spacing: 6) {
             if let first = items.first(where: { $0.origin == "sent" && $0.reply == nil }) ?? items.first {
                 HStack {
-                    Text("Recommended to you").font(.subheadline.weight(.semibold))
+                    Text("Recommended to you").font(.text(.subheadline, weight: .semibold))
                     Spacer()
-                    NavigationLink("See all", value: SuggestionsRoute()).font(.caption.weight(.medium)).frame(minHeight: 44)
+                    NavigationLink("See all", value: SuggestionsRoute()).font(.text(.caption, weight: .medium)).frame(minHeight: 44)
                 }
                 NavigationLink(value: SuggestionRoute(id: first.id)) {
                     HStack(alignment: .top, spacing: 14) {
                         Poster(path: first.posterPath, width: 48, title: first.title)
                         VStack(alignment: .leading, spacing: 5) {
-                            Text(first.title).font(.system(.headline, design: .serif))
+                            Text(first.title).font(.display(.headline))
                             Text(first.origin == "sent" ? "From \(first.senderUsername)" : "Through \(first.senderUsername)")
-                                .font(.caption.weight(.medium)).foregroundStyle(MoodieTheme.secondary)
-                            Text(first.context).font(.subheadline).foregroundStyle(MoodieTheme.secondary).lineLimit(2)
+                                .font(.text(.caption, weight: .medium)).foregroundStyle(MoodieTheme.secondary)
+                            Text(first.context).font(.text(.subheadline)).foregroundStyle(MoodieTheme.secondary).lineLimit(2)
                         }
                         Spacer(minLength: 0)
-                        Image(systemName: "chevron.right").font(.caption2.weight(.semibold)).foregroundStyle(MoodieTheme.secondary).padding(.top, 6)
+                        Image(systemName: "chevron.right").font(.text(.caption2, weight: .semibold)).foregroundStyle(MoodieTheme.secondary).padding(.top, 6)
                     }.contentShape(Rectangle())
                 }.buttonStyle(.plain)
                 Divider().padding(.top, 10)
             } else if loaded && error == nil {
                 HStack(spacing: 14) {
-                    Image(systemName: "paperplane").font(.title3).foregroundStyle(MoodieTheme.accent)
+                    Image(systemName: "paperplane").font(.text(.title3)).foregroundStyle(MoodieTheme.accent)
                     VStack(alignment: .leading, spacing: 3) {
-                        Text("A film made you think of someone?").font(.subheadline.weight(.medium))
+                        Text("A film made you think of someone?").font(.text(.subheadline, weight: .medium))
                         RecommendFilmButton(title: "Send them a recommendation")
                     }
                 }
@@ -119,16 +119,16 @@ struct SuggestionRow: View {
                 HStack(spacing: 7) {
                     Avatar(name: received ? suggestion.senderUsername : suggestion.recipientUsername, size: 24)
                     Text(received ? (suggestion.origin == "sent" ? "From \(suggestion.senderUsername)" : "Through \(suggestion.senderUsername)") : "For \(suggestion.recipientUsername)")
-                        .font(.caption.weight(.medium)).foregroundStyle(MoodieTheme.secondary)
+                        .font(.text(.caption, weight: .medium)).foregroundStyle(MoodieTheme.secondary)
                 }
-                Text(suggestion.title).font(.system(.title2, design: .serif)).fixedSize(horizontal: false, vertical: true)
-                Text(suggestion.context).font(.subheadline).lineSpacing(3).lineLimit(3)
+                Text(suggestion.title).font(.display(.title2)).fixedSize(horizontal: false, vertical: true)
+                Text(suggestion.context).font(.text(.subheadline)).lineSpacing(3).lineLimit(3)
                 HStack(spacing: 5) {
                     if let reply = suggestion.reply {
-                        Image(systemName: "bubble.left.and.bubble.right").font(.caption2)
+                        Image(systemName: "bubble.left.and.bubble.right").font(.text(.caption2))
                         Text("\(received ? "You" : suggestion.recipientUsername): \(reply.enjoyment.title.lowercased())")
                     } else { Text(suggestion.statusTitle) }
-                }.font(.caption).foregroundStyle(MoodieTheme.secondary)
+                }.font(.text(.caption)).foregroundStyle(MoodieTheme.secondary)
             }.frame(maxWidth: .infinity, alignment: .leading)
             Poster(path: suggestion.posterPath, width: 64, title: suggestion.title).padding(.top, 3)
         }.foregroundStyle(MoodieTheme.ink).padding(.vertical, 10)
@@ -146,13 +146,13 @@ struct KeepRecommendationButton: View {
             NavigationLink(value: SuggestionRoute(id: keptId)) {
                 Label(compact ? "Saved" : "Recommendation saved", systemImage: "bookmark.fill")
                     .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
-            }.font(.subheadline)
+            }.font(.text(.subheadline))
                 .accessibilityLabel("Open saved recommendation")
         } else {
             Button { Task { await keep() } } label: {
                 Label(compact ? "Keep" : "Keep recommendation", systemImage: "bookmark")
                     .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
-            }.font(.subheadline).disabled(busy)
+            }.font(.text(.subheadline)).disabled(busy)
                 .accessibilityLabel("Keep recommendation")
                 .accessibilityIdentifier("keep-recommendation-\(sourceEntryId)")
         }
@@ -176,15 +176,15 @@ struct SuggestionsForFilm: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             if !items.isEmpty {
-                Text(entryId == nil ? "People behind this film" : "How this film found you").font(.headline)
+                Text(entryId == nil ? "People behind this film" : "How this film found you").font(.text(.headline))
                 ForEach(items) { item in
                     NavigationLink(value: SuggestionRoute(id: item.id)) {
                         HStack(alignment: .top, spacing: 12) {
                             Avatar(name: item.senderUsername)
                             VStack(alignment: .leading, spacing: 5) {
-                                Text(item.origin == "sent" ? "\(item.senderUsername) recommended this" : "Found through \(item.senderUsername)").font(.subheadline.weight(.medium))
-                                Text(item.context).font(.subheadline).foregroundStyle(MoodieTheme.secondary).lineLimit(3)
-                                Text(item.statusTitle).font(.caption).foregroundStyle(MoodieTheme.accent)
+                                Text(item.origin == "sent" ? "\(item.senderUsername) recommended this" : "Found through \(item.senderUsername)").font(.text(.subheadline, weight: .medium))
+                                Text(item.context).font(.text(.subheadline)).foregroundStyle(MoodieTheme.secondary).lineLimit(3)
+                                Text(item.statusTitle).font(.text(.caption)).foregroundStyle(MoodieTheme.accent)
                             }
                         }
                     }.buttonStyle(.plain)

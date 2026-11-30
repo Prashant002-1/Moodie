@@ -64,29 +64,29 @@ struct PersonRow: View {
                 NavigationLink(value: MemberRoute(username: person.username)) {
                     HStack(spacing: 10) {
                         Avatar(name: person.username, size: 34)
-                        Text(person.username).font(.headline).fixedSize(horizontal: false, vertical: true)
+                        Text(person.username).font(.text(.headline)).fixedSize(horizontal: false, vertical: true)
                     }.frame(minHeight: 44).contentShape(Rectangle())
                 }.buttonStyle(.plain).disabled(!linksToProfile).accessibilityIdentifier("member-\(person.username)")
                 if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
                 FollowButton(person: person)
             }
             if let shared = person.sharedFilmTitle {
-                Text("You both watched \(shared)").font(.caption).foregroundStyle(MoodieTheme.secondary)
+                Text("You both watched \(shared)").font(.text(.caption)).foregroundStyle(MoodieTheme.secondary)
             }
             if showsPreview, let title = person.latestTitle {
                 NavigationLink(value: MemberRoute(username: person.username)) {
                     HStack(alignment: .top, spacing: 16) {
                         VStack(alignment: .leading, spacing: 8) {
-                            Text(title).font(.system(.headline, design: .serif))
+                            Text(title).font(.display(.headline))
                             if let note = person.latestNote, !note.isEmpty {
-                                Text(note).font(.subheadline).lineSpacing(3).lineLimit(3)
+                                Text(note).font(.display(.callout)).lineSpacing(3).lineLimit(3)
                             }
                         }.frame(maxWidth: .infinity, alignment: .leading)
                         Poster(path: person.latestPosterPath, width: 44, title: title)
                     }.contentShape(Rectangle())
                 }.buttonStyle(.plain)
             } else if showsPreview, let bio = person.bio, !bio.isEmpty {
-                Text(bio).font(.subheadline).foregroundStyle(MoodieTheme.secondary)
+                Text(bio).font(.text(.subheadline)).foregroundStyle(MoodieTheme.secondary)
             }
         }.padding(.vertical, 4)
     }
@@ -101,8 +101,8 @@ struct FollowButton: View {
         if person.id != state.user?.id {
             Button { Task { await toggle() } } label: {
                 HStack(spacing: 5) {
-                    if following { Image(systemName: "checkmark").font(.caption2.weight(.semibold)) }
-                    Text(following ? "Following" : "Follow").font(.caption.weight(.medium))
+                    if following { Image(systemName: "checkmark").font(.text(.caption2, weight: .semibold)) }
+                    Text(following ? "Following" : "Follow").font(.text(.caption, weight: .medium))
                 }.padding(.horizontal, 12).frame(minHeight: 44)
                     .background(MoodieTheme.ink.opacity(following ? 0.04 : 0.08), in: RoundedRectangle(cornerRadius: 10))
                     .contentShape(Rectangle())
@@ -148,10 +148,10 @@ struct MemberView: View {
                         HStack(alignment: .top, spacing: 16) {
                             Avatar(name: profile.person.username, size: 52)
                             VStack(alignment: .leading, spacing: 8) {
-                                Text(profile.person.username).font(.system(.title, design: .serif))
+                                Text(profile.person.username).font(.display(.title))
                                     .fixedSize(horizontal: false, vertical: true)
                                 if let bio = profile.person.bio, !bio.isEmpty {
-                                    Text(bio).font(.subheadline).lineSpacing(3).foregroundStyle(MoodieTheme.secondary)
+                                    Text(bio).font(.text(.subheadline)).lineSpacing(3).foregroundStyle(MoodieTheme.secondary)
                                 }
                             }.frame(maxWidth: .infinity, alignment: .leading)
                         }
@@ -163,27 +163,27 @@ struct MemberView: View {
                             NavigationLink("\(followingCount) following") {
                                 MemberConnectionsView(username: username, kind: .following)
                             }.frame(minHeight: 44)
-                        }.font(.caption).foregroundStyle(MoodieTheme.secondary)
+                        }.font(.text(.caption)).foregroundStyle(MoodieTheme.secondary)
                         if profile.person.id != state.user?.id { TieLines(username: profile.person.username) }
                         if let shared = profile.person.sharedFilmTitle {
-                            Text("You both watched \(shared)").font(.subheadline).foregroundStyle(MoodieTheme.secondary)
+                            Text("You both watched \(shared)").font(.text(.subheadline)).foregroundStyle(MoodieTheme.secondary)
                         }
                         if profile.person.id != state.user?.id {
                             HStack(spacing: 16) {
                                 NavigationLink(value: SuggestionsRoute(personId: profile.person.id, personName: profile.person.username)) {
                                     VStack(alignment: .leading, spacing: 4) {
-                                        Text("Between you").font(.subheadline.weight(.medium))
-                                        Text("Recommendations and replies").font(.caption).foregroundStyle(MoodieTheme.secondary)
+                                        Text("Between you").font(.text(.subheadline, weight: .medium))
+                                        Text("Recommendations and replies").font(.text(.caption)).foregroundStyle(MoodieTheme.secondary)
                                     }.frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
                                 }.buttonStyle(.plain).accessibilityIdentifier("member-recommendations")
                                 if profile.person.followsYou == true {
                                     RecommendFilmButton(title: "Recommend to \(profile.person.username)", recipient: profile.person, iconOnly: true)
                                         .accessibilityIdentifier("recommend-to-member")
-                                } else { Image(systemName: "chevron.right").font(.caption2).foregroundStyle(MoodieTheme.secondary) }
+                                } else { Image(systemName: "chevron.right").font(.text(.caption2)).foregroundStyle(MoodieTheme.secondary) }
                             }.padding(14).background(MoodieTheme.surface, in: RoundedRectangle(cornerRadius: 12))
                         }
                     }.padding(.top, 8)
-                    Text("\(profile.person.films ?? 0) films").font(.caption).foregroundStyle(MoodieTheme.secondary)
+                    Text("\(profile.person.films ?? 0) films").font(.text(.caption)).foregroundStyle(MoodieTheme.secondary)
                     ReadingTabs(choices: ["Responses", "Films"], selection: $section)
                     if section == "Responses" {
                         ForEach(entries) { ResponseCard(response: $0, showsAuthor: false); Divider() }
@@ -285,11 +285,11 @@ struct ActivityView: View {
                     HStack(alignment: .top, spacing: 12) {
                         Avatar(name: event.username)
                         VStack(alignment: .leading, spacing: 5) {
-                            Text(event.username).font(.headline)
+                            Text(event.username).font(.text(.headline))
                             Text(activityDescription(event))
-                                .font(.subheadline).foregroundStyle(MoodieTheme.secondary)
-                            if let body = event.commentBody { Text(body).font(.subheadline).lineLimit(3) }
-                            else if event.kind == "response", let note = event.note { Text(note).font(.subheadline).lineLimit(3) }
+                                .font(.text(.subheadline)).foregroundStyle(MoodieTheme.secondary)
+                            if let body = event.commentBody { Text(body).font(.text(.subheadline)).lineLimit(3) }
+                            else if event.kind == "response", let note = event.note { Text(note).font(.display(.callout)).lineLimit(3) }
                         }
                     }.padding(.vertical, 6)
                 }.listRowBackground(Color.clear)

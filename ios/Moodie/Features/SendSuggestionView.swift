@@ -41,7 +41,7 @@ struct SendSuggestionView: View {
                 VStack(alignment: .leading, spacing: 24) {
                     PageHeading(title: "A film for \(sent.recipientUsername)", subtitle: sent.reason == reason.trimmingCharacters(in: .whitespacesAndNewlines) ? "Your recommendation is sent." : "You’ve already recommended this film. Your original note is below.")
                     FilmRow(film: sent.film)
-                    Text(sent.reason).font(.body)
+                    Text(sent.reason).font(.display(.body, italic: true))
                     NavigationLink("Open your recommendation", value: SuggestionRoute(id: sent.id)).buttonStyle(.borderedProminent)
                     Spacer()
                 }.padding(24).moodieScreen().navigationTitle("Sent").navigationBarTitleDisplayMode(.inline)
@@ -54,9 +54,9 @@ struct SendSuggestionView: View {
                             HStack(alignment: .center, spacing: 18) {
                                 Poster(path: film.posterPath, width: 78, title: film.title)
                                 VStack(alignment: .leading, spacing: 8) {
-                                    Text(film.title).font(.system(.title2, design: .serif))
-                                    Text(film.year).font(.caption).foregroundStyle(MoodieTheme.secondary)
-                                    Button("Change film") { chooseFilm = true }.font(.subheadline).frame(minHeight: 44)
+                                    Text(film.title).font(.display(.title2))
+                                    Text(film.year).font(.text(.caption)).foregroundStyle(MoodieTheme.secondary)
+                                    Button("Change film") { chooseFilm = true }.font(.text(.subheadline)).frame(minHeight: 44)
                                 }
                                 Spacer(minLength: 0)
                             }
@@ -65,18 +65,18 @@ struct SendSuggestionView: View {
                         }
                         Divider()
                         HStack(spacing: 12) {
-                            Text("To").font(.subheadline).foregroundStyle(MoodieTheme.secondary)
+                            Text("To").font(.text(.subheadline)).foregroundStyle(MoodieTheme.secondary)
                             if let recipient {
                                 Avatar(name: recipient.username, size: 30)
                                 Button { choosePerson = true } label: {
-                                    HStack { Text(recipient.username).fontWeight(.medium); Image(systemName: "chevron.down").font(.caption2) }
+                                    HStack { Text(recipient.username).fontWeight(.medium); Image(systemName: "chevron.down").font(.text(.caption2)) }
                                 }.tint(MoodieTheme.ink).frame(minHeight: 44).accessibilityLabel("Choose someone else")
                             } else { Button("Who is this for?") { choosePerson = true }.frame(minHeight: 44) }
                             Spacer()
                         }
                         WritingSection(title: "Why this film, for them?") {
                             TextField("Thought of you because…", text: $reason, axis: .vertical).lineLimit(6...12)
-                                .font(.body).lineSpacing(5).padding(18)
+                                .font(.text(.body)).lineSpacing(5).padding(18)
                                 .background(MoodieTheme.surface, in: RoundedRectangle(cornerRadius: 12))
                                 .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(MoodieTheme.rule, lineWidth: 0.6))
                                 .accessibilityIdentifier("suggestion-reason")
@@ -84,7 +84,7 @@ struct SendSuggestionView: View {
                                 Text("A note between you two.")
                                 Spacer()
                                 if reason.count > 900 { Text("\(reason.count)/1,000").foregroundStyle(reason.count > 1000 ? .red : MoodieTheme.secondary) }
-                            }.font(.caption).foregroundStyle(MoodieTheme.secondary)
+                            }.font(.text(.caption)).foregroundStyle(MoodieTheme.secondary)
                         }
                         if let error { InlineError(message: error) }
                     }.padding(24).frame(maxWidth: 620).frame(maxWidth: .infinity)
@@ -142,14 +142,14 @@ struct SuggestionRecipientPicker: View {
                             Avatar(name: person.username)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(person.username).foregroundStyle(MoodieTheme.ink)
-                                if let why = reasons[person.id] { Text(why).font(.caption).foregroundStyle(MoodieTheme.secondary).fixedSize(horizontal: false, vertical: true) }
+                                if let why = reasons[person.id] { Text(why).font(.text(.caption)).foregroundStyle(MoodieTheme.secondary).fixedSize(horizontal: false, vertical: true) }
                             }
                         }.frame(minHeight: 44)
                     }.listRowBackground(Color.clear).accessibilityIdentifier("recipient-\(person.username)")
                 }
                 if !wrote.isEmpty && query.isEmpty {
                     Text("\(Phrase.listed(Array(wrote.prefix(3)), more: wrote.count - 3)) \(wrote.count == 1 ? "has" : "have") already written about it.")
-                        .font(.caption).foregroundStyle(MoodieTheme.secondary).listRowBackground(Color.clear)
+                        .font(.text(.caption)).foregroundStyle(MoodieTheme.secondary).listRowBackground(Color.clear)
                 }
                 if loading { ProgressView() }
                 if let error { InlineError(message: error) { Task { await load() } } }

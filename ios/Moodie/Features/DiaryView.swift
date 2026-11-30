@@ -41,7 +41,7 @@ struct DiaryView: View {
                         FeelingTrace(feelings: recent.feelings).padding(.vertical, 8)
                     } label: {
                         Text("\(recent.entries) \(recent.entries == 1 ? "viewing" : "viewings") in the past 30 days")
-                            .font(.subheadline).foregroundStyle(MoodieTheme.secondary)
+                            .font(.text(.subheadline)).foregroundStyle(MoodieTheme.secondary)
                     }.listRowBackground(Color.clear).listRowSeparator(.hidden)
                 }
                 if filter != "All" {
@@ -49,7 +49,7 @@ struct DiaryView: View {
                         Label("\(filter) viewings", systemImage: filter == "Private" ? "lock" : "globe")
                         Spacer()
                         Button("Clear") { filter = "All" }.frame(minHeight: 44)
-                    }.font(.subheadline).listRowBackground(Color.clear).listRowSeparator(.hidden)
+                    }.font(.text(.subheadline)).listRowBackground(Color.clear).listRowSeparator(.hidden)
                 }
                 ForEach(months, id: \.self) { month in
                     Section {
@@ -62,7 +62,7 @@ struct DiaryView: View {
                                 }
                         }
                     } header: {
-                        Text(monthTitle(month)).font(.system(.title3, design: .serif)).foregroundStyle(MoodieTheme.ink)
+                        Text(monthTitle(month)).font(.display(.title3)).foregroundStyle(MoodieTheme.ink)
                             .textCase(nil).padding(.vertical, 8)
                     }
                 }
@@ -157,8 +157,8 @@ struct DiaryEntryRow: View {
         HStack(alignment: .top, spacing: 14) {
             if groupedByMonth, let watched {
                 VStack(alignment: .center, spacing: 2) {
-                    Text(watched, format: .dateTime.day()).font(.system(.title2, design: .serif)).monospacedDigit()
-                    Text(watched, format: .dateTime.weekday(.abbreviated)).font(.caption2).foregroundStyle(MoodieTheme.secondary)
+                    Text(watched, format: .dateTime.day()).font(.display(.title2)).monospacedDigit()
+                    Text(watched, format: .dateTime.weekday(.abbreviated)).font(.text(.caption2)).foregroundStyle(MoodieTheme.secondary)
                 }.frame(minWidth: 32).padding(.top, 2)
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel("Watched \(watched.formatted(date: .long, time: .omitted))")
@@ -166,13 +166,13 @@ struct DiaryEntryRow: View {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(alignment: .top, spacing: 12) {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text(response.title).font(.system(.title3, design: .serif)).fixedSize(horizontal: false, vertical: true)
-                        Text(metadata).font(.caption).foregroundStyle(MoodieTheme.secondary)
+                        Text(response.title).font(.display(.title3)).fixedSize(horizontal: false, vertical: true)
+                        Text(metadata).font(.text(.caption)).foregroundStyle(MoodieTheme.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }.frame(maxWidth: .infinity, alignment: .leading)
                     Poster(path: response.posterPath, width: 42, title: response.title)
                 }
-                if !response.note.isEmpty { Text(response.note).font(.subheadline).lineSpacing(3).lineLimit(3) }
+                if !response.note.isEmpty { Text(response.note).font(.display(.callout)).lineSpacing(3).lineLimit(3) }
                 FeelingTrace(feelings: response.feelings)
             }
         }.foregroundStyle(MoodieTheme.ink).padding(.vertical, 12)

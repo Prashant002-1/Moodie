@@ -18,22 +18,22 @@ struct SavedResponseView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 (typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))) {
-                    Label("Saved to your diary", systemImage: "checkmark.circle.fill").font(.subheadline.weight(.medium))
+                    Label("Saved to your diary", systemImage: "checkmark.circle.fill").font(.text(.subheadline, weight: .medium))
                     if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
                     Label(response.visibility == "private" ? "Only me" : "Shared", systemImage: response.visibility == "private" ? "lock" : "globe")
-                        .font(.caption).foregroundStyle(MoodieTheme.secondary)
+                        .font(.text(.caption)).foregroundStyle(MoodieTheme.secondary)
                 }.padding(.top, 12).accessibilityIdentifier("response-saved")
                 VStack(alignment: .leading, spacing: 14) {
                     FilmRow(film: response.film)
-                    if !response.note.isEmpty { Text(response.note).lineSpacing(3).lineLimit(3) }
+                    if !response.note.isEmpty { Text(response.note).font(.display(.body)).lineSpacing(3).lineLimit(3) }
                     FeelingTrace(feelings: response.feelings)
                     ResponseDetails(enjoyment: response.enjoyment, highlights: response.highlights ?? [])
                     NavigationLink(value: ResponseRoute(response: response)) {
                         HStack {
                             Text("Read your response")
                             Spacer()
-                            Image(systemName: "arrow.up.right").font(.caption)
-                        }.font(.subheadline).frame(minHeight: 44)
+                            Image(systemName: "arrow.up.right").font(.text(.caption))
+                        }.font(.text(.subheadline)).frame(minHeight: 44)
                     }.accessibilityIdentifier("read-saved-response")
                 }
                 Divider()
@@ -41,13 +41,13 @@ struct SavedResponseView: View {
                     VStack(alignment: .leading, spacing: 14) {
                         HStack(spacing: 10) {
                             Avatar(name: suggestion.senderUsername)
-                            Text("Back to \(suggestion.senderUsername)").font(.system(.title2, design: .serif))
+                            Text("Back to \(suggestion.senderUsername)").font(.display(.title2))
                         }
-                        Text(suggestion.context).font(.subheadline).foregroundStyle(MoodieTheme.secondary).lineLimit(2)
+                        Text(suggestion.context).font(.text(.subheadline)).foregroundStyle(MoodieTheme.secondary).lineLimit(2)
                         if suggestion.reply == nil {
                             Button("Tell \(suggestion.senderUsername) how it landed", systemImage: "text.bubble") { replyPresented = true }
                                 .buttonStyle(MoodieActionStyle()).accessibilityIdentifier("reply-after-save")
-                            Text("Your diary note stays here. Write them a separate reply.").font(.caption).foregroundStyle(MoodieTheme.secondary)
+                            Text("Your diary note stays here. Write them a separate reply.").font(.text(.caption)).foregroundStyle(MoodieTheme.secondary)
                         }
                         NavigationLink(suggestion.reply == nil ? "Reply another time" : "Open your conversation", value: SuggestionRoute(id: suggestion.id))
                     }
@@ -59,7 +59,7 @@ struct SavedResponseView: View {
                     if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
                     if state.isSaved(response.movieId) {
                         Button("Unsave film", systemImage: "bookmark.slash") { Task { await state.toggleSaved(response.film) } }
-                            .font(.caption).frame(minHeight: 44)
+                            .font(.text(.caption)).frame(minHeight: 44)
                             .disabled(state.isMutating.contains("save-\(response.movieId)"))
                     }
                 }
@@ -71,14 +71,14 @@ struct SavedResponseView: View {
                 if suggestionId == nil {
                     if let nextFilm {
                         Divider()
-                        Text("Through this film").font(.headline)
+                        Text("Through this film").font(.text(.headline))
                         PathCard(item: nextFilm, surface: .afterResponse)
                     } else if loading { ProgressView().frame(maxWidth: .infinity) }
                     else if let error {
                         InlineError(message: "Your response is saved. \(error)") { Task { await load() } }
                     } else {
                         Button("Explore people", systemImage: "person.2") { state.selectedTab = .people; dismiss() }
-                            .font(.subheadline).frame(minHeight: 44)
+                            .font(.text(.subheadline)).frame(minHeight: 44)
                     }
                 }
             }.padding(24).frame(maxWidth: 680).frame(maxWidth: .infinity)
