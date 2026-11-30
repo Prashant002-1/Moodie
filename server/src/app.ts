@@ -17,6 +17,7 @@ import libraryRoutes from './routes/library';
 import safetyRoutes from './routes/safety';
 import recommendationRoutes from './routes/recommendations';
 import suggestionRoutes from './routes/suggestions';
+import { webContentPolicy, webPermissions } from './config/webPolicy';
 import devRoutes from './routes/dev';
 
 const app = express();
@@ -33,6 +34,10 @@ app.use((_req, res, next) => {
     // The API answers with data, never a page: nothing it sends may be framed, run or loaded as a resource elsewhere.
     res.setHeader('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'");
     res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
+  } else {
+    // A page of the app itself: say what it may load, and that it asks for no device powers.
+    res.setHeader('Content-Security-Policy', webContentPolicy);
+    res.setHeader('Permissions-Policy', webPermissions);
   }
   // Browsers that have reached Moodie over HTTPS once keep to it. Sent only where HTTPS is how it is served.
   if (process.env.NODE_ENV === 'production') res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
@@ -87,9 +92,13 @@ app.use('/api', (_req, res) => res.status(404).json({ error: 'API route not foun
 
 if (process.env.NODE_ENV === 'production' && !process.env.VERCEL) {
   const webRoot = path.resolve(__dirname, '../../dist');
-  app.use(express.static(webRoot));
+  // Built files carry a hash of their content in their name, so a browser may keep them for good. The page itself is always asked for again.
+  app.use(express.static(webRoot, { index: false, setHeaders: (res, file) => {
+    res.setHeader('Cache-Control', /[\\/]assets[\\/]/.test(file) ? 'public, max-age=31536000, immutable' : 'public, max-age=3600');
+  } }));
   app.use((req, res, next) => {
     if (req.method !== 'GET' || req.path.startsWith('/api/')) return next();
+    res.setHeader('Cache-Control', 'no-cache');
     return res.sendFile(path.join(webRoot, 'index.html'));
   });
 }

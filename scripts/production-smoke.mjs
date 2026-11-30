@@ -44,7 +44,15 @@ async function api(route, { method = 'GET', body, cookie } = {}) {
 }
 try {
   await start();
-  assert.equal((await fetch(`${base}/signup`)).status, 200);
+  const page = await fetch(`${base}/signup`);
+  assert.equal(page.status, 200);
+  // A page of the app says what it may load, asks for no device powers, and is always asked for again; its built files may be kept.
+  assert.match(page.headers.get('content-security-policy') ?? '', /^default-src 'self'; script-src 'self';/);
+  assert.match(page.headers.get('permissions-policy') ?? '', /camera=\(\)/);
+  assert.equal(page.headers.get('cache-control'), 'no-cache');
+  const built = (await page.text()).match(/\/assets\/[^"]+\.js/)?.[0];
+  assert.ok(built, 'the page names its built script');
+  assert.equal((await fetch(`${base}${built}`)).headers.get('cache-control'), 'public, max-age=31536000, immutable');
   const account = await api('/auth/register', { method: 'POST', body: { email: 'restart@example.test', username: 'restart_test', password: 'disposable-test-password', acceptTerms: true, confirmAge: true } });
   assert.equal(account.status, 201);
   const cookie = account.cookie;
@@ -92,6 +100,12 @@ try {
   const day = new Date().toISOString().slice(0, 10);
   const today = await api(`/today?day=${day}`, { cookie });
   assert.equal(today.status, 200); assert.ok(today.data.question.prompt.length > 5);
+  const hand = await api(`/tonight?day=${day}`, { cookie });
+  // The one saved film is already in the diary, so it is not dealt; it can still be chosen by name.
+  assert.equal(hand.status, 200); assert.deepEqual(hand.data.films, []);
+  const chosen = await api('/tonight/pick', { method: 'PUT', cookie, body: { day, movieId: 501 } });
+  assert.equal(chosen.data.pick.film.id, 501); assert.equal(chosen.data.films.length, 0);
+  assert.equal((await api(`/tonight/pick?day=${day}`, { method: 'DELETE', cookie })).data.pick, null);
   const answered = await api('/daily/answer', { method: 'PUT', cookie, body: { day, movieId: 501 } });
   assert.equal(answered.status, 200); assert.equal(answered.data.mine.film.id, 501);
   assert.equal((await api(`/today?day=${day}`, { cookie })).data.question.answered, true);

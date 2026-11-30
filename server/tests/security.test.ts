@@ -1,3 +1,5 @@
+import { readFileSync } from 'fs';
+import path from 'path';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
 import app from '../src/app';
@@ -118,6 +120,18 @@ describe('The shape of the database', () => {
     await pool.query("INSERT INTO users (email, username, password_hash) VALUES ('case@example.test','casename','unused')");
     await expect(pool.query("INSERT INTO users (email, username, password_hash) VALUES ('other@example.test','CaseName','unused')")).rejects.toThrow();
     await expect(pool.query("INSERT INTO users (email, username, password_hash) VALUES ('CASE@example.test','another','unused')")).rejects.toThrow();
+  });
+  it('sends the web app\'s pages a policy for what they may load, the same one the hosted build sends, and a stricter one with data', async () => {
+    const { webContentPolicy, webPermissions } = await import('../src/config/webPolicy');
+    // That a served page carries it is checked against a real production server, by the production smoke test.
+    expect(webContentPolicy).toContain("script-src 'self'");
+    expect(webContentPolicy).not.toMatch(/script-src[^;]*unsafe/);
+    const data = await request(app).get('/api/health');
+    expect(data.headers['content-security-policy']).toBe("default-src 'none'; frame-ancestors 'none'");
+    const hosted = JSON.parse(readFileSync(path.resolve(__dirname, '../../vercel.json'), 'utf8')).headers as { source: string; headers: { key: string; value: string }[] }[];
+    const pages = hosted.find(rule => rule.headers.some(header => header.key === 'Content-Security-Policy'))!;
+    expect(pages.source).toBe('/((?!api/).*)');
+    expect(Object.fromEntries(pages.headers.map(header => [header.key, header.value]))).toMatchObject({ 'Content-Security-Policy': webContentPolicy, 'Permissions-Policy': webPermissions, 'X-Frame-Options': 'DENY' });
   });
   it('works in UTC, in the server and in the database', async () => {
     expect(process.env.TZ).toBe('UTC');
