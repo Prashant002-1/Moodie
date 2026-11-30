@@ -80,7 +80,8 @@ A year beside a title is set in the sans at 0.6 of the title's size. Small capit
 
 - The bar and the wide pages (a film, a person, People, Search, the composer) sit in a 1040px box. Streams of words sit in one 720px reading column, centred.
 - A page that has a subject opens with it: a film's poster, title, synopsis and actions; a person's avatar, name and counts. It is the same surface as the rest of the page.
-- Home is one column in one order: the view tabs, the greeting, reminders, recommendations, new from friends, films through people, recent responses.
+- Home is one column in one order: the greeting, tonight's film, the day's question, new from friends, what people are saying. Nothing on it is a count, a status or a reminder; whose words are shown is one quiet filter beside the last heading.
+- A status is a filter, not furniture. A list is a person, a film and their words; what a thing is waiting for, and how many of anything there are, is not drawn on it. A list is narrowed with one small select beside its heading, never a row of tabs.
 - Sections are separated by space and a serif heading. There are no rules, and content is never placed in an outlined or filled box. Filled surfaces are for controls and for panels that sit over the page for a moment.
 - Corners are soft: 8px on posters, 10px on controls, 18px on panels; buttons, chips and tabs are pills.
 - Posters appear as walls where a set of films is the point (new from friends, search, a person's films). Beside words a poster is small: the words lead.

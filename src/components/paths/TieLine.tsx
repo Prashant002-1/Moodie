@@ -25,6 +25,6 @@ export function TieLine({ username, onShared, fallback }: { username: string; on
     {tie.shared && <span><SharedSentence shared={tie.shared} /> </span>}
     {tie.returned && <span>{username} {enjoyed(tie.returned.enjoyment)} <Link className="film-inline" to={`/movie/${tie.returned.film.id}`}>{tie.returned.film.title}</Link> when you sent it. </span>}
     {friends.length > 0 && <span>{listed(friends.slice(0, 2))}{friends.length > 2 ? ` and ${friends.length - 2} more` : ''} {friends.length === 1 ? 'follows' : 'follow'} them. </span>}
-    {tie.shared && tie.shared.count > 1 && onShared && <button className="link" onClick={onShared} type="button">{tie.shared.count} films in common</button>}
+    {tie.shared && tie.shared.count > 1 && onShared && <button className="link" onClick={onShared} type="button">Films you share</button>}
   </p>;
 }

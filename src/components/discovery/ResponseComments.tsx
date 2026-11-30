@@ -22,7 +22,7 @@ function ScopedComments({ entryId, initialCount }: { entryId: number; initialCou
   useEffect(() => setCount(initialCount), [initialCount]);
   return <div className="comments">
     <button aria-expanded={open} onClick={() => setOpen(current => !current)} type="button">
-      <MessageCircle aria-hidden="true" size={16} />{count > 0 ? <span>{count}<span className="sr-only"> {count === 1 ? 'comment' : 'comments'}</span></span> : <span className="sr-only">Comment</span>}
+      <MessageCircle aria-hidden="true" size={16} /><span className="sr-only">{count > 0 ? `${count} ${count === 1 ? 'comment' : 'comments'}` : 'Comment'}</span>
     </button>
     {open && <CommentPanel entryId={entryId} setCount={setCount} body={body} setBody={setBody} />}
   </div>;

@@ -38,7 +38,7 @@ it('says on a person what connects you to them, most concrete first, and opens t
   expect(await screen.findByText(/which came from clara/)).toBeInTheDocument();
   const line = screen.getByText(/which came from clara/).closest('p')!;
   expect(line).toHaveTextContent('You loved Aftersun, which came from clara. You both felt melancholy after Past Lives. clara liked Whiplash when you sent it. elena follows them.');
-  await userEvent.click(screen.getByRole('button', { name: '3 films in common' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Films you share' }));
   expect(open).toHaveBeenCalled();
 });
 

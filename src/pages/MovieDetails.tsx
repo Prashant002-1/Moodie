@@ -26,19 +26,16 @@ const MovieDetails: React.FC = () => {
   const { saveFilm, unsaveFilm, revision } = useDiary();
   const library = useLibraryState([Number(id)]);
   const libraryState = library.get(Number(id));
-  const [view, setView] = useState<'responses' | 'related'>('responses');
-  const [responseScope, setResponseScope] = useState<'following' | 'everyone'>('everyone');
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState('');
   const loadMovie = useCallback((signal: AbortSignal) => catalogService.movie(Number(id), signal), [id]);
   const catalog = useResource(`${user?.id}:${id}`, loadMovie);
   const loadResponses = useCallback(async (offset: number | undefined, signal: AbortSignal) => {
-    const result = await discoveryService.filmEntriesPage(Number(id), { offset, scope: responseScope }, signal);
-    return { items: result.entries, next: result.nextOffset, metadata: { summary: result.summary, film: result.film } };
-  }, [id, responseScope]);
-  const responses = usePagedResource(`${user?.id}:responses:${id}:${responseScope}`, loadResponses, revision);
+    const result = await discoveryService.filmEntriesPage(Number(id), { offset, scope: 'everyone' }, signal);
+    return { items: result.entries, next: result.nextOffset, metadata: { film: result.film } };
+  }, [id]);
+  const responses = usePagedResource(`${user?.id}:responses:${id}`, loadResponses, revision);
   const publicEntries = responses.items;
-  const summary = responses.metadata?.summary;
   const cached = responses.metadata?.film;
   const movie: Movie | null = catalog.data ?? (cached ? { ...cached, overview: cached.overview ?? '', release_date: cached.release_date ?? '', genre_ids: [], popularity: 0, vote_average: 0, vote_count: 0 } : null);
   const setPublicEntries = responses.updateItems;
@@ -118,17 +115,14 @@ const MovieDetails: React.FC = () => {
           <div className="hero__head">
             {fromPerson && throughFilm && <p className="byline" data-hue={personHue(fromPerson)}>From <Link to={`/member/${fromPerson}`}>@{fromPerson}</Link>, through {throughFilm}</p>}
             <h1 className="t-display">{movie.title}{movie.release_date && <> <span className="year">{releaseYear(movie.release_date)}</span></>}</h1>
-            {(runtime || !!summary?.total) && <p className="meta">
-              {runtime && <span>{runtime}</span>}
-              {!!summary?.total && <span>{summary.total} {summary.total === 1 ? 'response' : 'responses'}</span>}
-            </p>}
+            {runtime && <p className="meta"><span>{runtime}</span></p>}
           </div>
           {movie.overview && <p className="note hero__about">{movie.overview}</p>}
           {user ? <div className="actions hero__actions">
             <Link aria-label={viewings ? `Log ${movie.title} again` : `Log ${movie.title}`} className="btn btn--primary" to={`/log?movieId=${movie.id}`}>Log</Link>
-            <Link className="btn btn--secondary" to={`/suggestions/new?movieId=${movie.id}`}>Recommend</Link>
-            <button aria-pressed={Boolean(libraryState?.saved)} className="btn btn--secondary" disabled={saving || !libraryState} onClick={() => void toggleSaved()} type="button">{libraryState?.saved ? 'Saved' : 'Save'}</button>
-            {viewings > 0 && <Link className="link t-callout" to={`/diary?movieId=${movie.id}`}>Your {viewings === 1 ? 'viewing' : `${viewings} viewings`}</Link>}
+            <Link className="btn btn--quiet" to={`/suggestions/new?movieId=${movie.id}`}>Recommend</Link>
+            <button aria-pressed={Boolean(libraryState?.saved)} className="btn btn--quiet" disabled={saving || !libraryState} onClick={() => void toggleSaved()} type="button">{libraryState?.saved ? 'Saved' : 'Save'}</button>
+            {viewings > 0 && <Link className="link t-callout" to={`/diary?movieId=${movie.id}`}>In your diary</Link>}
           </div> : <p className="hint hero__actions">Sign in to save this film or add a response.</p>}
         </div>
       </div>
@@ -143,31 +137,17 @@ const MovieDetails: React.FC = () => {
       <SuggestionPreview movieId={movie.id} />
       {user && <FilmVoices movieId={movie.id} version={revision} />}
 
-      <div>
-        {/* One line: what is shown at the left, whose at the right. */}
-        <div className="switches">
-          <div aria-label="Choose film view" className="tabs" role="group">
-            <button aria-pressed={view === 'responses'} onClick={() => setView('responses')} type="button">Responses</button>
-            <button aria-pressed={view === 'related'} onClick={() => setView('related')} type="button">More films</button>
-          </div>
-          {view === 'responses' && <div aria-label="Filter film responses" className="tabs" role="group">
-            <button aria-pressed={responseScope === 'everyone'} onClick={() => setResponseScope('everyone')} type="button">Everyone</button>
-            <button aria-pressed={responseScope === 'following'} onClick={() => setResponseScope('following')} type="button">Following</button>
-          </div>}
-        </div>
-
-        {view === 'responses' && <>
-          {responses.error && <p className="status" role="alert">{responses.error} <button className="link" onClick={responses.refresh} type="button">Retry responses</button></p>}
-          {ordered.length > 0 && <section aria-label={`Public responses to ${movie.title}`} className="columns responses--film">
-            {ordered.map(entry => <div id={`response-${entry.id}`} key={entry.id}><ResponseCard entry={entry} onLike={entry => void toggleLike(entry)} ownUserId={user?.id} /></div>)}
-          </section>}
-          {responses.loading && <p className="status status--loading" role="status">Loading responses</p>}
-          {!publicEntries.length && responses.loaded && !responses.loading && <p className="status">{responseScope === 'following' ? 'No responses from people you follow.' : 'No public responses.'}</p>}
-          {responses.next !== null && <div className="actions" style={{ marginTop: 'var(--m-space-5)' }}><button className="btn btn--secondary" disabled={responses.loading} onClick={responses.loadMore} type="button">Load more responses</button></div>}
-        </>}
-
-        {view === 'related' && <RelatedFilms movieId={movie.id} />}
-      </div>
+      {/* No tabs and no filter: what people said, the people you follow first, and then where to go from here. */}
+      <section aria-label={`Public responses to ${movie.title}`}>
+        {responses.error && <p className="status" role="alert">{responses.error} <button className="link" onClick={responses.refresh} type="button">Retry responses</button></p>}
+        {ordered.length > 0 && <div className="columns responses--film">
+          {ordered.map(entry => <div id={`response-${entry.id}`} key={entry.id}><ResponseCard entry={entry} onLike={entry => void toggleLike(entry)} ownUserId={user?.id} /></div>)}
+        </div>}
+        {responses.loading && <p className="status status--loading" role="status">Loading responses</p>}
+        {!publicEntries.length && responses.loaded && !responses.loading && <p className="status">Nobody has written about this yet.</p>}
+        {responses.next !== null && <div className="actions" style={{ marginTop: 'var(--m-space-5)' }}><button className="btn btn--secondary" disabled={responses.loading} onClick={responses.loadMore} type="button">More responses</button></div>}
+      </section>
+      <RelatedFilms movieId={movie.id} />
     </div>
   </>;
 };
@@ -175,11 +155,12 @@ const MovieDetails: React.FC = () => {
 function RelatedFilms({ movieId }: { movieId: number }) {
   const load = useCallback((signal: AbortSignal) => catalogService.related(movieId, signal), [movieId]);
   const related = useResource(String(movieId), load);
-  return <>{related.loading && <p className="status status--loading" role="status">Loading related films</p>}
-    {related.error && <p className="status" role="alert">{related.error} <button className="link" onClick={related.refresh} type="button">Retry related films</button></p>}
-    {!!related.data?.length && <div className="wall" style={{ marginTop: 'var(--m-space-5)' }}>{related.data.map(movie => <FilmPoster key={movie.id} movie={movie} />)}</div>}
-    {related.loaded && !related.data?.length && <p className="status">No related films found.</p>}
-  </>;
+  // Says nothing while it loads and nothing when there is nothing: a film page does not need to report on its own shelves.
+  if (!related.data?.length) return null;
+  return <section className="section">
+    <h2 className="t-title3">More films</h2>
+    <div className="wall">{related.data.map(movie => <FilmPoster key={movie.id} movie={movie} />)}</div>
+  </section>;
 }
 
 export default function ScopedMovieDetails() {

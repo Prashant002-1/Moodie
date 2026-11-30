@@ -20,11 +20,16 @@ it('loads one scoped page and reaches older connections explicitly', async () =>
 it('sends search and Discover scope to the server and clears the old scope while loading', async () => {
   render(<MemoryRouter><People /></MemoryRouter>);
   await screen.findByRole('link', { name: '@friend' });
-  await userEvent.type(screen.getByRole('searchbox', { name: 'Search people' }), 'shared film');
-  await userEvent.click(screen.getByRole('button', { name: 'Search' }));
+  // Which people are shown is one quiet filter, and search has no button of its own.
+  const show = screen.getByLabelText('Show');
+  expect(show.tagName).toBe('SELECT');
+  expect(show).toHaveValue('following');
+  expect(within(show).getAllByRole('option').map(option => option.textContent)).toEqual(['People you follow', 'People to meet']);
+  expect(within(screen.getByRole('search')).queryByRole('button')).not.toBeInTheDocument();
+  await userEvent.type(screen.getByRole('searchbox', { name: 'Search people' }), 'shared film{Enter}');
   await waitFor(() => expect(mocks.people).toHaveBeenLastCalledWith({ scope: 'following', q: 'shared film', limit: 30, offset: undefined }, expect.any(AbortSignal)));
   mocks.people.mockReturnValueOnce(new Promise(() => undefined));
-  await userEvent.click(screen.getByRole('button', { name: 'Discover' }));
+  await userEvent.selectOptions(show, 'People to meet');
   expect(screen.queryByRole('link', { name: '@friend' })).not.toBeInTheDocument();
   await waitFor(() => expect(mocks.people).toHaveBeenLastCalledWith({ scope: 'discover', q: 'shared film', limit: 30, offset: undefined }, expect.any(AbortSignal)));
 });
@@ -41,7 +46,9 @@ it('shows each person as a card in their colour: one profile link, what you shar
   expect(row.getByText('Watches slowly')).toBeInTheDocument();
   expect(row.getByText(/You both responded to/)).toHaveTextContent('You both responded to Shared Film');
   expect(row.getByText(/It stayed with me\./)).toBeInTheDocument();
-  expect(row.getByText(/Follows you/)).toBeInTheDocument();
+  // Whether they follow you is on their own page, not a badge on every card.
+  expect(row.queryByText(/Follows you/)).not.toBeInTheDocument();
+  expect(card.querySelector('.badge')).toBeNull();
   expect(row.getByRole('button', { name: 'Follow @friend' })).toHaveAttribute('aria-pressed', 'false');
   expect(row.getByRole('img', { name: 'Poster for Latest Film' })).toHaveAttribute('src', expect.stringContaining('/poster.jpg'));
 });
@@ -51,14 +58,21 @@ it('leaves out the latest film and the shared film when a person has neither', a
   expect(row.getAllByRole('link')).toHaveLength(1);
   expect(row.queryByRole('img')).not.toBeInTheDocument();
   expect(row.queryByText(/You both responded to/)).not.toBeInTheDocument();
+  // Someone already followed carries no button here: unfollowing is on their own page.
+  expect(row.queryByRole('button')).not.toBeInTheDocument();
 });
 it('retains a failed follow action and invalidates related reads only after success', async () => {
-  mocks.unfollow.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(undefined);
-  render(<MemoryRouter><People /></MemoryRouter>);
-  const button = await screen.findByRole('button', { name: 'Unfollow @friend' });
+  mocks.people.mockResolvedValue({ people: [{ ...person, following: false }], nextOffset: null });
+  mocks.follow.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(undefined);
+  render(<MemoryRouter initialEntries={['/people?view=discover&q=friend']}><People /></MemoryRouter>);
+  expect(screen.getByLabelText('Show')).toHaveValue('discover');
+  const button = await screen.findByRole('button', { name: 'Follow @friend' });
   await userEvent.click(button);
   expect(await screen.findByRole('alert')).toHaveTextContent('This connection could not be updated');
   expect(mocks.refresh).not.toHaveBeenCalled();
-  await userEvent.click(button);
+  expect(screen.getByRole('button', { name: 'Follow @friend' })).toHaveAttribute('aria-pressed', 'false');
+  await userEvent.click(screen.getByRole('button', { name: 'Follow @friend' }));
   await waitFor(() => expect(mocks.refresh).toHaveBeenCalledTimes(1));
+  // The card stays where it is with its new state, so the change can be seen and undone.
+  expect(await screen.findByRole('button', { name: 'Unfollow @friend' })).toHaveAttribute('aria-pressed', 'true');
 });

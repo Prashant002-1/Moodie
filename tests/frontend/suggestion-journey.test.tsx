@@ -6,14 +6,13 @@ import { SuggestionReplyForm } from '../../src/components/suggestions/Suggestion
 import { SuggestionMessages } from '../../src/components/suggestions/SuggestionMessages';
 import { KeepRecommendation } from '../../src/components/suggestions/KeepRecommendation';
 import { RemindMe } from '../../src/components/suggestions/RemindMe';
-import { DueReminders } from '../../src/components/suggestions/DueReminders';
 import { RecommendationNote } from '../../src/components/suggestions/RecommendationNote';
 import SuggestionDetail from '../../src/pages/SuggestionDetail';
 import SendSuggestion from '../../src/pages/SendSuggestion';
 import Suggestions from '../../src/pages/Suggestions';
 import Log from '../../src/pages/Log';
 import { formatReminder, reminderChoices } from '../../src/types/suggestion';
-import type { FilmSuggestion, SuggestionSummary } from '../../src/types/suggestion';
+import type { FilmSuggestion } from '../../src/types/suggestion';
 import type { ResponseEntry } from '../../src/services/discoveryService';
 
 const mocks = vi.hoisted(() => ({
@@ -40,7 +39,6 @@ const suggestion: FilmSuggestion = { id: 7, origin: 'sent', reason: 'We laughed 
   archived: false, status: 'suggested', progress: 'sent', linked_entry_id: null, remind_at: null, source_entry_id: 15, source_note: 'Laughing through it.',
   source_feelings: feelings, reply: null, message_count: 0, conversation_open: true };
 const sent: FilmSuggestion = { ...suggestion, id: 21, sender_id: 1, sender_username: 'viewer', recipient_id: 3, recipient_username: 'hiro', status: 'sent', source_entry_id: null, source_note: null, source_feelings: null };
-const counts: SuggestionSummary = { received_total: 5, received_new: 2, received_saved: 1, received_to_reply: 1, reminders: 2, reminders_due: 1, sent_total: 4, sent_watched: 3, sent_replied: 2 };
 const hours = (count: number) => new Date(Date.now() + count * 3_600_000).toISOString();
 
 beforeEach(() => {
@@ -56,7 +54,6 @@ beforeEach(() => {
   mocks.savedPage.mockResolvedValue({ films: [], nextOffset: null });
   mocks.create.mockResolvedValue(suggestion);
   mocks.reply.mockResolvedValue({ ...suggestion, status: 'replied' });
-  mocks.summary.mockResolvedValue(counts);
 });
 
 it('starts a separate reply without diary words or photos and shares feelings only after an explicit choice', async () => {
@@ -117,7 +114,14 @@ it('hides spoiler messages and never offers to delete another person’s message
 it('links an existing private viewing, then opens an intentionally separate reply', async () => {
   mocks.update.mockResolvedValue({ ...suggestion, linked_entry_id: 91, status: 'watched' });
   render(<MemoryRouter initialEntries={['/suggestions/7']}><Routes><Route path="/suggestions/:id" element={<SuggestionDetail />} /></Routes></MemoryRouter>);
-  await userEvent.click(await screen.findByRole('button', { name: 'Link an existing viewing' }));
+  // One thing to do and one to put off are on the page; linking a viewing is under Options for whoever looks.
+  expect(await screen.findByRole('link', { name: 'I watched it' })).toBeInTheDocument();
+  const options = screen.getByText('Options').closest('details')!;
+  expect(options).not.toHaveAttribute('open');
+  expect(within(options).getByRole('button', { name: 'Save for later' })).toBeInTheDocument();
+  expect(within(options).getByRole('button', { name: 'Archive recommendation' })).toBeInTheDocument();
+  await userEvent.click(screen.getByText('Options'));
+  await userEvent.click(within(options).getByRole('button', { name: 'Link an existing viewing' }));
   await userEvent.click(await screen.findByRole('button', { name: /PRIVATE DIARY WORDS/ }));
   expect(mocks.update).toHaveBeenCalledWith(7, { action: 'link', entryId: 91 });
   await userEvent.click(await screen.findByRole('button', { name: 'Tell ananya how it landed' }));
@@ -128,13 +132,16 @@ it('links an existing private viewing, then opens an intentionally separate repl
 
 it('keeps discovery private before the first reply and preserves conversation access after retraction', async () => {
   mocks.get.mockResolvedValue({ ...suggestion, origin: 'discovered', reason: '', status: 'saved', conversation_open: false });
-  render(<MemoryRouter initialEntries={['/suggestions/7']}><Routes><Route path="/suggestions/:id" element={<SuggestionDetail />} /></Routes></MemoryRouter>);
+  const view = render(<MemoryRouter initialEntries={['/suggestions/7']}><Routes><Route path="/suggestions/:id" element={<SuggestionDetail />} /></Routes></MemoryRouter>);
   expect(await screen.findByRole('article')).toHaveTextContent('Found through ananya');
   expect(screen.getByText('Kept from their response. Only you can see this.')).toBeInTheDocument();
   expect(screen.queryByLabelText('Talk about the film')).not.toBeInTheDocument();
   expect(mocks.messages).not.toHaveBeenCalled();
   mocks.get.mockResolvedValue({ ...suggestion, origin: 'discovered', reply: null, conversation_open: true, status: 'watched', linked_entry_id: 91 });
-  await userEvent.click(screen.getByRole('button', { name: 'Refresh', exact: true }));
+  // The page has no Refresh button of its own: opening it again reads it again.
+  expect(screen.queryByRole('button', { name: 'Refresh' })).not.toBeInTheDocument();
+  view.unmount();
+  render(<MemoryRouter initialEntries={['/suggestions/7']}><Routes><Route path="/suggestions/:id" element={<SuggestionDetail />} /></Routes></MemoryRouter>);
   expect(await screen.findByLabelText('Talk about the film')).toBeInTheDocument();
 });
 
@@ -150,60 +157,47 @@ it('pages the inbox explicitly and sends filters to the server', async () => {
   expect(mocks.list.mock.calls[1][0].offset).toBe(30);
 });
 
-it('opens the hub on what people recommended, with its six views and the server’s counts', async () => {
+it('opens the hub on what people recommended as notes to read, with one filter and no counts, states or actions', async () => {
   render(<MemoryRouter initialEntries={['/suggestions']}><Suggestions /></MemoryRouter>);
   expect(screen.getByRole('heading', { level: 1, name: 'Recommendations' })).toBeInTheDocument();
-  expect(screen.getByRole('link', { name: 'Recommend a film' })).toHaveAttribute('href', '/suggestions/new');
-  const group = screen.getByRole('group', { name: 'Choose recommendations view' });
-  await waitFor(() => expect(within(group).getAllByRole('button').map(tab => tab.textContent)).toEqual(['For you5', 'Reminders2', 'From you4', 'Saved', 'Links', 'Archived']));
-  expect(within(group).getByRole('button', { name: /For you/ })).toHaveAttribute('aria-pressed', 'true');
-  const numbers = screen.getByRole('group', { name: 'Recommendations in numbers' });
-  expect(within(numbers).getAllByRole('link').map(stat => stat.textContent)).toEqual(['3To watch', '1To reply', '1Reminders due', '4Sent', '3Watched by them', '2Replies']);
-  expect(within(numbers).getByRole('link', { name: /Reminders due/ })).toHaveAttribute('href', '/suggestions?box=reminders');
-  expect(within(numbers).getByRole('link', { name: /Watched by them/ })).toHaveAttribute('href', '/suggestions?box=sent');
+  // Which recommendations are shown is one choice, not a row of tabs with numbers on them.
+  const show = screen.getByLabelText('Show');
+  expect(show.tagName).toBe('SELECT');
+  expect(show).toHaveValue('received');
+  expect(within(show).getAllByRole('option').map(option => option.textContent)).toEqual(['For you', 'From you', 'With a reminder', 'Saved films', 'Links you made', 'Archived']);
+  expect(screen.queryByRole('group')).not.toBeInTheDocument();
   const note = await screen.findByRole('article');
   expect(within(note).getByRole('link', { name: 'Scream' })).toHaveAttribute('href', '/suggestions/7');
   expect(note).toHaveTextContent('ananya thought of you');
   expect(within(note).getByText('We laughed through the scary parts together.')).toBeInTheDocument();
-  expect(within(note).getByRole('link', { name: /I watched it/ })).toHaveAttribute('href', '/log?movieId=10&suggestionId=7');
-  expect(within(note).getByRole('button', { name: /Remind me/ })).toBeInTheDocument();
+  // A list is for reading: what can be done with a recommendation is on its own page.
+  expect(within(note).queryByRole('link', { name: /I watched it/ })).not.toBeInTheDocument();
+  expect(within(note).queryByRole('button')).not.toBeInTheDocument();
   expect(within(note).queryByRole('list')).not.toBeInTheDocument();
+  expect(document.querySelector('.badge, .stat, .rec__state')).toBeNull();
+  expect(show.textContent).not.toMatch(/\d/);
   expect(mocks.list).toHaveBeenLastCalledWith(expect.objectContaining({ box: 'received' }), expect.any(AbortSignal));
-  for (const [tab, box] of [['Reminders', 'reminders'], ['From you', 'sent'], ['Archived', 'archived']]) {
-    await userEvent.click(within(group).getByRole('button', { name: new RegExp(tab) }));
+  for (const box of ['reminders', 'sent', 'archived']) {
+    await userEvent.selectOptions(show, box);
     await waitFor(() => expect(mocks.list).toHaveBeenLastCalledWith(expect.objectContaining({ box }), expect.any(AbortSignal)));
   }
-  expect(mocks.summary).toHaveBeenCalledTimes(1);
+  // Nothing is counted, so the counts are never asked for.
+  expect(mocks.summary).not.toHaveBeenCalled();
 });
 
-it('still lists recommendations when the counts cannot be loaded, and offers to retry them', async () => {
-  mocks.summary.mockRejectedValueOnce(new Error('offline'));
-  render(<MemoryRouter initialEntries={['/suggestions']}><Suggestions /></MemoryRouter>);
-  expect(await screen.findByRole('alert')).toHaveTextContent('Counts could not be loaded.');
-  expect(within(screen.getByRole('group', { name: 'Choose recommendations view' })).getAllByRole('button').map(tab => tab.textContent)).toEqual(['For you', 'Reminders', 'From you', 'Saved', 'Links', 'Archived']);
-  expect(await screen.findByRole('heading', { name: /Scream/ })).toBeInTheDocument();
-  await userEvent.click(screen.getByRole('button', { name: 'Retry counts' }));
-  expect(await screen.findByRole('link', { name: /To watch/ })).toHaveTextContent('3');
-});
-
-it('tracks each recommendation you sent through four steps, only as far as the server says it got', async () => {
+it('lists what you sent as the same notes, with no steps and none of the recipient’s actions', async () => {
   mocks.list.mockResolvedValue({ suggestions: [sent, { ...sent, id: 22, title: 'Heat', progress: 'watched' }, { ...sent, id: 23, title: 'Ran', progress: 'replied', status: 'replied' },
     { ...sent, id: 24, title: 'Found film', origin: 'discovered', progress: 'sent', status: 'shared', source_note: 'A public response.' }], nextOffset: null });
   render(<MemoryRouter initialEntries={['/suggestions?box=sent']}><Suggestions /></MemoryRouter>);
-  const steps = async (title: string) => {
+  expect(screen.getByLabelText('Show')).toHaveValue('sent');
+  for (const [title, words] of [['Scream', 'You thought of hiro'], ['Heat', 'You thought of hiro'], ['Ran', 'You thought of hiro'], ['Found film', 'hiro found this through you']]) {
     const note = (await screen.findByRole('heading', { name: new RegExp(title) })).closest('article')!;
-    expect(note).toHaveTextContent(/You thought of hiro|hiro found this through you/);
-    // Nothing on a note you sent offers the recipient's actions.
+    expect(note).toHaveTextContent(words);
     expect(within(note).queryByRole('link', { name: /I watched it/ })).not.toBeInTheDocument();
-    expect(within(note).queryByRole('button', { name: /Remind me/ })).not.toBeInTheDocument();
-    return within(within(note).getByRole('list')).getAllByRole('listitem').map(step => [step.textContent, step.querySelector('.badge')!.classList.contains('badge--hue'), step.getAttribute('aria-current')]);
-  };
-  expect(await steps('Scream')).toEqual([['Sent', true, 'step'], ['Saved (not yet)', false, null], ['Watched (not yet)', false, null], ['Replied (not yet)', false, null]]);
-  expect(await steps('Heat')).toEqual([['Sent', true, null], ['Saved', true, null], ['Watched', true, 'step'], ['Replied (not yet)', false, null]]);
-  expect(await steps('Ran')).toEqual([['Sent', true, null], ['Saved', true, null], ['Watched', true, null], ['Replied', true, 'step']]);
-  expect((await steps('Found film'))[0]).toEqual(['Found', true, 'step']);
-  expect(screen.getByRole('list', { name: 'Heat: watched' })).toBeInTheDocument();
-  expect(screen.queryByText('Replied', { selector: '.rec__state' })).not.toBeInTheDocument();
+    expect(within(note).queryByRole('button')).not.toBeInTheDocument();
+    expect(within(note).queryByRole('list')).not.toBeInTheDocument();
+    expect(note.querySelector('.badge, .rec__state')).toBeNull();
+  }
 });
 
 it('works out Tonight, This weekend and In a week in the person’s own time, and writes a reminder the same way everywhere', () => {
@@ -259,7 +253,8 @@ it('sets a reminder from the menu, shows when it is, and changes or clears it', 
   expect(onChange).toHaveBeenLastCalledWith(suggestion);
 
   view.rerender(<RemindMe item={{ ...suggestion, remind_at: hours(-2) }} onChange={onChange} />);
-  expect(screen.getByText('Due')).toBeInTheDocument();
+  // A reminder that has come due says when it was for. It is not labelled.
+  expect(screen.queryByText('Due')).not.toBeInTheDocument();
 });
 
 it('moves through the reminder menu by keyboard, closes on Escape or a click outside, and keeps it open when saving fails', async () => {
@@ -312,54 +307,24 @@ it('takes a picked time in local time, and refuses one that has passed before as
   expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ remind_at: future.toISOString() }));
 });
 
-it('shows only reminders that have come due on home, each with I watched it and Later, and nothing when none are', async () => {
-  const due = { ...suggestion, remind_at: hours(-3) }, ahead = { ...suggestion, id: 8, title: 'Not yet', remind_at: hours(30) };
-  mocks.list.mockResolvedValue({ suggestions: [due, ahead], nextOffset: null });
-  render(<MemoryRouter><DueReminders /></MemoryRouter>);
-  const section = await screen.findByRole('region', { name: 'Reminders' });
-  expect(mocks.list).toHaveBeenCalledWith({ box: 'reminders', limit: 12 }, expect.any(AbortSignal));
-  expect(within(section).getByRole('heading', { level: 2, name: 'Reminders' })).toBeInTheDocument();
-  expect(within(section).getByRole('link', { name: 'See all reminders' })).toHaveAttribute('href', '/suggestions?box=reminders');
-  expect(within(section).getAllByRole('article')).toHaveLength(1);
-  expect(within(section).queryByText('Not yet')).not.toBeInTheDocument();
-  const note = within(section).getByRole('article');
-  expect(note).toHaveTextContent('ananya thought of you');
-  expect(within(note).getByText('Due')).toBeInTheDocument();
-  expect(within(note).getByRole('link', { name: /I watched it/ })).toHaveAttribute('href', '/log?movieId=10&suggestionId=7');
-  const moved = hours(48);
-  mocks.update.mockResolvedValueOnce({ ...suggestion, remind_at: moved });
-  await userEvent.click(within(note).getByRole('button', { name: /^Later/ }));
-  const menu = screen.getByRole('group', { name: 'Remind me about Scream' });
-  expect(within(menu).getByRole('button', { name: 'Clear reminder' })).toBeInTheDocument();
-  await userEvent.click(within(menu).getAllByRole('button')[0]);
-  expect(mocks.update).toHaveBeenCalledWith(7, expect.objectContaining({ action: 'remind' }));
-  await waitFor(() => expect(screen.queryByRole('article')).not.toBeInTheDocument());
-  expect(screen.getByRole('status')).toHaveTextContent(`Reminder moved to ${formatReminder(moved)}.`);
-});
-
-it('renders nothing on home when no reminder is due', async () => {
-  mocks.list.mockResolvedValue({ suggestions: [{ ...suggestion, remind_at: hours(30) }], nextOffset: null });
-  const view = render(<MemoryRouter><DueReminders /></MemoryRouter>);
-  await waitFor(() => expect(mocks.list).toHaveBeenCalled());
-  await waitFor(() => expect(view.container).toBeEmptyDOMElement());
-});
-
-it('shows a note with its reminder, and keeps it off a note you sent', async () => {
+it('draws a note in a list as the person, the film and the words, whatever its reminder or state', async () => {
   const reminded = { ...suggestion, backdrop_path: '/wide.jpg', remind_at: hours(30) };
+  const quiet = () => {
+    expect(screen.getByRole('article')).toHaveTextContent('ananya thought of you');
+    expect(screen.getByRole('link', { name: 'Scream' })).toHaveAttribute('href', '/suggestions/7');
+    expect(screen.getByText('We laughed through the scary parts together.').tagName).toBe('BLOCKQUOTE');
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    expect(screen.queryByText('Due')).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /I watched it|Reply/ })).not.toBeInTheDocument();
+    expect(document.querySelector('.badge, .rec__state')).toBeNull();
+  };
   const view = render(<MemoryRouter><RecommendationNote item={reminded} viewerId={1} /></MemoryRouter>);
-  expect(screen.getByText(formatReminder(reminded.remind_at))).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Change reminder about Scream' })).toBeInTheDocument();
-  expect(screen.getByRole('link', { name: 'Open Scream' })).toHaveAttribute('href', '/suggestions/7');
-  // The small note says it in one line: the day, or Due once the time has passed.
-  view.rerender(<MemoryRouter><RecommendationNote compact item={reminded} viewerId={1} /></MemoryRouter>);
-  expect(screen.getByText(formatReminder(reminded.remind_at, false))).toBeInTheDocument();
-  expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  expect(screen.queryByText(formatReminder(reminded.remind_at))).not.toBeInTheDocument();
+  quiet();
   view.rerender(<MemoryRouter><RecommendationNote compact item={{ ...reminded, remind_at: hours(-1) }} viewerId={1} /></MemoryRouter>);
-  expect(screen.getByText('Due')).toHaveClass('badge--accent');
-  // A recommendation that has been watched has no reminder to offer: the next step is the reply.
+  quiet();
   view.rerender(<MemoryRouter><RecommendationNote item={{ ...suggestion, status: 'watched', progress: 'watched', linked_entry_id: 91 }} viewerId={1} /></MemoryRouter>);
-  expect(screen.queryByRole('button', { name: /Remind me/ })).not.toBeInTheDocument();
-  expect(screen.getByRole('link', { name: /^Reply/ })).toHaveAttribute('href', '/suggestions/7');
+  quiet();
 });
 
 it('sets a reminder from the recommendation’s own page and offers none once it is archived or watched', async () => {
@@ -383,8 +348,9 @@ it('sets a reminder from the recommendation’s own page and offers none once it
 it('shows the sender what happened to a recommendation on its page, with their reply in their own words and none of the recipient’s actions', async () => {
   mocks.get.mockResolvedValue({ ...sent, id: 7, status: 'replied', progress: 'replied', reply: { enjoyment: 'loved', highlights: ['ending'], note: 'You were right.', feelings: null, contains_spoilers: false, created_at: '2026-09-25T10:00:00Z', updated_at: '2026-09-25T10:00:00Z' } });
   const view = render(<MemoryRouter initialEntries={['/suggestions/7']}><Routes><Route path="/suggestions/:id" element={<SuggestionDetail />} /></Routes></MemoryRouter>);
-  expect(await screen.findByRole('list', { name: 'Scream: replied' })).toBeInTheDocument();
-  expect(screen.getByRole('heading', { name: 'hiro’s reply' })).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: 'hiro’s reply' })).toBeInTheDocument();
+  // What became of it is the reply itself, not a row of steps.
+  expect(screen.queryByRole('list')).not.toBeInTheDocument();
   const words = screen.getByText('You were right.');
   expect(words.tagName).toBe('BLOCKQUOTE');
   expect(words).toHaveClass('quote');
@@ -392,6 +358,12 @@ it('shows the sender what happened to a recommendation on its page, with their r
   expect(screen.queryByRole('button', { name: /Remind me/ })).not.toBeInTheDocument();
   expect(screen.queryByRole('link', { name: 'I watched it' })).not.toBeInTheDocument();
   expect(view.container.querySelector('.band')).not.toBeNull();
+  // Before any reply, a watched recommendation says so once, in a sentence.
+  view.unmount();
+  mocks.get.mockResolvedValue({ ...sent, id: 7, progress: 'watched' });
+  render(<MemoryRouter initialEntries={['/suggestions/7']}><Routes><Route path="/suggestions/:id" element={<SuggestionDetail />} /></Routes></MemoryRouter>);
+  expect(await screen.findByText('hiro has watched it.')).toBeInTheDocument();
+  expect(screen.queryByRole('list')).not.toBeInTheDocument();
 });
 
 it('shows saved films in their own view without asking the recommendations service for them', async () => {
@@ -399,7 +371,7 @@ it('shows saved films in their own view without asking the recommendations servi
     .mockResolvedValueOnce({ films: [{ id: 40, movie_id: 103, title: 'Another saved film', poster_path: null, release_date: null }], nextOffset: null })
     .mockResolvedValue({ films: [], nextOffset: null });
   render(<MemoryRouter initialEntries={['/suggestions?box=saved']}><Suggestions /></MemoryRouter>);
-  expect(screen.getByRole('button', { name: 'Saved' })).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByLabelText('Show')).toHaveValue('saved');
   const saved = await screen.findByRole('region', { name: 'Saved films' });
   expect(await within(saved).findByRole('heading', { name: 'Saved old film' })).toBeInTheDocument();
   expect(within(saved).getByRole('link', { name: 'Saved old film' })).toHaveAttribute('href', '/movie/102');

@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { suggestionService } from '../../services/suggestionService';
 import { apiError } from '../../services/apiClient';
-import { FilmSuggestion, formatReminder, reminderChoices, reminderDue } from '../../types/suggestion';
+import { FilmSuggestion, formatReminder, reminderChoices } from '../../types/suggestion';
 
 // `datetime-local` reads and writes local wall-clock time without a zone.
 const fieldValue = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}T${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
@@ -72,7 +72,6 @@ export function RemindMe({ item, onChange, label = 'Remind me', later = false, s
   const now = new Date();
   return <div className="menu remind" onKeyDown={keys} ref={root}>
     {showState && <span className="remind__state">
-      {reminderDue(item) && <span className="badge badge--accent">Due</span>}
       <span>Reminder <time dateTime={item.remind_at!}>{formatReminder(item.remind_at!)}</time></span>
     </span>}
     <button aria-controls={open ? id : undefined} aria-expanded={open} className={showState ? 'link' : `btn btn--secondary${small ? ' btn--small' : ''}`} disabled={busy && !open}

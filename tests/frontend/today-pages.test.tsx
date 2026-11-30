@@ -7,7 +7,7 @@ import Daily from '../../src/pages/Daily';
 import Notifications from '../../src/pages/Notifications';
 import Tonight from '../../src/pages/Tonight';
 import { NotificationChoices } from '../../src/components/today/NotificationChoices';
-import { MemoryCard, QuestionCard, TonightCard, UsageAsk } from '../../src/components/today/TodayCards';
+import { MemoryCard, QuestionCard, TonightCard } from '../../src/components/today/TodayCards';
 
 const mocks = vi.hoisted(() => ({ today: vi.fn(), daily: vi.fn(), answer: vi.fn(), clearAnswer: vi.fn(), tonight: vi.fn(), choose: vi.fn(), unchoose: vi.fn(),
   notifications: vi.fn(), markRead: vi.fn(), opened: vi.fn(), preferences: vi.fn(), setPreferences: vi.fn(), setUsageAnalytics: vi.fn(), search: vi.fn(), pulse: vi.fn(), user: { id: 1, username: 'viewer', usage_analytics: 'unset' as string } }));
@@ -52,23 +52,28 @@ it('deals tonight’s films one at a time with who each came through, and passin
   expect(screen.getByText(/That is today’s hand/)).toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: 'Look again' }));
   expect(screen.getByRole('heading', { name: 'Past Lives' })).toBeInTheDocument();
-  // Everything the hand was drawn from is one step away.
-  expect(within(screen.getByRole('navigation', { name: 'Everything waiting' })).getByRole('link', { name: /Recommended to you/ })).toHaveAttribute('href', '/suggestions');
-  expect(await screen.findByText('3 to watch')).toBeInTheDocument();
+  // Everything the hand was drawn from is one step away, as two plain links: no counts of what is waiting.
+  expect(screen.getByRole('link', { name: 'Everything recommended to you' })).toHaveAttribute('href', '/suggestions');
+  expect(screen.getByRole('link', { name: 'More through people' })).toHaveAttribute('href', '/recommendations');
+  expect(screen.queryByRole('navigation', { name: 'Everything waiting' })).not.toBeInTheDocument();
+  expect(screen.queryByText(/to watch|to reply|Reminder due/)).not.toBeInTheDocument();
 });
 
 it('leaves out films longer than the time the person has, and keeps that choice in the address', async () => {
   mocks.tonight.mockImplementation(async (_signal: unknown, within?: number) => within ? { ...hand, within, films: within < 100 ? [] : [sent] } : hand);
   page(<Tonight />, '/tonight');
-  const lengths = await screen.findByRole('group', { name: 'How long have you got?' });
-  expect(within(lengths).getByRole('button', { name: 'Any length' })).toHaveAttribute('aria-pressed', 'true');
-  await userEvent.click(within(lengths).getByRole('button', { name: 'Under 2 hours' }));
+  // How long the person has is one quiet filter in the page's head.
+  const lengths = await screen.findByLabelText('How long have you got?');
+  expect(lengths.tagName).toBe('SELECT');
+  expect(lengths).toHaveValue('0');
+  expect(within(lengths).getAllByRole('option').map(option => option.textContent)).toEqual(['Any length', 'Under 2 hours', 'Under 90 minutes']);
+  await userEvent.selectOptions(lengths, 'Under 2 hours');
   expect(screen.getByTestId('where')).toHaveTextContent('/tonight?within=120');
   await waitFor(() => expect(mocks.tonight).toHaveBeenLastCalledWith(expect.anything(), 120));
   await waitFor(() => expect(screen.getByRole('img', { name: 'Film 1 of 1' })).toBeInTheDocument());
-  await userEvent.click(screen.getByRole('button', { name: 'Under 90 minutes' }));
+  await userEvent.selectOptions(screen.getByLabelText('How long have you got?'), 'Under 90 minutes');
   expect(await screen.findByText('Nothing waiting is that short.')).toBeInTheDocument();
-  await userEvent.click(within(screen.getByRole('group', { name: 'How long have you got?' })).getByRole('button', { name: 'Any length' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Any length' }));
   expect(await screen.findByRole('img', { name: 'Film 1 of 3' })).toBeInTheDocument();
   expect(screen.getByTestId('where')).toHaveTextContent(/\/tonight$/);
 });
@@ -81,7 +86,8 @@ it('keeps the film that was chosen, tells its sender only when asked, and lets t
   expect(mocks.choose).toHaveBeenLastCalledWith({ movieId: 10, suggestionId: 7 });
   const picked = await screen.findByRole('region', { name: 'Tonight’s film' });
   expect(within(picked).getByRole('heading', { name: 'Past Lives' })).toBeInTheDocument();
-  expect(within(picked).getByText('Nobody is told unless you say so.')).toBeInTheDocument();
+  // The button says what it does. Nothing beside it explains what has not happened.
+  expect(within(picked).queryByText(/Nobody is told/)).not.toBeInTheDocument();
   expect(within(picked).getByRole('link', { name: 'I watched it' })).toHaveAttribute('href', '/log?movieId=10&suggestionId=7');
   await userEvent.click(within(picked).getByRole('button', { name: 'Tell hiro it’s tonight' }));
   expect(mocks.choose).toHaveBeenLastCalledWith({ movieId: 10, suggestionId: 7, tell: true });
@@ -119,22 +125,22 @@ it('asks about the film chosen on an earlier evening, and stops asking when told
   await waitFor(() => expect(screen.queryByRole('region', { name: 'The film you chose' })).not.toBeInTheDocument());
 });
 
-it('shows on home the way into tonight, today’s question with who has answered, a memory, and asks once about measuring', async () => {
+it('shows on home the way into tonight, today’s question with who has answered, and a memory, and does not ask about measuring there', async () => {
   const memory = { years: 1, months: 0, entry: { id: 40, movie_id: 12, title: 'Perfect Days', poster_path: null, release_date: null, watched_on: '2025-11-30', enjoyment: 'loved', note: 'I walked home without headphones.' } };
   mocks.setUsageAnalytics.mockResolvedValue(undefined);
-  const view = page(<><TonightCard today={today() as never} /><QuestionCard today={today() as never} /><MemoryCard memory={memory as never} /><UsageAsk /></>);
+  const view = page(<><TonightCard today={today() as never} /><QuestionCard today={today() as never} /><MemoryCard memory={memory as never} /></>);
   const way = await screen.findByRole('link', { name: /What are you watching\?/ });
   expect(way).toHaveAttribute('href', '/tonight');
-  expect(way).toHaveTextContent('3 films are waiting, through hiro, clara and one you saved.');
+  expect(way).toHaveTextContent('Through hiro and clara.');
+  // Who, not how many: the number of films is Tonight's to show, one at a time.
+  expect(way).not.toHaveTextContent(/\d/);
   const question = screen.getByRole('region', { name: 'Today’s question' });
   expect(within(question).getByRole('heading', { name: 'A film that makes a city feel like a person' })).toBeInTheDocument();
   expect(question).toHaveTextContent('hiro has answered.');
   expect(within(question).getByRole('link', { name: 'Answer with a film' })).toHaveAttribute('href', '/daily?answer=1');
   expect(screen.getByRole('link', { name: /A year ago today/ })).toHaveAttribute('href', '/response/40');
-  const ask = await screen.findByRole('region', { name: 'Measuring' });
-  expect(ask).toHaveTextContent('Never your words, the films you choose, or anyone you know.');
-  await userEvent.click(within(ask).getByRole('button', { name: 'No' }));
-  expect(mocks.setUsageAnalytics).toHaveBeenCalledWith('off');
+  // Whether Moodie may measure is a choice under Account, Privacy. Home does not put the question in the way.
+  expect(screen.queryByRole('region', { name: 'Measuring' })).not.toBeInTheDocument();
   view.unmount();
   // Once a film is chosen, the card is that film.
   page(<TonightCard today={today({ tonight: { pick: chosen(), last: null } }) as never} />);

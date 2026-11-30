@@ -23,15 +23,16 @@ beforeEach(() => {
   mocks.status.mockImplementation(async (ids: number[]) => ids.map(id => ({ id, saved: id === 101, viewing_count: id === 101 ? 7 : 0 })));
 });
 
-it('opens with plain counts and no feeling statistics, and fetches older viewings only on request, grouped by month', async () => {
+it('opens as the list alone, with no counts, statistics or per-row controls, and fetches older viewings only on request, grouped by month', async () => {
   mocks.page.mockResolvedValueOnce({ entries: [first], nextOffset: 30 }).mockResolvedValueOnce({ entries: [later], nextOffset: null });
   render(ui(<Diary />));
   expect(await screen.findByText('My first page')).toBeInTheDocument();
   expect(screen.getByRole('heading', { name: 'September 2026' })).toBeInTheDocument();
   expect(screen.getByRole('heading', { level: 1, name: 'Diary' })).toBeInTheDocument();
-  // The band carries counts of films and viewings only: 120 viewings of 100 films, 20 of them rewatches.
-  const counts = within(await screen.findByRole('list', { name: 'Diary counts' })).getAllByRole('listitem').map(item => item.textContent);
-  expect(counts).toEqual(['100Films', '20Rewatches', '2Last 30 days', '80Public']);
+  // The diary is the list. Nothing above it counts films, viewings or what is public.
+  expect(screen.queryByRole('list', { name: 'Diary counts' })).not.toBeInTheDocument();
+  expect(document.querySelector('.stat, .stats, .badge, .tabs')).toBeNull();
+  expect(screen.queryByText(/Rewatches|Last 30 days|\b(100|120|80)\b/)).not.toBeInTheDocument();
   expect(screen.queryByRole('region', { name: 'Recent diary summary' })).not.toBeInTheDocument();
   expect(screen.queryByText(/Last 30 viewing days/)).not.toBeInTheDocument();
   expect(screen.queryByText(/%|Joy \d|average/i)).not.toBeInTheDocument();
@@ -43,12 +44,16 @@ it('opens with plain counts and no feeling statistics, and fetches older viewing
   expect(within(entry).getByText('20')).toBeInTheDocument();
   expect(within(entry).getByText('Sunday, September 20')).toBeInTheDocument();
   expect(within(entry).getByLabelText('Feelings: Joy')).toBeInTheDocument();
-  expect(within(entry).getByText('Private')).toBeInTheDocument();
-  expect(within(entry).getByRole('button', { name: 'Delete diary entry for Recent film' })).toBeInTheDocument();
+  // A row is the day, the film and what was felt. Who can see it is a filter; editing is on the response's own page.
+  expect(within(entry).queryByText(/Private|Public/)).not.toBeInTheDocument();
+  expect(within(entry).queryByRole('button')).not.toBeInTheDocument();
+  expect(within(entry).queryByRole('link', { name: /viewings|Edit/ })).not.toBeInTheDocument();
   expect(screen.queryByRole('link', { name: 'Account' })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Saved' })).not.toBeInTheDocument();
-  expect(screen.getByRole('link', { name: '7 viewings' })).toHaveAttribute('href', '/diary?movieId=101');
-  expect(screen.getByRole('link', { name: 'Edit diary entry for Recent film' })).toHaveAttribute('href', '/log?entryId=11');
+  const visibility = screen.getByLabelText('Show');
+  expect(visibility.tagName).toBe('SELECT');
+  expect(visibility).toHaveValue('all');
+  expect(within(visibility).getAllByRole('option').map(option => option.textContent)).toEqual(['Everything', 'Public', 'Only you']);
   expect(mocks.page).toHaveBeenCalledTimes(1);
   expect(mocks.savedPage).toHaveBeenCalledWith({ limit: 12 }, expect.any(AbortSignal));
   await userEvent.click(screen.getByRole('button', { name: 'Older viewings' }));
@@ -62,14 +67,15 @@ it('sends diary filters to the server and clears the previous query before its r
   await screen.findByText('My first page');
   let finish: (value: unknown) => void = () => undefined;
   mocks.page.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
-  await userEvent.type(screen.getByRole('searchbox', { name: 'Search your diary' }), 'old words');
-  await userEvent.click(screen.getByRole('button', { name: 'Search' }));
+  // Search has no button of its own: Return sends it.
+  expect(within(screen.getByRole('search')).queryByRole('button')).not.toBeInTheDocument();
+  await userEvent.type(screen.getByRole('searchbox', { name: 'Search your diary' }), 'old words{Enter}');
   expect(screen.queryByText('My first page')).not.toBeInTheDocument();
   expect(mocks.page.mock.calls[1][0]).toMatchObject({ q: 'old words', offset: undefined, limit: 30 });
   finish({ entries: [later], nextOffset: null });
   expect(await screen.findByText('From the next page')).toBeInTheDocument();
   mocks.page.mockResolvedValueOnce({ entries: [], nextOffset: null });
-  await userEvent.click(screen.getByRole('button', { name: 'Public' }));
+  await userEvent.selectOptions(screen.getByLabelText('Show'), 'Public');
   expect(await screen.findByText('No responses match these filters.')).toBeInTheDocument();
   expect(mocks.page.mock.calls[2][0]).toMatchObject({ q: 'old words', visibility: 'public', offset: undefined });
 });

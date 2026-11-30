@@ -26,7 +26,7 @@ People watch a film or two a week. A film diary on its own gives no reason to op
 
 | Mechanic | Evidence | How it goes wrong | Fits the philosophy | In Moodie |
 | --- | --- | --- | --- | --- |
-| Reading friends, and hearing back | Strong (PNAS; Letterboxd and Beli behaviour) | Pressure to perform | Yes | Existing feed, replies and conversations. New: a count of what is new since you last looked. |
+| Reading friends, and hearing back | Strong (PNAS; Letterboxd and Beli behaviour) | Pressure to perform | Yes | Existing feed, replies and conversations. New: a mark, not a number, when something is new since you last looked. |
 | A message from a person | Strong (YouGov; Meta) | Faked "from a person" messages got NGL sanctioned by the FTC | Yes | Push for three moments only, each from a real person or from yourself. |
 | Daily shared prompt | Reach is real, decay is real | Staged answers, novelty wearing off | Partly | The daily question, answered with a film. No count of days. |
 | Weekly ritual | One app, promising | Unknown | Yes, and it matches how often people watch films | Not built yet. See "Next". |

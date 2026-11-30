@@ -1,11 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useConfirm } from '../hooks/useConfirm';
 import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { useDiary } from '../contexts/DiaryContext';
 import { useUser } from '../contexts/UserContext';
 import { usePagedResource } from '../hooks/usePagedResource';
 import { diaryService } from '../services/diaryService';
-import { apiError } from '../services/apiClient';
 import { ResponseDetails } from '../components/diary/ResponseDetails';
 import { Feelings } from '../components/response/Feelings';
 import { formatCalendarDate, imageUrl, releaseYear } from '../utils/display';
@@ -13,24 +11,15 @@ import { usePageTitle } from '../hooks/usePageTitle';
 import { Mark } from '../components/common/Mark';
 
 export default function Diary() {
-  const { error, refresh, summary } = useDiary();
+  const { error, refresh } = useDiary();
   usePageTitle('Diary');
   const [params] = useSearchParams();
   const movieId = Number(params.get('movieId')) > 0 ? Number(params.get('movieId')) : undefined;
   // Saved films live on the Watchlist page.
   if (params.get('view') === 'saved') return <Navigate replace to="/suggestions?box=saved" />;
-  const films = summary ? summary.entries - summary.rewatches : 0;
-  // Plain counts only. A count that would repeat another, or say nothing, is left out.
-  const counts: [number, string][] = summary ? [
-    [films, films === 1 ? 'Film' : 'Films'],
-    ...(summary.rewatches > 0 ? [[summary.rewatches, summary.rewatches === 1 ? 'Rewatch' : 'Rewatches'] as [number, string]] : []),
-    [summary.recent.entries, 'Last 30 days'],
-    [summary.public_entries, 'Public'],
-  ] : [];
   return <>
     <section className="band band--tight"><div className="box box--narrow page__head" style={{ marginBottom: 0 }}>
       <h1>Diary</h1>
-      {summary && summary.entries > 0 && <ul aria-label="Diary counts" className="stats">{counts.map(([count, label]) => <li className="stat" key={label}><span className="stat__n">{count}</span><span className="stat__l">{label}</span></li>)}</ul>}
     </div></section>
     <div className="page page--narrow">
       {error && <p className="notice notice--error" role="alert" style={{ marginBottom: 'var(--m-space-4)' }}>{error} <button className="link" onClick={() => void refresh()} type="button">Retry</button></p>}
@@ -40,9 +29,8 @@ export default function Diary() {
 }
 
 function ViewingHistory({ movieId }: { movieId?: number }) {
-  const confirm = useConfirm();
   const { user } = useUser();
-  const { revision, removeEntry } = useDiary();
+  const { revision } = useDiary();
   // The filter and the search live in the address, so Back from a response returns to the same list.
   const [params, setParams] = useSearchParams();
   const term = params.get('q') ?? '';
@@ -57,8 +45,6 @@ function ViewingHistory({ movieId }: { movieId?: number }) {
     return updated;
   });
   const setVisibility = (value: 'all' | 'public' | 'private') => show({ visibility: value });
-  const [busy, setBusy] = useState<number | null>(null);
-  const [error, setError] = useState('');
   const load = useCallback(async (offset: number | undefined, signal: AbortSignal) => {
     const result = await diaryService.page({ movieId, q: term || undefined, visibility: visibility === 'all' ? undefined : visibility, limit: 30, offset }, signal);
     return { items: result.entries, next: result.nextOffset };
@@ -73,24 +59,18 @@ function ViewingHistory({ movieId }: { movieId?: number }) {
     }
     return [...groups];
   }, [items]);
-  const remove = async (id: number) => {
-    if (busy || !(await confirm({ title: 'Delete this viewing?', body: 'Any reply linked to it is removed too.', action: 'Delete' }))) return;
-    setBusy(id); setError('');
-    try { await removeEntry(id); }
-    catch (error) { setError(apiError(error, 'This viewing could not be deleted. Try again.')); }
-    finally { setBusy(null); }
-  };
   const filtered = Boolean(term) || visibility !== 'all';
   return <section aria-label="Your viewings">
     {movieId && <header className="actions actions--spread" style={{ marginBottom: 'var(--m-space-5)' }}><h2>{page.items[0]?.title ?? 'Film history'}</h2><Link className="link" to="/diary">All viewings</Link></header>}
-    <div className="toolbar">
-      <div aria-label="Filter diary visibility" className="tabs" role="group">{(['all', 'public', 'private'] as const).map(option => <button key={option} aria-pressed={visibility === option} onClick={() => setVisibility(option)} type="button">{option.charAt(0).toUpperCase() + option.slice(1)}</button>)}</div>
+    {/* The diary is the list. Search and the one filter sit above it, as quiet as they can be. */}
+    <div className="toolbar toolbar--quiet">
       <form className="search" role="search" onSubmit={event => { event.preventDefault(); show({ q: query.trim() }); }}>
         <input aria-label="Search your diary" className="input" maxLength={200} onChange={event => setQuery(event.target.value)} placeholder="Film or words" type="search" value={query} />
-        <button className="btn btn--secondary" type="submit">Search</button>
       </form>
+      <label className="sr-only" htmlFor="diary-visibility">Show</label>
+      <select className="select select--quiet" id="diary-visibility" onChange={event => setVisibility(event.target.value as 'all' | 'public' | 'private')} value={visibility}><option value="all">Everything</option><option value="public">Public</option><option value="private">Only you</option></select>
     </div>
-    {(error || page.error) && <p className="notice notice--error" role="alert" style={{ marginTop: 'var(--m-space-4)' }}>{error || page.error} <button className="link" onClick={page.refresh} type="button">Retry</button></p>}
+    {page.error && <p className="notice notice--error" role="alert" style={{ marginTop: 'var(--m-space-4)' }}>{page.error} <button className="link" onClick={page.refresh} type="button">Retry</button></p>}
     {months.map(([month, entries]) => <section className="section" key={month} aria-labelledby={`month-${month}`}>
       <header className="section__head"><h2 id={`month-${month}`}>{formatCalendarDate(`${month}-01`, { month: 'long', year: 'numeric' })}</h2></header>
       <div className="list">{entries.map((entry, index) => {
@@ -112,12 +92,6 @@ function ViewingHistory({ movieId }: { movieId?: number }) {
             {entry.expression_image_path && <img alt={entry.expression_image_alt || 'Photo attached to this response'} className="response__photo" loading="lazy" src={entry.expression_image_path} />}
             <ResponseDetails enjoyment={entry.enjoyment} highlights={entry.highlights} />
           </div>
-          <footer className="response__foot entry__foot">
-            <span>{entry.visibility === 'public' ? 'Public' : 'Private'}</span>
-            {!!entry.viewing_count && entry.viewing_count > 1 && !movieId && <Link to={`/diary?movieId=${entry.movie_id}`}>{entry.viewing_count} viewings</Link>}
-            <Link aria-label={`Edit diary entry for ${entry.title}`} className="push" to={`/log?entryId=${entry.id}`}>Edit</Link>
-            <button aria-label={`Delete diary entry for ${entry.title}`} disabled={busy !== null} onClick={() => void remove(entry.id)} type="button">Delete</button>
-          </footer>
         </article>;
       })}</div>
     </section>)}

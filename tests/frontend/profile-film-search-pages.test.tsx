@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import MemberProfile from '../../src/pages/MemberProfile';
@@ -31,18 +31,24 @@ beforeEach(() => {
   mocks.peoplePage.mockResolvedValue({ people: [], nextOffset: null }); mocks.pulse.mockResolvedValue([]);
 });
 
-it('uses authoritative profile counts and requests distinct film pages on the server', async () => {
+it('shows a profile as the person and their words, with one filter and no counts, and requests distinct film pages on the server', async () => {
   ui(<MemberProfile />, '/member/peer');
   await screen.findByText('The first response');
-  // The counts sit once, in the band, not again on the tabs.
-  const counts = screen.getByRole('group', { name: 'Profile counts' });
-  expect(counts).toHaveTextContent('80 responses');
-  expect(counts).toHaveTextContent('45 films');
-  expect(screen.getByRole('button', { name: 'Responses' })).toHaveAttribute('aria-pressed', 'true');
+  // No scoreboard: how many responses, films, followers and following are not drawn anywhere.
+  expect(screen.queryByRole('group', { name: 'Profile counts' })).not.toBeInTheDocument();
+  expect(document.body.textContent).not.toMatch(/\b(80|45|40|70)\b/);
+  expect(document.querySelector('.stat, .stats, .badge, .tabs')).toBeNull();
+  expect(screen.queryByText(/Follows you/)).not.toBeInTheDocument();
+  // What is shown is one choice.
+  const show = screen.getByLabelText('Show');
+  expect(show.tagName).toBe('SELECT');
+  expect(show).toHaveValue('responses');
+  expect(within(show).getAllByRole('option').map(option => option.textContent)).toEqual(['Responses', 'Films', 'Films you share', 'Followers', 'Following']);
   expect(screen.getByRole('link', { name: 'Recommend a film' })).toHaveAttribute('href', '/suggestions/new?recipientId=2&recipient=peer');
+  expect(screen.getByRole('button', { name: 'Follow @peer' })).toHaveAttribute('aria-pressed', 'false');
   expect(mocks.connections).not.toHaveBeenCalled();
   mocks.profile.mockResolvedValueOnce({ person, entries: [{ ...entry, id: 12, movie_id: 102, title: 'Another film' }], nextOffset: null });
-  await userEvent.click(screen.getByRole('button', { name: 'Films' }));
+  await userEvent.selectOptions(show, 'Films');
   await screen.findByText('Another film');
   expect(mocks.profile).toHaveBeenLastCalledWith('peer', { view: 'films', offset: undefined }, expect.any(AbortSignal));
   expect(screen.queryByText('A film')).not.toBeInTheDocument();
@@ -51,8 +57,9 @@ it('uses authoritative profile counts and requests distinct film pages on the se
 it('loads connections only when opened and continues independently from profile responses', async () => {
   ui(<MemberProfile />, '/member/peer');
   await screen.findByText('The first response');
-  await userEvent.click(screen.getByRole('button', { name: '40 followers' }));
+  await userEvent.selectOptions(screen.getByLabelText('Show'), 'Followers');
   await screen.findByText('@third');
+  expect(screen.getByRole('region', { name: 'Followers' })).toBeInTheDocument();
   expect(mocks.connections).toHaveBeenCalledTimes(1);
   mocks.connections.mockResolvedValueOnce({ people: [{ id: 4, username: 'fourth', following: true }], nextOffset: null });
   await userEvent.click(screen.getByRole('button', { name: 'Load more people' }));
@@ -61,12 +68,14 @@ it('loads connections only when opened and continues independently from profile 
   expect(mocks.profile).toHaveBeenCalledTimes(1);
 });
 
-it('keeps cached film and public responses when catalog fails, with the response total, feelings as words and lazy related loading', async () => {
+it('keeps cached film and public responses when catalog fails, with feelings as words, no count, no tabs and no filter', async () => {
   mocks.movie.mockRejectedValue(new Error('catalog offline'));
-  ui(<MovieDetails />, '/movie/101');
+  mocks.related.mockRejectedValue(new Error('related offline'));
+  const view = ui(<MovieDetails />, '/movie/101');
   await screen.findByText('The first response');
   expect(screen.getByRole('heading', { level: 1, name: 'A film 2020' })).toBeInTheDocument();
-  expect(screen.getByText('80 responses')).toBeInTheDocument();
+  // How many people responded is not a fact about the film worth a place beside its title.
+  expect(document.body.textContent).not.toMatch(/\b80\b|\d+ responses?\b/);
   expect(screen.getByText('Cached synopsis')).toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'Log A film' })).toHaveAttribute('href', '/log?movieId=101');
   expect(screen.getByRole('link', { name: 'Recommend' })).toHaveAttribute('href', '/suggestions/new?movieId=101');
@@ -74,16 +83,26 @@ it('keeps cached film and public responses when catalog fails, with the response
   expect(screen.queryByText(/%/)).not.toBeInTheDocument();
   expect(screen.queryByText('What people felt')).not.toBeInTheDocument();
   expect(screen.getByLabelText('Feelings: Joy')).toBeInTheDocument();
-  expect(mocks.related).not.toHaveBeenCalled();
-  mocks.filmEntriesPage.mockResolvedValueOnce({ entries: [{ ...entry, id: 12, note: 'Older followed response' }], nextOffset: null, summary: { total: 1, happy: 1 }, film });
-  await userEvent.click(screen.getByRole('button', { name: 'Following', exact: true }));
-  await screen.findByText('Older followed response');
-  expect(mocks.filmEntriesPage).toHaveBeenLastCalledWith(101, { scope: 'following', offset: undefined }, expect.any(AbortSignal));
-  expect(screen.queryByText('The first response')).not.toBeInTheDocument();
-  mocks.related.mockRejectedValueOnce(new Error('related offline'));
-  await userEvent.click(screen.getByRole('button', { name: 'More films' }));
-  await screen.findByRole('button', { name: 'Retry related films' });
-  expect(screen.queryByText('No related films found.')).not.toBeInTheDocument();
+  // One read of everyone's responses, people the viewer follows first. Nothing to switch between.
+  expect(mocks.filmEntriesPage).toHaveBeenCalledTimes(1);
+  expect(mocks.filmEntriesPage).toHaveBeenLastCalledWith(101, { scope: 'everyone', offset: undefined }, expect.any(AbortSignal));
+  expect(screen.queryByRole('button', { name: /Following|Everyone|More films/ })).not.toBeInTheDocument();
+  expect(document.querySelector('.tabs')).toBeNull();
+  // Older responses are read only when asked for.
+  mocks.filmEntriesPage.mockResolvedValueOnce({ entries: [{ ...entry, id: 12, note: 'An older response' }], nextOffset: null, summary: { total: 80 }, film });
+  await userEvent.click(screen.getByRole('button', { name: 'More responses' }));
+  await screen.findByText('An older response');
+  expect(mocks.filmEntriesPage).toHaveBeenLastCalledWith(101, { scope: 'everyone', offset: 30 }, expect.any(AbortSignal));
+  expect(screen.getByText('The first response')).toBeInTheDocument();
+  // Related films that cannot be read, or that do not exist, are simply not there: no report and no retry.
+  await waitFor(() => expect(mocks.related).toHaveBeenCalledTimes(1));
+  expect(screen.queryByRole('heading', { name: 'More films' })).not.toBeInTheDocument();
+  expect(screen.queryByText(/related films/i)).not.toBeInTheDocument();
+  view.unmount();
+  mocks.related.mockResolvedValue([{ ...film, id: 202, title: 'A related film' }]);
+  ui(<MovieDetails />, '/movie/101');
+  expect(await screen.findByRole('heading', { level: 2, name: 'More films' })).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: /A related film/ })).toHaveAttribute('href', expect.stringContaining('/movie/202'));
 });
 
 it('preserves comment totals across pages and acknowledges a successful post when refresh fails', async () => {

@@ -30,7 +30,7 @@ function through(item: Pick<TonightCandidate, 'source' | 'person'>) {
  */
 export default function Tonight() {
   const { user } = useUser();
-  const { today, refresh } = useToday();
+  const { refresh } = useToday();
   usePageTitle('Tonight');
   const [at, setAt] = useState(0);
   // How long the person has. It lives in the address, so Back from a film returns to the same hand.
@@ -74,14 +74,16 @@ export default function Tonight() {
   };
 
   const pick = hand?.pick;
-  const waiting = today?.waiting;
   return <div className="page page--narrow tonight">
-    <header className="page__head"><h1>Tonight</h1></header>
+    <header className="page__head page__head--bar"><h1>Tonight</h1>
+      {/* How long the person has is a filter: there for someone who wants it, a single word otherwise. */}
+      {hand && !pick && (films.length > 0 || within > 0) && <div><label className="sr-only" htmlFor="tonight-length">How long have you got?</label>
+        <select className="select select--quiet" id="tonight-length" onChange={event => setWithin(Number(event.target.value))} value={within}>{lengths.map(([minutes, label]) => <option key={minutes} value={minutes}>{label}</option>)}</select></div>}
+    </header>
     {error && <p className="notice notice--error" role="alert">{error}</p>}
     {found.error && !hand && <p className="notice notice--error" role="alert">Tonight could not be loaded. <button className="link" onClick={found.refresh} type="button">Try again</button></p>}
     {!hand && !found.error && <div aria-hidden="true" className="tonight__stage"><div className="tonight__deck"><span className="poster tonight__card skeleton" data-pos="0" /></div><p className="skeleton skeleton--line" style={{ width: '40%' }} /><p className="skeleton skeleton--title" /><p className="skeleton skeleton--line" /><p className="skeleton skeleton--line" style={{ width: '70%' }} /></div>}
 
-    {hand && !pick && (films.length > 0 || within > 0) && <div aria-label="How long have you got?" className="tabs tonight__lengths" role="group">{lengths.map(([minutes, label]) => <button aria-pressed={within === minutes} key={minutes} onClick={() => setWithin(minutes)} type="button">{label}</button>)}</div>}
     {hand?.last && !pick && <LastNight last={hand.last} onChange={setHand} />}
 
     {pick && <section aria-label="Tonight’s film" className="tonight__chosen">
@@ -98,7 +100,7 @@ export default function Tonight() {
       {pick.words && <blockquote className="quote quote--small">{pick.words}</blockquote>}
       {pick.can_tell && pick.person && (pick.told
         ? <p className="status tonight__told" role="status">{pick.person.username} knows it is tonight.</p>
-        : <p className="tonight__tell"><button className="btn btn--secondary" disabled={busy} type="button" onClick={() => { usage.log('tonight_acted', { action: 'told', source: 'friend' }); void act(() => todayService.choose({ movieId: pick.film.id, suggestionId: pick.suggestion_id, tell: true })); }}>Tell {pick.person.username} it’s tonight</button><span className="field__hint">Nobody is told unless you say so.</span></p>)}
+        : <p className="tonight__tell"><button className="btn btn--secondary" disabled={busy} type="button" onClick={() => { usage.log('tonight_acted', { action: 'told', source: 'friend' }); void act(() => todayService.choose({ movieId: pick.film.id, suggestionId: pick.suggestion_id, tell: true })); }}>Tell {pick.person.username} it’s tonight</button></p>)}
       <div className="actions">
         <Link className="btn btn--primary" onClick={() => usage.log('tonight_acted', { action: 'logged', source: pick.can_tell ? 'friend' : pick.person ? 'found' : 'none' })} to={`/log?movieId=${pick.film.id}${pick.suggestion_id ? `&suggestionId=${pick.suggestion_id}` : ''}`}>I watched it</Link>
         <button className="btn btn--quiet" disabled={busy} type="button" onClick={() => { usage.log('tonight_acted', { action: 'cleared', source: 'none' }); void act(() => todayService.unchoose()); }}>Choose another</button>
@@ -119,7 +121,7 @@ export default function Tonight() {
       </div>
       <span aria-label={`Film ${at + 1} of ${films.length}`} className="tonight__count" role="img">{films.map((item, index) => <i data-on={index === at || undefined} key={item.film.id} />)}</span>
       <div aria-live="polite" className="tonight__words" key={`words-${front.film.id}`}>
-        <p className="byline tonight__from" data-hue={front.person ? personHue(front.person.username) : undefined}>{front.person && <Avatar size="sm" to={null} username={front.person.username} />}<span>{through(front)}</span>{front.due && <span className="badge">Reminder due</span>}</p>
+        <p className="byline tonight__from" data-hue={front.person ? personHue(front.person.username) : undefined}>{front.person && <Avatar size="sm" to={null} username={front.person.username} />}<span>{through(front)}</span></p>
         <h2 className="tonight__title"><Link to={`/movie/${front.film.id}`}>{front.film.title}</Link></h2>
         <p className="meta">{[front.film.release_date && releaseYear(front.film.release_date), length(front.film.runtime)].filter(Boolean).join(' · ')}</p>
         {front.words ? <blockquote className="quote quote--small clamp clamp--5">{front.words}</blockquote> : front.film.overview && <p className="note clamp clamp--3">{front.film.overview}</p>}
@@ -145,12 +147,6 @@ export default function Tonight() {
       <div className="actions"><Link className="btn btn--primary" to="/people">Find people</Link><Link className="btn btn--secondary" to="/search">Search films</Link></div></>}
     </section>}
 
-    {hand && <nav aria-label="Everything waiting" className="tonight__more">
-      <h2 className="label">Everything waiting</h2>
-      <Link to="/suggestions"><span>Recommended to you</span>{waiting && waiting.to_watch > 0 && <span className="tonight__n">{waiting.to_watch} to watch</span>}</Link>
-      <Link to="/recommendations"><span>Through people</span></Link>
-      <Link to="/suggestions?box=saved"><span>Saved for later</span></Link>
-      <Link to="/suggestions?box=sent"><span>Sent by you</span>{waiting && waiting.to_reply > 0 && <span className="tonight__n">{waiting.to_reply} to reply to</span>}</Link>
-    </nav>}
+    {hand && <p className="tonight__more"><Link className="link" to="/suggestions">Everything recommended to you</Link><Link className="link" to="/recommendations">More through people</Link></p>}
   </div>;
 }

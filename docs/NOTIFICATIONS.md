@@ -38,7 +38,7 @@ Every notification is a row in a list the person can read in the app, whether or
 | `for_you` | A film through a person, with the reason ("You both felt melancholy after Past Lives"). A viewing from a year ago. | On | Quietly |
 | `return` | After days away: what is actually waiting. | On | Quietly |
 
-The web shows the same list behind its bell, with the count of what is unread, and the same switches and quiet hours under Account, Notifications. A choice made in one app is the choice in the other.
+The web shows the same list behind its bell, with a dot when something is new (never a number, in either app), and the same switches and quiet hours under Account, Preferences. A choice made in one app is the choice in the other.
 
 Each category has its own switch. Switching one off keeps it in the list and off the phone.
 

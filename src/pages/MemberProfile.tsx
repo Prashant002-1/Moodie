@@ -1,6 +1,5 @@
 import { SafetyActions } from '../components/discovery/SafetyActions';
 import React, { useCallback, useRef, useState } from 'react';
-import { X } from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
 import { ResponseCard } from '../components/response/ResponseCard';
 import { SharedFilms } from '../components/discovery/SharedFilms';
@@ -68,7 +67,12 @@ const MemberProfile: React.FC = () => {
 
   const hue = personHue(person.username);
   const recommend = `/suggestions/new?recipientId=${person.id}&recipient=${encodeURIComponent(person.username)}`;
-  const toggleConnections = (kind: 'followers' | 'following') => setConnectionView(current => current === kind ? null : kind);
+  // One filter says what of this person is shown. The people around them are two of its choices, not a row of counts.
+  const shown = connectionView ?? view;
+  const show = (next: string) => {
+    if (next === 'followers' || next === 'following') setConnectionView(next);
+    else { setConnectionView(null); setView(next as 'responses' | 'shared' | 'films'); }
+  };
 
   return <>
     <section aria-label={`@${person.username}`} className="band" data-hue={hue}>
@@ -77,20 +81,12 @@ const MemberProfile: React.FC = () => {
         <div className="profile__main">
           <div className="profile__name">
             <h1>{person.username}</h1>
-            {person.follows_you && <span className="badge badge--hue">Follows you</span>}
           </div>
           {person.bio && <p className="note note--lead profile__bio">{person.bio}</p>}
-          <div aria-label="Profile counts" className="stats" role="group">
-            <p className="stat"><span className="stat__n">{person.entries}</span> <span className="stat__l">{person.entries === 1 ? 'response' : 'responses'}</span></p>
-            <p className="stat"><span className="stat__n">{person.films}</span> <span className="stat__l">{person.films === 1 ? 'film' : 'films'}</span></p>
-            <button aria-expanded={connectionView === 'followers'} className="stat" onClick={() => toggleConnections('followers')} type="button"><span className="stat__n">{person.followers}</span> <span className="stat__l">{person.followers === 1 ? 'follower' : 'followers'}</span></button>
-            <button aria-expanded={connectionView === 'following'} className="stat" onClick={() => toggleConnections('following')} type="button"><span className="stat__n">{person.following_count}</span> <span className="stat__l">following</span></button>
-          </div>
           {!own && user && <TieLine fallback={person.shared_film_title} onShared={() => setView('shared')} username={person.username} />}
           {user && !own && <div aria-label="Between you" className="actions" role="group">
             <button aria-label={`${person.following ? 'Unfollow' : 'Follow'} @${person.username}`} aria-pressed={person.following} disabled={followingBusy} className={`btn ${person.following ? 'btn--secondary' : 'btn--primary'}`} onClick={() => void toggleFollow()} type="button">{person.following ? 'Following' : 'Follow'}</button>
             {person.follows_you && <Link className={`btn ${person.following ? 'btn--primary' : 'btn--secondary'}`} to={recommend}>Recommend a film</Link>}
-            <Link className="link t-callout" to={`/suggestions?personId=${person.id}`}>Recommendations between you</Link>
           </div>}
           {own && <div className="actions"><Link className="btn btn--secondary" to="/account">Edit profile</Link></div>}
           <SafetyActions kind="person" targetId={person.id} personId={person.id} username={person.username} />
@@ -99,25 +95,29 @@ const MemberProfile: React.FC = () => {
     </section>
 
     <div className="page">
-      {(actionError || error || connectionView) && <div className="stack" style={{ marginBottom: 'var(--m-space-5)' }}>
+      {(actionError || error) && <div className="stack" style={{ marginBottom: 'var(--m-space-5)' }}>
         {actionError && <p className="notice notice--error" role="alert">{actionError}</p>}
         {error && <p className="notice notice--error" role="alert">{error} <button className="link" onClick={page.refresh} type="button">Retry profile</button></p>}
-        {connectionView && <Connections key={connectionView} username={username} kind={connectionView} close={() => setConnectionView(null)} />}
       </div>}
 
-      <div aria-label="Choose profile view" className="tabs" role="group" style={{ marginBottom: 'var(--m-space-5)' }}>
-        <button aria-pressed={view === 'responses'} onClick={() => setView('responses')} type="button">Responses</button>
-        {!own && <button aria-pressed={view === 'shared'} onClick={() => setView('shared')} type="button">Shared films</button>}
-        <button aria-pressed={view === 'films'} onClick={() => setView('films')} type="button">Films</button>
-      </div>
+      <header className="section__head">
+        {/* The filter is the heading: it names what is shown, and changes it. */}
+        <h2 className="sr-only">{shown === 'responses' ? 'Responses' : shown === 'films' ? 'Films' : shown === 'shared' ? 'Films you share' : shown === 'followers' ? 'Followers' : 'Following'}</h2>
+        <label className="sr-only" htmlFor="profile-view">Show</label>
+        <select className="select select--quiet select--lead" id="profile-view" onChange={event => show(event.target.value)} value={shown}>
+          <option value="responses">Responses</option><option value="films">Films</option>{!own && <option value="shared">Films you share</option>}
+          <option value="followers">Followers</option><option value="following">Following</option>
+        </select>
+      </header>
 
-      {view === 'responses' && (entries.length ? <section aria-label={`Responses from @${person.username}`} className="columns by-person">
+      {connectionView && <Connections key={connectionView} kind={connectionView} username={username} />}
+      {!connectionView && view === 'responses' && (entries.length ? <section aria-label={`Responses from @${person.username}`} className="columns by-person">
         {entries.map(entry => <ResponseCard entry={entry} key={entry.id} onLike={entry => void toggleLike(entry)} ownUserId={user?.id} />)}
       </section> : !loading && <p className="status">No public responses.</p>)}
 
-      {view === 'shared' && <SharedFilms username={person.username} />}
+      {!connectionView && view === 'shared' && <SharedFilms username={person.username} />}
 
-      {view === 'films' && (films.length ? <section aria-label={`Films from @${person.username}'s responses`} className="wall">
+      {!connectionView && view === 'films' && (films.length ? <section aria-label={`Films from @${person.username}'s responses`} className="wall">
         {films.map(entry => <article className="tile" key={entry.movie_id}>
           <Link aria-label={`View film: ${entry.title}`} className="tile__art" to={`/movie/${entry.movie_id}`}>
             <span className="poster">{imageUrl(entry.poster_path, 'w342') && <img alt="" loading="lazy" src={imageUrl(entry.poster_path, 'w342')!} />}</span>
@@ -126,13 +126,13 @@ const MemberProfile: React.FC = () => {
           <p className="tile__sub">{releaseYear(entry.release_date)}</p>
         </article>)}
       </section> : !loading && <p className="status">No public films.</p>)}
-      {view !== 'shared' && loading && <p className="status status--loading" role="status">Loading</p>}
-      {view !== 'shared' && page.next !== null && <div className="actions" style={{ marginTop: 'var(--m-space-5)' }}><button className="btn btn--secondary" disabled={loading} onClick={page.loadMore} type="button">Load more</button></div>}
+      {!connectionView && view !== 'shared' && loading && !entries.length && <p className="status status--loading" role="status">Loading</p>}
+      {!connectionView && view !== 'shared' && page.next !== null && <div className="actions" style={{ marginTop: 'var(--m-space-5)' }}><button className="btn btn--secondary" disabled={loading} onClick={page.loadMore} type="button">Load more</button></div>}
     </div>
   </>;
 };
 
-function Connections({ username, kind, close }: { username: string; kind: 'followers' | 'following'; close: () => void }) {
+function Connections({ username, kind }: { username: string; kind: 'followers' | 'following' }) {
   const { user } = useUser();
   const { revision, refresh } = useDiary();
   const [error, setError] = useState('');
@@ -149,8 +149,7 @@ function Connections({ username, kind, close }: { username: string; kind: 'follo
     catch (error) { setError(apiError(error, 'Your follow could not be updated.')); }
     finally { setBusy(null); }
   };
-  return <section aria-labelledby="member-connections-title" className="panel">
-    <header className="section__head"><h2 id="member-connections-title">{kind === 'followers' ? 'Followers' : 'Following'}</h2><button aria-label="Close people list" onClick={close} type="button"><X aria-hidden="true" size={18} /></button></header>
+  return <section aria-label={kind === 'followers' ? 'Followers' : 'Following'}>
     <div className="list">{page.items.map(connection => <article className="row row--center" data-hue={personHue(connection.username)} key={connection.id}>
       <Avatar to={null} username={connection.username} />
       <div className="row__main"><p className="byline"><Link to={`/member/${connection.username}`}>@{connection.username}</Link></p>{connection.bio && <p className="t-caption muted clamp">{connection.bio}</p>}</div>

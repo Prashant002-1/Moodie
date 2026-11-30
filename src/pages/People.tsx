@@ -54,24 +54,21 @@ const People: React.FC = () => {
 
   return (
     <div className="page">
-      <header className="page__head people__head">
+      <header className="page__head page__head--bar">
         <h1>People</h1>
-        <form className="search" onSubmit={event => { event.preventDefault(); show({ q: query.trim() }); }} role="search">
-          <input aria-label="Search people" className="input" maxLength={200} onChange={event => setQuery(event.target.value)} placeholder="Username or film" type="search" value={query} />
-          <button className="btn btn--secondary">Search</button>
-        </form>
+        <div><label className="sr-only" htmlFor="people-view">Show</label>
+          <select className="select select--quiet" id="people-view" onChange={event => setView(event.target.value as 'following' | 'discover')} value={view}><option value="following">People you follow</option><option value="discover">People to meet</option></select></div>
       </header>
-      <div aria-label="Choose people view" className="tabs" role="group" style={{ marginBottom: 'var(--m-space-5)' }}>
-        <button aria-pressed={view === 'following'} onClick={() => setView('following')} type="button">Following</button>
-        <button aria-pressed={view === 'discover'} onClick={() => setView('discover')} type="button">Discover</button>
-      </div>
+      <form className="search page--narrow" onSubmit={event => { event.preventDefault(); show({ q: query.trim() }); }} role="search" style={{ marginBottom: 'var(--m-space-6)', padding: 0 }}>
+        <input aria-label="Search people" className="input" maxLength={200} onChange={event => setQuery(event.target.value)} placeholder="Username or film" type="search" value={query} />
+      </form>
 
       {(page.error || actionError) && <p className="notice notice--error" role="alert" style={{ marginBottom: 'var(--m-space-4)' }}>{page.error || actionError} <button className="link" onClick={page.refresh}>Refresh people</button></p>}
       {/* People with a reason come first. A search looks through everyone. */}
       {view === 'discover' && !term && <div style={{ marginBottom: 'var(--m-space-7)' }} className="page--narrow people__intros"><Introductions heading="People to meet" limit={6} onShown={setIntroduced} /></div>}
       {view === 'discover' && !term && introduced.length > 0 && page.items.some(person => !introduced.includes(person.id)) && <header className="section__head"><h2>Everyone</h2></header>}
       {page.items.length > 0 && <ul aria-label={view === 'following' ? 'People you follow' : 'People to discover'} className="people">
-        {page.items.filter(person => view !== 'discover' || term || !introduced.includes(person.id)).map(person => <PersonRow disabled={busy !== null} key={person.id} onFollow={person => void toggleFollow(person)} person={person} />)}
+        {page.items.filter(person => view !== 'discover' || term || !introduced.includes(person.id)).map(person => <PersonRow disabled={busy !== null} key={person.id} onFollow={view === 'discover' || !person.following ? person => void toggleFollow(person) : undefined} person={person} />)}
       </ul>}
       {page.loading && <p className="status status--loading" role="status">Loading people</p>}
       {page.loaded && !page.loading && !page.error && !page.items.length && (term || view === 'discover'

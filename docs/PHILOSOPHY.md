@@ -120,6 +120,22 @@ The product does not sell itself from the inside, explain itself or hold a hand.
 
 *In the product:* simple, well-rounded solutions over clever ones. When a screen needs explaining, the screen is wrong.
 
+### 12. The screen is for the film, the words and the person
+
+Added 2026-11-30, in Prashant's words: "I want to keep things clean, not cluttery: not too many menus, not too many buttons, not too many statuses like things to watch, to reply and all that. Those are filters, and the user can decide to filter by them if they want. It should not be pushed to the user on screen and get in the way of their viewing experience."
+
+A screen shows the thing itself: a film, what someone wrote, who they are. Everything Moodie knows *about* that thing (how many, which state, what is due, who has and has not) is bookkeeping. Bookkeeping is kept, and is never put in front of someone who did not ask for it.
+
+*In the product:*
+
+- **A status is a filter, not furniture.** "To watch", "to reply", "reminder due", "saved", "watched by them", "follows you", how many of each: none of it is drawn on a screen unasked. Where it helps, it is one filter a person opens.
+- **No counts.** Not of films, days, followers, unread things or anything else. A dot may say that something is new. A number may not.
+- **Few places.** Four destinations, the same on every platform. A second row of tabs is replaced by one quiet filter, or by nothing.
+- **Few buttons.** One primary action on a screen. What else can be done to a thing is done on that thing's own page, not on every row of every list.
+- **Nothing asks for attention it has not earned.** No prompts, surveys or requests placed in the middle of reading. A choice Moodie needs from a person is in Account, where they can find it.
+
+This is the same idea as principle 11 from the other side: someone who is trusted to know what they want does not need to be shown everything at once.
+
 ## What should make Moodie different
 
 Desk research on 2026-11-13 is in [MARKET_LANDSCAPE.md](MARKET_LANDSCAPE.md). The short version:
@@ -160,3 +176,4 @@ Recorded honestly so the gap is visible. Each item is tracked in [ROADMAP.md](RO
 - 2026-11-13: First version, from Prashant's spoken brief. Added the instruction to remove gradient colour fields the same day.
 - 2026-11-16: Principle 6 rewritten again as "the lobby" after the neutral white design was judged to have no identity.
 - 2026-11-13: Principle 6 rewritten after the paper-and-red palette and loose type were rejected. Principle 11 added. Principle 4 gained "order, not amount".
+- 2026-11-30: Principle 12 added (the screen is for the film, the words and the person; a status is a filter). Legal and policy work set aside for now at Prashant's word: it is a hobby project and the app comes first.

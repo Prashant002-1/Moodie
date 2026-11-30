@@ -84,11 +84,11 @@ function SuggestionConversation({ id, viewerId }: { id: number; viewerId: number
   return <>
     <section className="band band--tight">
       <div className="box box--narrow stack">
-        <div className="actions actions--spread t-caption"><Link className="link" to="/suggestions">Recommendations</Link><button className="link" onClick={refresh} disabled={loading || busy}>Refresh</button></div>
+        <p className="t-caption"><Link className="link" to="/suggestions">Recommendations</Link></p>
         {loading && !item && <p className="status status--loading" role="status">Loading recommendation</p>}
         {!loading && !item && <h1>{gone ? 'This recommendation is not available' : 'This recommendation could not be loaded'}</h1>}
         {!loading && !item && gone && <p className="secondary">It may have been removed, or it is between two other people.</p>}
-        {item && <RecommendationNote headingLevel={1} item={item} page tracker viewerId={viewerId}>
+        {item && <RecommendationNote headingLevel={1} item={item} page viewerId={viewerId}>
           {item.source_entry_id && <p className="t-caption"><Link className="link" to={`/response/${item.source_entry_id}`}>Their response</Link></p>}
           {item.origin === 'discovered' && !item.conversation_open && <p className="hint">Kept from their response. Only you can see this.</p>}
         </RecommendationNote>}
@@ -113,13 +113,12 @@ function SuggestionConversation({ id, viewerId }: { id: number; viewerId: number
               {/* The buttons keep one line. A reminder that is set reads as a line of its own under them. */}
               <div className="actions">
                 <Link className="btn btn--primary" to={`/log?movieId=${item.movie_id}&suggestionId=${item.id}`}>I watched it</Link>
-                <button className="btn btn--secondary" disabled={busy || !saved || saved.saved} onClick={() => void update({ action: 'save' })}>{saved?.saved ? 'Saved for later' : 'Save for later'}</button>
                 {!item.archived && !item.remind_at && <RemindMe item={item} onChange={setItem} small={false} />}
-                <button className="btn btn--quiet" disabled={busy} onClick={() => setChoosing(true)}>Link an existing viewing</button>
               </div>
               {!item.archived && item.remind_at && <RemindMe item={item} onChange={setItem} small={false} />}
             </>}
-            <details className="disclosure"><summary>Options</summary><div className="actions"><button className="btn btn--secondary btn--small" disabled={busy} onClick={() => void update({ action: item.archived ? 'restore' : 'archive' })}>{item.archived ? 'Restore recommendation' : 'Archive recommendation'}</button>{item.reply && <button className="btn btn--secondary btn--small" disabled={busy} onClick={() => void retract()}>Remove my reply</button>}</div></details>
+            {/* One thing to do, one thing to put off. Everything else is here for whoever looks. */}
+            <details className="disclosure"><summary>Options</summary><div className="actions">{!item.linked_entry_id && <><button className="btn btn--secondary btn--small" disabled={busy || !saved || saved.saved} onClick={() => void update({ action: 'save' })}>{saved?.saved ? 'Saved for later' : 'Save for later'}</button><button className="btn btn--secondary btn--small" disabled={busy} onClick={() => setChoosing(true)}>Link an existing viewing</button></>}<button className="btn btn--secondary btn--small" disabled={busy} onClick={() => void update({ action: item.archived ? 'restore' : 'archive' })}>{item.archived ? 'Restore recommendation' : 'Archive recommendation'}</button>{item.reply && <button className="btn btn--secondary btn--small" disabled={busy} onClick={() => void retract()}>Remove my reply</button>}</div></details>
           </>}
         </section>}
         {item.reply && <section className="stack" data-hue={personHue(item.recipient_username)}>
@@ -140,7 +139,6 @@ function SuggestionConversation({ id, viewerId }: { id: number; viewerId: number
           </Spoiler>
         </section>}
         {item.conversation_open && <SuggestionMessages id={item.id} viewerId={viewerId} onRevoked={refresh} />}
-        <p><Link className="link" to={`/suggestions/new?movieId=${item.movie_id}`}>Recommend this to someone</Link></p>
       </>}
     </div></div>
   </>;

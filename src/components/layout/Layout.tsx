@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Bell, BookOpen, House, Inbox, Moon, Plus, Search, Send, UsersRound } from 'lucide-react';
+import { Bell, BookOpen, House, Moon, Plus, Search, Send, UsersRound } from 'lucide-react';
 import { Link, NavLink, Outlet, useLocation, useNavigationType } from 'react-router-dom';
 import { useToday } from '../../contexts/TodayContext';
 import { useUser } from '../../contexts/UserContext';
@@ -11,7 +11,8 @@ import BrandMark from '../brand/BrandMark';
 // One navigation on every platform: the same destinations in the same order,
 // as a top bar on wide screens and Moodie's own bottom bar on a phone.
 // Home is what people are saying, Tonight is what to watch, Diary is what you watched.
-// Recommendations sits in the top bar: a link on wide screens, the tray on a phone.
+// That is all of it: four places, one button to add, search, the bell and your own page. What was
+// recommended to you is reached from Tonight, where it is used.
 const destinations = [
   { path: '/feed', label: 'Home', icon: House },
   { path: '/tonight', label: 'Tonight', icon: Moon },
@@ -68,7 +69,7 @@ const Layout: React.FC = () => {
   useEffect(() => { setActionError(''); setAdding(false); }, [location.pathname, location.search]);
   useEffect(() => {
     if (!adding) return;
-    const close = (event: Event) => { if (event instanceof KeyboardEvent ? event.key === 'Escape' : !(event.target as Element).closest('.tabbar .menu')) setAdding(false); };
+    const close = (event: Event) => { if (event instanceof KeyboardEvent ? event.key === 'Escape' : !(event.target as Element).closest('.menu')) setAdding(false); };
     document.addEventListener('keydown', close); document.addEventListener('pointerdown', close);
     return () => { document.removeEventListener('keydown', close); document.removeEventListener('pointerdown', close); };
   }, [adding]);
@@ -127,16 +128,19 @@ const Layout: React.FC = () => {
           <Link aria-label="Moodie home" className="wordmark" to={user ? '/feed' : '/'}><BrandMark />Moodie</Link>
           {user ? <>
             <nav aria-label="Main navigation" className="nav">
-              {destinations.slice(0, 2).map(item => <NavLink className="nav__link" key={item.path} to={item.path}>{item.label}</NavLink>)}
-              <NavLink className="nav__link" to="/suggestions">Recommendations</NavLink>
-              {destinations.slice(2).map(item => <NavLink className="nav__link" key={item.path} to={item.path}>{item.label}</NavLink>)}
+              {destinations.map(item => <NavLink className="nav__link" key={item.path} to={item.path}>{item.label}</NavLink>)}
             </nav>
             <div className="topbar__actions">
               <NavLink aria-label="Search" className="btn btn--icon" to="/search"><Search aria-hidden="true" size={19} strokeWidth={2} /></NavLink>
-              <NavLink aria-label="Recommendations" className="btn btn--icon topbar__narrow" to="/suggestions"><Inbox aria-hidden="true" size={19} strokeWidth={2} /></NavLink>
-              <NavLink aria-label={unread > 0 ? `Notifications, ${unread} unread` : 'Notifications'} className="btn btn--icon bell" to="/notifications"><Bell aria-hidden="true" size={19} strokeWidth={2} />{unread > 0 && <span aria-hidden="true" className="bell__mark">{unread > 9 ? '9+' : unread}</span>}</NavLink>
-              <Link className="btn btn--secondary btn--small btn--caps topbar__wide" to="/suggestions/new">Recommend</Link>
-              <Link aria-label="Log a film" className="btn btn--primary btn--small btn--caps topbar__wide" to="/log"><Plus aria-hidden="true" size={15} strokeWidth={3} />Log</Link>
+              {/* A dot says something is new. How many is for the list to say, to someone who opens it. */}
+              <NavLink aria-label={unread > 0 ? 'Notifications, something new' : 'Notifications'} className="btn btn--icon bell" to="/notifications"><Bell aria-hidden="true" size={19} strokeWidth={2} />{unread > 0 && <span aria-hidden="true" className="bell__mark" />}</NavLink>
+              <div className="menu topbar__wide">
+                <button aria-expanded={adding} aria-haspopup="menu" aria-label="Add" className="btn btn--primary btn--small btn--caps" onClick={() => setAdding(open => !open)} type="button"><Plus aria-hidden="true" size={15} strokeWidth={3} />Add</button>
+                {adding && <div className="menu__list" role="menu">
+                  <Link role="menuitem" to="/log"><Plus aria-hidden="true" size={16} />Log a film</Link>
+                  <Link role="menuitem" to="/suggestions/new"><Send aria-hidden="true" size={16} />Recommend a film</Link>
+                </div>}
+              </div>
               <NavLink aria-label="Account" className="avatar" data-hue={personHue(user.username)} to="/account">{user.username.charAt(0)}</NavLink>
             </div>
           </> : <div className="topbar__actions">

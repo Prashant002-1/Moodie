@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import { vi } from 'vitest';
@@ -37,16 +37,11 @@ it('creates an account, asks the person to keep their recovery code, and opens t
   await userEvent.type(screen.getByLabelText(/Username/), user.username);
   await userEvent.type(screen.getByLabelText(/^Password/), 'a-long-password');
   await userEvent.type(screen.getByLabelText('Confirm password'), 'a-long-password');
-  // Joining needs two statements from the person. Neither is ticked for them, and each is asked for by name.
-  expect(screen.getByRole('checkbox', { name: 'I am 16 or older' })).not.toBeChecked();
-  await userEvent.click(screen.getByRole('button', { name: 'Sign up' }));
-  expect(await screen.findByRole('alert')).toHaveTextContent('Moodie is for people aged 16 and over.');
-  await userEvent.click(screen.getByRole('checkbox', { name: 'I am 16 or older' }));
-  await userEvent.click(screen.getByRole('button', { name: 'Sign up' }));
-  expect(await screen.findByRole('alert')).toHaveTextContent('Accept the terms to create an account.');
-  expect(mocks.register).not.toHaveBeenCalled();
-  expect(screen.getByRole('link', { name: 'terms of use' })).toHaveAttribute('href', '/about/terms');
-  await userEvent.click(screen.getByRole('checkbox', { name: /I accept the terms of use/ }));
+  // Joining says what it means in one sentence under the button, with the age the server asks for. No boxes to tick but Show password.
+  expect(screen.getAllByRole('checkbox').map(box => box.closest('label')?.textContent)).toEqual(['Show password']);
+  const consent = await screen.findByText(/By joining you say you are 16 or older/);
+  expect(within(consent).getByRole('link', { name: 'terms' })).toHaveAttribute('href', '/about/terms');
+  expect(within(consent).getByRole('link', { name: 'how Moodie handles your data' })).toHaveAttribute('href', '/about/privacy');
   await userEvent.click(screen.getByRole('button', { name: 'Sign up' }));
   expect(await screen.findByText('private-recovery-code')).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Continue to Moodie' })).toBeDisabled();
