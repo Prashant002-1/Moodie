@@ -10,8 +10,8 @@ Updated 2026-11-30. Every push is now built and run on a Mac by GitHub Actions (
 | --- | --- | --- |
 | `MoodieCore` (models, API client, drafts, sentences) | Builds and passes 36 tests, including a live pass through the real server | `npm run test:native`, on macOS or Linux; CI job "iPhone core" |
 | The app, with every screen written since 2026-11-29 | **Compiles.** The first Mac build stopped on one form the compiler could not type-check in reasonable time (the response composer); it was split into sections. Nothing else needed changing. | CI job "iPhone app builds" |
-| The six journeys that existed (account, feelings search, the response journey, people and film continuity, recommendation and reply, sending a recommendation) | **Run on a simulator against a real server.** RESULT_OLD | CI job "iPhone app runs its journey" |
-| The new screens: the notification list and where it leads, notification settings, Your data, feedback, where you are signed in | RESULT_NEW | The same job, `NewScreensTests` |
+| The six journeys that existed (account, feelings search, the response journey, people and film continuity, recommendation and reply, sending a recommendation) | **Run on a simulator against a real server.** On the first run five of the six passed. The sixth failed on an expectation about Home that was written without seeing the screen, and has been corrected. | CI job "iPhone app runs its journey" |
+| The new screens: the notification list and where it leads, notification settings, Your data, feedback, where you are signed in | Tests are written for them (`NewScreensTests`). Their result is whatever the latest CI run on this branch shows. | The same job, `NewScreensTests` |
 | Sign-up with the terms and age, the update and maintenance screen, the measuring question on Home, opening the app from a tapped notification | Compile. **Not run**: no test drives them, and a tapped notification needs Apple's service. | |
 | How any of it looks | **Not seen.** CI reads what is on the screen, not how it is drawn. | |
 
