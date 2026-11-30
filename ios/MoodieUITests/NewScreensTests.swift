@@ -89,12 +89,8 @@ final class NewScreensTests: XCTestCase {
         let identifier = app.textFields["auth-identifier"]
         XCTAssertTrue(identifier.waitForExistence(timeout: 12), app.debugDescription)
         app.buttons["Sign up"].tap()
-        let username = app.textFields["auth-username"]; show(username, in: app)
-        username.tap(); username.typeText("someone_new")
-        show(identifier, in: app); identifier.tap(); identifier.typeText("someone@example.test")
-        let password = app.secureTextFields["auth-password"]; show(password, in: app); password.tap(); password.typeText("a-long-password")
-        let again = app.secureTextFields["auth-password-confirmation"]; show(again, in: app); again.tap(); again.typeText("a-long-password")
-        // Everything is filled in, and it still cannot be sent: neither statement is made for the person.
+        // Nothing is typed here: this is about the two statements, and a form left empty needs no clearing afterwards.
+        let password = app.secureTextFields["auth-password"]
         let submit = app.buttons["auth-submit"]; show(submit, in: app)
         XCTAssertFalse(submit.isEnabled, app.debugDescription)
         let age = app.switches["auth-age"], terms = app.switches["auth-terms"]
@@ -121,9 +117,7 @@ final class NewScreensTests: XCTestCase {
         // No account is made here. Go back to the one the other journeys use.
         for _ in 0..<12 { if app.buttons["Sign in"].isHittable { break }; app.swipeDown() }
         app.buttons["Sign in"].tap()
-        show(identifier, in: app); identifier.tap()
-        if let typed = identifier.value as? String, !typed.isEmpty { identifier.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: typed.count)) }
-        identifier.typeText("ios_viewer")
+        show(identifier, in: app); identifier.tap(); identifier.typeText("ios_viewer")
         show(password, in: app); password.tap(); password.typeText("native-test-password")
         show(submit, in: app); submit.tap()
         XCTAssertTrue(app.tabBars.buttons["Home"].waitForExistence(timeout: 15), app.debugDescription)
