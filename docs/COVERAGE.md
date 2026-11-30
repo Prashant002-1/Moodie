@@ -116,7 +116,8 @@ Written 2026-11-30. One person is building what a company would staff with a doz
 | --- | --- | --- | --- |
 | Automated tests: server, web, iPhone core | Has | T | |
 | The iPhone screens compiled | This round | T | CI builds the app on a Mac (Xcode 26.6) on every push. The first build found one screen the compiler could not type-check; it was split up and the build now succeeds. |
-| The iPhone app run | Partly | T | **Still the largest open risk.** CI tries the journey test on a simulator; see [TESTFLIGHT.md](../ios/AppStore/TESTFLIGHT.md) for what it found. Nobody has used these screens. |
+| The iPhone app run | This round | T | CI runs eight journeys on a simulator against a real server on every push, and they pass ([TESTFLIGHT.md](../ios/AppStore/TESTFLIGHT.md)). |
+| The iPhone app looked at by a person | Missing | T | **Now the largest open risk.** Tests read what is on the screen, not how it is drawn. Nobody has seen the screens written since 2026-11-29. |
 | Tests on a real phone | Missing | T | |
 | Accessibility | Partly | P | Labels and focus were reviewed on the web. Not audited on the phone. |
 | Other languages | Missing | L | English only; words are in the code. |
