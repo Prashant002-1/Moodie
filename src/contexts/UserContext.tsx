@@ -9,7 +9,7 @@ interface UserContextType {
   loading: boolean;
   sessionError: string;
   refreshSession: () => Promise<void>;
-  signUp: (input: { email: string; username: string; password: string }) => Promise<AuthResponse>;
+  signUp: (input: { email: string; username: string; password: string; acceptTerms: true; confirmAge: true }) => Promise<AuthResponse>;
   signIn: (input: { identifier: string; password: string }) => Promise<AuthResponse>;
   recover: (input: { identifier: string; recoveryCode: string; password: string }) => Promise<AuthResponse>;
   signOut: () => Promise<void>;

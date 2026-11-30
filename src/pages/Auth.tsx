@@ -1,7 +1,8 @@
-import { FormEvent, useState } from 'react';
+import { FormEvent, useEffect, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useUser } from '../contexts/UserContext';
 import { apiError } from '../services/apiClient';
+import { authService } from '../services/authService';
 import { usePageTitle } from '../hooks/usePageTitle';
 
 export default function Auth({ mode }: { mode: 'signup' | 'signin' | 'recover' }) {
@@ -23,6 +24,16 @@ export default function Auth({ mode }: { mode: 'signup' | 'signin' | 'recover' }
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const signup = mode === 'signup';
+  // The two things a person says when they join. Neither is ticked for them.
+  const [oldEnough, setOldEnough] = useState(false);
+  const [accepted, setAccepted] = useState(false);
+  const [minimumAge, setMinimumAge] = useState(16);
+  useEffect(() => {
+    if (!signup) return;
+    let current = true;
+    authService.requirements().then(found => { if (current && Number.isFinite(found.minimum_age)) setMinimumAge(found.minimum_age); }).catch(() => undefined);
+    return () => { current = false; };
+  }, [signup]);
   const recovery = mode === 'recover';
   const title = signup ? 'Sign up' : recovery ? 'Recover your account' : 'Sign in';
   usePageTitle(recoveryCode ? 'Keep your recovery code' : title);
@@ -30,10 +41,12 @@ export default function Auth({ mode }: { mode: 'signup' | 'signin' | 'recover' }
     event.preventDefault();
     if (submitting) return;
     if ((signup || recovery) && password !== confirmation) { setError('Passwords do not match.'); return; }
+    if (signup && !oldEnough) { setError(`Moodie is for people aged ${minimumAge} and over.`); return; }
+    if (signup && !accepted) { setError('Accept the terms to create an account.'); return; }
     setSubmitting(true);
     setError('');
     try {
-      const response = signup ? await signUp({ email, username, password }) : recovery ? await recover({ identifier, password, recoveryCode: recoveryInput }) : await signIn({ identifier, password });
+      const response = signup ? await signUp({ email, username, password, acceptTerms: true, confirmAge: true }) : recovery ? await recover({ identifier, password, recoveryCode: recoveryInput }) : await signIn({ identifier, password });
       setPassword(''); setConfirmation(''); setRecoveryInput('');
       if (response.recoveryCode) setRecoveryCode(response.recoveryCode);
       else navigate(destination, { replace: true });
@@ -70,6 +83,10 @@ export default function Auth({ mode }: { mode: 'signup' | 'signin' | 'recover' }
     <div className="field"><label htmlFor="auth-password">{recovery ? 'New password' : 'Password'}</label><input aria-describedby={signup || recovery ? 'auth-password-hint' : undefined} className="input" id="auth-password" type={showPassword ? 'text' : 'password'} autoComplete={signup || recovery ? 'new-password' : 'current-password'} minLength={signup || recovery ? 10 : 1} maxLength={128} required value={password} onChange={event => setPassword(event.target.value)} />{(signup || recovery) && <span className="field__hint" id="auth-password-hint">At least 10 characters.</span>}</div>
     {(signup || recovery) && <div className="field"><label htmlFor="auth-confirmation">Confirm password</label><input className="input" id="auth-confirmation" type={showPassword ? 'text' : 'password'} autoComplete="new-password" maxLength={128} required value={confirmation} onChange={event => setConfirmation(event.target.value)} /></div>}
     <label className="check"><input checked={showPassword} onChange={event => setShowPassword(event.target.checked)} type="checkbox" />Show password</label>
+    {signup && <>
+      <label className="check"><input checked={oldEnough} onChange={event => setOldEnough(event.target.checked)} type="checkbox" />I am {minimumAge} or older</label>
+      <label className="check"><input checked={accepted} onChange={event => setAccepted(event.target.checked)} type="checkbox" /><span>I accept the <Link className="link" to="/about/terms" target="_blank">terms of use</Link> and have read <Link className="link" to="/about/privacy" target="_blank">how Moodie handles my data</Link></span></label>
+    </>}
     {error && <p className="notice notice--error" role="alert">{error}</p>}
     <button className="btn btn--primary btn--block" disabled={submitting} type="submit">{submitting ? 'Please wait' : title}</button>
     <p className="actions actions--spread t-callout">

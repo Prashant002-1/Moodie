@@ -4,7 +4,7 @@ import App from '../../src/App';
 import { responseDraftStore } from '../../src/services/responseDraftStore';
 import { newResponseDraft } from '../../src/types/responseDraft';
 const mocks = vi.hoisted(() => ({ me: vi.fn(), deleteAccount: vi.fn(), summary: vi.fn(), savedPage: vi.fn() }));
-vi.mock('../../src/services/authService', () => ({ authService: { me: mocks.me, deleteAccount: mocks.deleteAccount, clear: vi.fn() } }));
+vi.mock('../../src/services/authService', () => ({ authService: { me: mocks.me, deleteAccount: mocks.deleteAccount, sessions: () => Promise.resolve([]), clear: vi.fn() } }));
 vi.mock('../../src/services/diaryService', () => ({ diaryService: { summary: mocks.summary, savedPage: mocks.savedPage } }));
 beforeEach(() => {
   vi.resetAllMocks();

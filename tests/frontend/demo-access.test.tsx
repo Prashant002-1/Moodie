@@ -7,7 +7,7 @@ import Auth from '../../src/pages/Auth';
 import Home from '../../src/pages/Home';
 import ProtectedRoute from '../../src/components/common/ProtectedRoute';
 
-const mocks = vi.hoisted(() => ({ me: vi.fn(), register: vi.fn(), login: vi.fn(), logout: vi.fn() }));
+const mocks = vi.hoisted(() => ({ me: vi.fn(), register: vi.fn(), login: vi.fn(), logout: vi.fn(), requirements: vi.fn() }));
 vi.mock('../../src/services/authService', () => ({ authService: { ...mocks, clear: vi.fn() } }));
 const user = { id: 2, email: 'alice@example.test', username: 'alice', bio: '' };
 const unauthorized = { isAxiosError: true, response: { status: 401 } };
@@ -28,6 +28,7 @@ beforeEach(() => {
   mocks.register.mockResolvedValue({ user, recoveryCode: 'private-recovery-code' });
   mocks.login.mockResolvedValue({ user });
   mocks.logout.mockResolvedValue(undefined);
+  mocks.requirements.mockResolvedValue({ minimum_age: 16, terms_version: 'test' });
 });
 
 it('creates an account, asks the person to keep their recovery code, and opens their feed', async () => {
@@ -36,13 +37,23 @@ it('creates an account, asks the person to keep their recovery code, and opens t
   await userEvent.type(screen.getByLabelText(/Username/), user.username);
   await userEvent.type(screen.getByLabelText(/^Password/), 'a-long-password');
   await userEvent.type(screen.getByLabelText('Confirm password'), 'a-long-password');
+  // Joining needs two statements from the person. Neither is ticked for them, and each is asked for by name.
+  expect(screen.getByRole('checkbox', { name: 'I am 16 or older' })).not.toBeChecked();
+  await userEvent.click(screen.getByRole('button', { name: 'Sign up' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Moodie is for people aged 16 and over.');
+  await userEvent.click(screen.getByRole('checkbox', { name: 'I am 16 or older' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Sign up' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Accept the terms to create an account.');
+  expect(mocks.register).not.toHaveBeenCalled();
+  expect(screen.getByRole('link', { name: 'terms of use' })).toHaveAttribute('href', '/about/terms');
+  await userEvent.click(screen.getByRole('checkbox', { name: /I accept the terms of use/ }));
   await userEvent.click(screen.getByRole('button', { name: 'Sign up' }));
   expect(await screen.findByText('private-recovery-code')).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Continue to Moodie' })).toBeDisabled();
   await userEvent.click(screen.getByRole('checkbox'));
   await userEvent.click(screen.getByRole('button', { name: 'Continue to Moodie' }));
   expect(await screen.findByText('Opened for alice')).toBeInTheDocument();
-  expect(mocks.register).toHaveBeenCalledWith({ email: user.email, username: user.username, password: 'a-long-password' });
+  expect(mocks.register).toHaveBeenCalledWith({ email: user.email, username: user.username, password: 'a-long-password', acceptTerms: true, confirmAge: true });
 });
 
 it('restores the real account on refresh without opening a demo identity', async () => {

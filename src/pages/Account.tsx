@@ -1,9 +1,9 @@
-import { FormEvent, useState } from 'react';
+import { FormEvent, useEffect, useState } from 'react';
 import { useConfirm } from '../hooks/useConfirm';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useUser } from '../contexts/UserContext';
 import { useDiary } from '../contexts/DiaryContext';
-import { authService } from '../services/authService';
+import { AccountSession, authService } from '../services/authService';
 import { apiError } from '../services/apiClient';
 import { ThemeChoice, readTheme, saveTheme } from '../utils/theme';
 import AiModeChoice from '../components/account/AiModeChoice';
@@ -11,10 +11,11 @@ import { Avatar } from '../components/common/Avatar';
 import { personHue } from '../utils/person';
 import { usePageTitle } from '../hooks/usePageTitle';
 
-type AccountView = 'profile' | 'appearance' | 'notifications' | 'ai' | 'privacy' | 'account' | 'password';
-const views: [AccountView, string][] = [['profile', 'Profile'], ['appearance', 'Appearance'], ['notifications', 'Notifications'], ['ai', 'AI'], ['privacy', 'Privacy'], ['account', 'Account'], ['password', 'Password']];
+type AccountView = 'profile' | 'appearance' | 'notifications' | 'ai' | 'privacy' | 'feedback' | 'account' | 'password';
+const views: [AccountView, string][] = [['profile', 'Profile'], ['appearance', 'Appearance'], ['notifications', 'Notifications'], ['ai', 'AI'], ['privacy', 'Privacy'], ['feedback', 'Feedback'], ['account', 'Account'], ['password', 'Password']];
 // Dark is Moodie's identity and the default, so it comes first.
 const themes: [ThemeChoice, string][] = [['dark', 'Dark'], ['light', 'Light'], ['system', 'System']];
+const feedbackKinds: ['problem' | 'idea' | 'other', string][] = [['problem', 'Something is wrong'], ['idea', 'An idea'], ['other', 'Something else']];
 const usageChoices: ['on' | 'off', string][] = [['on', 'Yes'], ['off', 'No']];
 const count = (value: number, one: string, many: string) => `${value} ${value === 1 ? one : many}`;
 
@@ -56,6 +57,25 @@ export default function Account() {
     document.body.append(link); link.click(); link.remove();
     URL.revokeObjectURL(url);
   };
+  // Feedback: what kind of thing it is, and the words. Sent to the people who make Moodie.
+  const [feedbackKind, setFeedbackKind] = useState<'problem' | 'idea' | 'other'>('problem');
+  const [feedbackText, setFeedbackText] = useState('');
+  const sendFeedback = (event: FormEvent) => {
+    event.preventDefault();
+    if (!feedbackText.trim()) return;
+    void run(async () => { await authService.feedback({ kind: feedbackKind, message: feedbackText.trim(), screen: 'account' }); setFeedbackText(''); }, 'Thank you. It has been sent.');
+  };
+  // Where this account is signed in. Loaded when the tab is opened.
+  const [sessions, setSessions] = useState<AccountSession[] | null>(null);
+  useEffect(() => {
+    if (view !== 'account') return;
+    let current = true;
+    authService.sessions().then(found => { if (current) setSessions(found); }).catch(() => { if (current) setSessions([]); });
+    return () => { current = false; };
+  }, [view]);
+  const endSession = (which: number | 'others') => void run(async () => { await authService.endSession(which); setSessions(await authService.sessions()); },
+    which === 'others' ? 'Signed out everywhere else.' : 'That session is signed out.');
+  const appName = (app: string | null) => !app ? 'An app' : app.startsWith('ios') ? `iPhone app${app.includes('/') ? ` ${app.split('/')[1]}` : ''}` : app === 'web' ? 'A web browser' : 'Another app';
   const chooseTheme = (choice: ThemeChoice) => { saveTheme(choice); setTheme(choice); };
   return <section className="page page--narrow stack">
     <header className="page__head page__head--bar" style={{ marginBottom: 0 }}><h1>Account</h1>
@@ -104,6 +124,18 @@ export default function Account() {
         <div className="actions"><button className="btn btn--secondary" disabled={busy} type="button" onClick={() => void run(downloadData, 'Your file has been downloaded.')}>Download my data</button><Link className="link" to="/about/privacy">How Moodie handles your data</Link></div>
       </div>
     </div>}
+    {view === 'feedback' && <form className="stack" onSubmit={sendFeedback}>
+      <fieldset disabled={busy}>
+        <legend className="t-headline">Tell us something</legend>
+        <p className="secondary t-callout">It goes to the people who make Moodie, with your username and which app you sent it from.</p>
+        <div className="options options--inline" style={{ marginTop: 'var(--m-space-3)' }}>{feedbackKinds.map(([kind, label]) => <label className="option option--compact" key={kind}>
+          <input checked={feedbackKind === kind} name="feedback-kind" onChange={() => setFeedbackKind(kind)} type="radio" value={kind} /><span className="option__title">{label}</span>
+        </label>)}</div>
+      </fieldset>
+      <div className="field"><label htmlFor="account-feedback">What would you like to say?</label>
+        <textarea className="input" id="account-feedback" maxLength={4000} required rows={6} value={feedbackText} onChange={event => setFeedbackText(event.target.value)} /></div>
+      <div className="actions"><button className="btn btn--primary" disabled={busy || !feedbackText.trim()} type="submit">Send</button></div>
+    </form>}
     {view === 'password' && <form className="stack" onSubmit={savePassword}>
       <div className="field"><label htmlFor="account-current-password">Current password</label><input className="input" id="account-current-password" required type="password" autoComplete="current-password" maxLength={128} value={currentPassword} onChange={event => setCurrentPassword(event.target.value)} /></div>
       <div className="field"><label htmlFor="account-new-password">New password</label><input aria-describedby="account-new-password-hint" className="input" id="account-new-password" required type="password" autoComplete="new-password" minLength={10} maxLength={128} value={password} onChange={event => setPassword(event.target.value)} /><span className="field__hint" id="account-new-password-hint">At least 10 characters.</span></div>
@@ -115,8 +147,19 @@ export default function Account() {
         <li className="row__main"><span className="t-caption muted">Email</span><span className="truncate">{user?.email}</span></li>
         <li className="row__main"><span className="t-caption muted">Username</span><span className="truncate">@{user?.username}</span></li>
         <li><Link className="link" to="/account/blocked">Blocked people</Link></li>
-        <li><nav aria-label="About Moodie" className="actions"><Link className="link" to="/about/privacy">Privacy</Link><Link className="link" to="/about/community">Community guidelines</Link><Link className="link" to="/about/credits">Credits</Link></nav></li>
+        <li><nav aria-label="About Moodie" className="actions"><Link className="link" to="/about/privacy">Privacy</Link><Link className="link" to="/about/terms">Terms</Link><Link className="link" to="/about/community">Community guidelines</Link><Link className="link" to="/about/credits">Credits</Link></nav></li>
       </ul>
+      <section className="section stack stack--tight" aria-labelledby="account-sessions">
+        <header className="section__head"><h2 id="account-sessions">Where you’re signed in</h2></header>
+        {sessions === null ? <p className="secondary t-callout">Loading…</p> : <ul className="list list--flush">
+          {sessions.map(session => <li className="row__main" key={session.id}>
+            <span>{appName(session.app)}{session.current && <span className="muted"> · this one</span>}</span>
+            <span className="actions"><span className="t-caption muted">Signed in {new Date(session.signed_in_at).toLocaleDateString()}</span>
+              {!session.current && <button className="link" disabled={busy} type="button" onClick={() => endSession(session.id)}>Sign out<span className="sr-only"> {appName(session.app)}, signed in {new Date(session.signed_in_at).toLocaleDateString()}</span></button>}</span>
+          </li>)}
+        </ul>}
+        {sessions !== null && sessions.length > 1 && <div className="actions"><button className="btn btn--secondary" disabled={busy} type="button" onClick={() => endSession('others')}>Sign out everywhere else</button></div>}
+      </section>
       <form className="section stack" onSubmit={event => { event.preventDefault(); void confirm({ title: 'Delete your account?', body: 'Your diary, photos, saved films, follows, likes and comments are permanently deleted. This cannot be undone.', action: 'Delete account' }).then(ok => { if (ok) void run(async () => { await deleteAccount(deletePassword); navigate('/account-deleted', { replace: true }); }, ''); }); }}>
         <header className="section__head"><h2>Delete account</h2></header>
         <p className="secondary t-callout">This permanently removes your diary, photos, saved films, and social activity.</p>

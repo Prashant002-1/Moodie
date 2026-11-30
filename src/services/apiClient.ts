@@ -21,6 +21,10 @@ apiClient.interceptors.response.use(response => response, error => {
   return Promise.reject(error);
 });
 
-export const apiError = (error: unknown, fallback = 'That change could not be saved. Try again.') =>
-  axios.isAxiosError(error) && typeof error.response?.data?.error === 'string' ? error.response.data.error : fallback;
+export const apiError = (error: unknown, fallback = 'That change could not be saved. Try again.') => {
+  const message = axios.isAxiosError(error) && typeof error.response?.data?.error === 'string' ? error.response.data.error : fallback;
+  // When the server itself failed, its reference for the request is shown, so a person reporting it can quote it.
+  const reference = axios.isAxiosError(error) && (error.response?.status ?? 0) >= 500 && error.response?.status !== 503 ? error.response?.headers?.['x-request-id'] : undefined;
+  return typeof reference === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(reference) ? `${message} (Reference ${reference})` : message;
+};
 export default apiClient;
