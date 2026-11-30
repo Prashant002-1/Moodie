@@ -121,8 +121,20 @@ router.get('/people/:who', wrap(async (req, res) => {
   const restricted = (await pool.query("SELECT reason, created_at FROM moderation_actions WHERE target_kind = 'person' AND target_id = $1", [id])).rows[0] ?? null;
   // Looking someone up is itself recorded: it shows their email address.
   await record('person.view', 'person', id);
+  // Links are the one thing of theirs anyone can read without an account, so they are shown here with their words.
+  const links = (await pool.query(`SELECT l.id, m.title AS film, l.reason, l.created_at, l.expires_at, l.opened, l.accepted
+    FROM recommendation_links l JOIN movies m ON m.id = l.movie_id
+    WHERE l.sender_id = $1 AND l.revoked_at IS NULL AND l.expires_at > CURRENT_TIMESTAMP ORDER BY l.created_at DESC LIMIT 30`, [id])).rows;
   res.json({ person, restricted, counts: { responses, public_responses: publicResponses, following, followers, films_sent: sent, films_received: received,
-    sessions, phones: devices, reports_about_them: reportsAbout, reports_by_them: reportsBy, feedback } });
+    sessions, phones: devices, reports_about_them: reportsAbout, reports_by_them: reportsBy, feedback }, open_links: links });
+}));
+// Take one link down without removing the person who made it. It opens nothing from then on.
+router.post('/links/:id/take-down', wrap(async (req, res) => {
+  const id = z.coerce.number().int().positive().parse(req.params.id);
+  const done = await pool.query('UPDATE recommendation_links SET revoked_at = COALESCE(revoked_at, CURRENT_TIMESTAMP) WHERE id = $1 RETURNING sender_id', [id]);
+  if (!done.rowCount) return res.status(404).json({ error: 'No link has that number.' });
+  await record('link.take_down', 'person', Number(done.rows[0].sender_id), { link: id });
+  res.json({ taken_down: id });
 }));
 const personAction = (action: string, body: z.ZodTypeAny, act: (id: number, input: any, person: any) => Promise<Record<string, unknown>>) =>
   router.post(`/people/:who/${action}`, wrap(async (req, res) => {

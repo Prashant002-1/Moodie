@@ -10,6 +10,7 @@
  *   photo <response> [file]                save a reported response's photo to a file, to look at it
  *   restore person|response|comment <number> <why>    undo a removal or a restriction
  *   person <username|email|number>         look up an account
+ *   take-down <link>                       close one recommendation link (numbers are listed by `person`)
  *   restrict <who> <why>                   hide a person from everyone and stop them posting
  *   sign-out <who> <why>                   end every session of an account
  *   recovery-code <who> <why>              give a locked-out person a new recovery code (check who they are first)
@@ -46,7 +47,7 @@ const need = (value: string | undefined, what: string) => { if (!value) throw ne
 
 async function main() {
   const [command, ...rest] = process.argv.slice(2);
-  if (!command || command === 'help') { console.log('Commands: overview, reports, resolve, photo, restore, announce, person, restrict, sign-out, recovery-code, delete, feedback, close, metrics, jobs, run, log.\nSee the top of server/src/scripts/ops.ts or docs/RUNBOOK.md.'); return; }
+  if (!command || command === 'help') { console.log('Commands: overview, reports, resolve, photo, restore, announce, person, take-down, restrict, sign-out, recovery-code, delete, feedback, close, metrics, jobs, run, log.\nSee the top of server/src/scripts/ops.ts or docs/RUNBOOK.md.'); return; }
   if (!token) throw new Error('Set OPERATOR_TOKEN to the token configured on the server.');
   switch (command) {
     case 'overview': {
@@ -83,13 +84,15 @@ async function main() {
     }
     case 'restore': await call('/restore', { kind: need(rest[0], 'person, response or comment'), id: Number(need(rest[1], 'the number')), reason: need(rest.slice(2).join(' '), 'why') }); console.log('Restored.'); break;
     case 'person': {
-      const { person, restricted, counts } = await call(`/people/${encodeURIComponent(need(rest[0], 'a username, email or number'))}`);
+      const { person, restricted, counts, open_links: links = [] } = await call(`/people/${encodeURIComponent(need(rest[0], 'a username, email or number'))}`);
       console.log(`${person.username} (#${person.id})  ${person.email}\nJoined ${when(person.created_at)}, last here ${when(person.last_active_at)}${person.timezone ? `, ${person.timezone}` : ''}.`);
       console.log(restricted ? `RESTRICTED since ${when(restricted.created_at)}: ${restricted.reason}` : 'Not restricted.');
       console.log(`Terms ${person.terms_version ?? 'not accepted (joined before they were asked)'}. Measuring: ${person.usage_analytics}. Email ${person.email_notifications ? 'on' : 'off'}, phone ${person.push_notifications ? 'on' : 'off'}.`);
       table(Object.entries(counts).map(([name, n]) => [name.replace(/_/g, ' '), n as number]));
+      if (links.length) { console.log('\nOpen links (readable by anyone who has one):'); table(links.map((link: any) => [`#${link.id}`, link.film, `read ${link.opened}, kept ${link.accepted}`, link.reason.replace(/\s+/g, ' ').slice(0, 80)])); }
       break;
     }
+    case 'take-down': { const result = await call(`/links/${need(rest[0], 'the link number, from `person`')}/take-down`, {}); console.log(`Link #${result.taken_down} opens nothing now.`); break; }
     case 'restrict': case 'sign-out': case 'recovery-code': {
       const result = await call(`/people/${encodeURIComponent(need(rest[0], 'who'))}/${command}`, { reason: need(rest.slice(1).join(' '), 'why') });
       console.log(command === 'restrict' ? `${result.username} is restricted.` : command === 'sign-out' ? `${result.username}: ${result.sessions_ended} sessions ended.`

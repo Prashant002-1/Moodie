@@ -102,6 +102,22 @@ describe('a recommendation as a link', () => {
     expect((await pool.query('SELECT 1 FROM follows WHERE follower_id = $1', [late.id])).rowCount).toBe(0);
   });
 
+  it('lets the operator see a person\'s open links and take one down, on the record', async () => {
+    process.env.OPERATOR_TOKEN = 'links-test-operator-token-0123456789abcdef';
+    const operator = (method: 'get' | 'post', url: string) => request(app)[method](`/api/operator${url}`).set('Authorization', `Bearer ${process.env.OPERATOR_TOKEN}`).set('X-Moodie-Request', '1');
+    const sender = await register('link_watched');
+    const link = await make(sender, 10, 'Words anyone with the link can read.');
+    const seen = await operator('get', '/people/link_watched');
+    expect(seen.status).toBe(200);
+    expect(seen.body.open_links).toEqual([expect.objectContaining({ id: link.id, film: 'First', reason: 'Words anyone with the link can read.' })]);
+    expect((await operator('post', `/links/${link.id}/take-down`)).body).toEqual({ taken_down: link.id });
+    expect((await get(`/links/open/${link.token}`)).status).toBe(404);
+    expect((await operator('get', '/people/link_watched')).body.open_links).toEqual([]);
+    expect((await operator('post', '/links/99999/take-down')).status).toBe(404);
+    expect((await pool.query("SELECT detail FROM operator_log WHERE action = 'link.take_down'")).rows[0].detail).toEqual({ link: link.id });
+    delete process.env.OPERATOR_TOKEN;
+  });
+
   it('writes the film and the sender into the page a messaging app previews, with nothing that could run', () => {
     const page = '<html><head><title>Moodie</title>\n<meta name="description" content="Films and shows." />\n</head><body></body></html>';
     const shown = withPreview(page, { sender: 'hiro', title: 'Past "Lives" <script>', reason: 'For you & me.\n\n<img src=x onerror=alert(1)>', poster_path: '/k3waqV.jpg' });

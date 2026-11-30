@@ -83,7 +83,7 @@ Added 2026-11-30. A film can only be sent to someone who follows the sender, so 
 - **What is counted.** How many times a link was read by someone not signed in, and how many people kept the film. Never who read it.
 - **Search engines and previews.** Answers and pages for links carry `noindex`. Where Moodie's own server sends the page (not the Vercel build), `/r/{token}` is the app's page with the film, the sender and the reason written into its head, so a messaging app can draw a preview. Everything written there is escaped, and artwork is included only when it is a plain TMDB path.
 - **Where it is.** Web: "Send it as a link" in the composer (and the only path offered when nobody follows the person yet), the page at `/r/{token}`, and Recommendations, Links. iPhone: "Not on Moodie yet? Send it as a link" in the composer, which opens the share sheet.
-- **Not done.** Opening the iPhone app from a link needs a domain and Apple's associated-domains file, which are the owner's to set up; until then a link opens the web page. The operator console cannot take a single link down, only remove its sender.
+- **Not done.** Opening the iPhone app from a link needs a domain and Apple's associated-domains file, which are the owner's to set up; until then a link opens the web page. The operator can see a person's open links with their words (`ops person <who>`) and close one (`ops take-down <number>`), on the record. Someone reading a link without an account has no button to report it; the support address is the way.
 
 ## Native entry points and journey
 

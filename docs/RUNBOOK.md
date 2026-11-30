@@ -34,6 +34,7 @@ While developing: `npm --workspace server run ops -- overview`. It talks to the 
 | `resolve <report> remove\|dismiss <why>` | Act on a report. Settles every open report about the same thing. |
 | `restore person\|response\|comment <number> <why>` | Undo a removal or a restriction |
 | `person <username\|email\|number>` | Look up an account. Looking is recorded, because it shows an email address. |
+| `take-down <link>` | Close one recommendation link, so it opens nothing. `person <who>` lists a person's open links with their numbers and words: a link is the one thing of theirs readable without an account. |
 | `restrict <who> <why>` | Hide a person from everyone and stop them posting. They can still manage or delete their account. |
 | `sign-out <who> <why>` | End every session of an account |
 | `recovery-code <who> <why>` | A new recovery code for someone locked out. Shown once. |
